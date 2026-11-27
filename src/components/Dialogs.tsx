@@ -6,6 +6,7 @@ import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
 import type { CustomEnvironment, HistoryEntry } from '../lib/storage';
 import { statusClass, timeAgo } from './OperationView';
+import { confirmAction } from './Confirm';
 import { FilePicker, Select } from './Controls';
 import { CloseIcon } from './Icons';
 
@@ -256,7 +257,20 @@ export function AuthDialog({
           );
         })}
         <div className="dialog-actions">
-          <button type="button" className="btn btn-ghost" onClick={() => onSave({})}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!Object.values(draft).some((v) => v?.trim())}
+            onClick={async () => {
+              const confirmed = await confirmAction({
+                title: 'Remove all credentials?',
+                message: `Every token and key entered${environment ? ` for ${environment}` : ''} is removed from this tab. Requests will be sent without them.`,
+                confirmLabel: 'Remove credentials',
+                tone: 'danger',
+              });
+              if (confirmed) onSave({});
+            }}
+          >
             Clear all
           </button>
           <button type="submit" className="btn btn-primary">
@@ -354,7 +368,20 @@ export function EnvironmentsDialog({
                 type="button"
                 className="icon-btn"
                 aria-label={`Remove ${env.name || 'environment'}`}
-                onClick={() => setDraft((list) => list.filter((x) => x.id !== env.id))}
+                onClick={async () => {
+                  // A row that was never saved has nothing to lose.
+                  const saved = custom.some((x) => x.id === env.id);
+                  const confirmed =
+                    !saved ||
+                    (await confirmAction({
+                      title: `Remove “${env.name || 'this environment'}”?`,
+                      message: 'The environment and the credentials saved for it are removed when you save.',
+                      subject: env.url || undefined,
+                      confirmLabel: 'Remove environment',
+                      tone: 'danger',
+                    }));
+                  if (confirmed) setDraft((list) => list.filter((x) => x.id !== env.id));
+                }}
               >
                 <CloseIcon />
               </button>

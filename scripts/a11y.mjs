@@ -65,6 +65,9 @@ for (const theme of ['light', 'dark']) {
 
   await page.click('[data-testid="history"]');
   await audit(page, `${theme}: history dialog`);
+  await page.locator('.dialog button', { hasText: 'Clear history' }).click();
+  await audit(page, `${theme}: confirmation prompt`);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
   await page.click('[data-testid="environment"]');
@@ -119,6 +122,24 @@ for (const theme of ['light', 'dark']) {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
   check('keyboard: closing a dialog returns focus to its trigger', (await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))) === 'authorize', await focused());
+
+  // A prompt over a dialog takes over the focus trap, then hands it back.
+  await page.click('[data-testid="try-getcampsite"]');
+  await page.click('[data-testid="send-getcampsite"]');
+  await page.waitForSelector('[data-testid="live-getcampsite"]');
+  await page.click('[data-testid="history"]');
+  await page.locator('.dialog button', { hasText: 'Clear history' }).click();
+  await page.waitForSelector('.confirm');
+  let leaked = false;
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    if (!(await page.evaluate(() => Boolean(document.activeElement?.closest('.confirm'))))) leaked = true;
+  }
+  check('keyboard: Tab stays inside a prompt opened over a dialog', !leaked);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  check('keyboard: cancelling the prompt returns focus to the dialog', await page.evaluate(() => Boolean(document.activeElement?.closest('.dialog'))), await focused());
+  await page.keyboard.press('Escape');
 
   // Search is a combobox that announces the highlighted result.
   await page.keyboard.press('ControlOrMeta+k');

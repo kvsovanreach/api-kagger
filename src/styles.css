@@ -1503,6 +1503,96 @@ html.kagger-page body {
   color: var(--text-2);
 }
 
+/* ───────── Confirmation prompt ───────── */
+.overlay-confirm {
+  z-index: 90;
+}
+.confirm {
+  width: min(460px, 100%);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--text);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-lg);
+}
+.confirm.is-danger {
+  border-top-color: var(--danger);
+}
+.confirm:focus {
+  outline: none;
+}
+.confirm-body {
+  display: flex;
+  gap: 14px;
+  padding: 20px 22px 18px;
+}
+.confirm-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  font: 700 14px/1 var(--mono);
+}
+.confirm.is-danger .confirm-mark {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.confirm-text {
+  min-width: 0;
+}
+.confirm h2 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.confirm p {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.confirm-subject {
+  display: block;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.confirm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.confirm-remember {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-right: auto;
+  padding-left: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+}
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--danger) 86%, var(--text));
+}
+.btn-ghost:disabled {
+  opacity: 0.45;
+}
+
 /* ───────── Custom controls ───────── */
 .select {
   display: inline-flex;

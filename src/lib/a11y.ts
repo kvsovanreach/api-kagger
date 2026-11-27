@@ -14,6 +14,9 @@ function tabStops(container: HTMLElement): HTMLElement[] {
  * when it opens (to an `autoFocus` element if there is one), Tab and Shift+Tab
  * cycle inside it, and focus returns to wherever it was when it closes.
  */
+/** Open modals, outermost first. Only the top one traps focus, so a prompt can sit over a dialog. */
+const openModals: HTMLElement[] = [];
+
 export function useModalFocus(ref: RefObject<HTMLElement>): void {
   // Read during the first render: by the time effects run, an `autoFocus`
   // element inside the modal has already taken focus.
@@ -21,10 +24,15 @@ export function useModalFocus(ref: RefObject<HTMLElement>): void {
   useEffect(() => {
     const container = ref.current;
     if (!container) return;
-    if (!container.contains(document.activeElement)) (tabStops(container)[0] ?? container).focus();
+    if (!container.contains(document.activeElement)) {
+      // `data-autofocus` names the element that should start with focus. React's own
+      // `autoFocus` only fires on the very first mount, which is not enough here.
+      (container.querySelector<HTMLElement>('[data-autofocus]') ?? tabStops(container)[0] ?? container).focus();
+    }
+    openModals.push(container);
 
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || openModals[openModals.length - 1] !== container) return;
       const stops = tabStops(container);
       if (!stops.length) {
         e.preventDefault();
@@ -44,6 +52,7 @@ export function useModalFocus(ref: RefObject<HTMLElement>): void {
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      openModals.splice(openModals.indexOf(container), 1);
       // Only hand focus back if it is still ours to give (it may have moved on purpose).
       if (previous?.isConnected && (container.contains(document.activeElement) || document.activeElement === document.body)) {
         // Without preventScroll, returning focus would yank the page back to the trigger,

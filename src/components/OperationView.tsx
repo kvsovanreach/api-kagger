@@ -28,6 +28,7 @@ import {
   type SavedValues,
 } from '../lib/storage';
 import { CodeCard, CopyLinkButton, CopyTextButton, Tabs } from './CodeBlock';
+import { confirmAction } from './Confirm';
 import { DatePicker, FilePicker, Select } from './Controls';
 import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
 import { Markdown } from './Markdown';
@@ -299,9 +300,20 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
       return;
     }
     setProblem(null);
+    const request = buildRequest(op, serverUrl, values, schemes, auth, false);
+    if (op.method === 'delete') {
+      const confirmed = await confirmAction({
+        title: 'Send this DELETE request?',
+        message: 'It is sent to the real server and may permanently delete data there.',
+        subject: `DELETE ${request.url}`,
+        confirmLabel: 'Send DELETE',
+        tone: 'danger',
+        rememberAs: 'send-delete',
+      });
+      if (!confirmed) return;
+    }
     setLive({ kind: 'loading' });
     try {
-      const request = buildRequest(op, serverUrl, values, schemes, auth, false);
       const res = await sendRequest(request);
       setLive({ kind: 'done', res, request });
       if (storageKey) {
@@ -313,7 +325,16 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     }
   };
 
-  const reset = () => {
+  const reset = async () => {
+    // Only worth asking when there is typed work to lose.
+    if (touched.current || (storageKey && loadValues(storageKey, op.id))) {
+      const confirmed = await confirmAction({
+        title: 'Reset this request?',
+        message: 'What you entered for this endpoint is replaced by the examples from the spec.',
+        confirmLabel: 'Reset',
+      });
+      if (!confirmed) return;
+    }
     setValues(initialValues(op));
     setLive({ kind: 'idle' });
     setProblem(null);
@@ -637,7 +658,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               )}
 
               <div className="console-actions">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reset()}>
                   Reset
                 </button>
                 <button

@@ -193,9 +193,42 @@ await page.waitForSelector('.intro h1');
 await page.click('[data-testid="try-getcampsite"]');
 check('typed values survive a reload', (await page.inputValue('#getcampsite-path\\:campsiteId')) === 'cs_summit');
 await page.locator('#op-getcampsite .console-actions button', { hasText: 'Reset' }).click();
+check('resetting saved inputs asks first', (await page.textContent('.confirm h2')) === 'Reset this request?');
+await page.click('[data-testid="confirm-cancel"]');
+check('cancelling the prompt keeps the inputs', (await page.inputValue('#getcampsite-path\\:campsiteId')) === 'cs_summit');
+await page.locator('#op-getcampsite .console-actions button', { hasText: 'Reset' }).click();
+await page.click('[data-testid="confirm-ok"]');
 check('reset returns to the spec example', (await page.inputValue('#getcampsite-path\\:campsiteId')) === 'cs_pine_ridge');
 await page.click('[data-testid="history"]');
 check('history survives a reload', (await page.locator('.history-item').count()) >= 6);
+await page.keyboard.press('Escape');
+
+// Critical actions ask first, in Kagger's own prompt.
+let deletes = 0;
+page.on('request', (r) => r.method() === 'DELETE' && deletes++);
+await page.click('[data-testid="try-cancelreservation"]');
+await page.click('[data-testid="send-cancelreservation"]');
+await page.waitForSelector('.confirm');
+check('sending a DELETE asks for confirmation', (await page.getAttribute('.confirm', 'role')) === 'alertdialog' && (await page.textContent('.confirm-subject')).includes('DELETE http') && (await page.textContent('.confirm-subject')).includes('/reservations/rs_1001'));
+check('the safe choice has focus in a destructive prompt', (await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))) === 'confirm-cancel');
+await page.waitForTimeout(250); // let the prompt finish fading in
+await shot(page, '3e-confirm');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
+check('cancelling sends nothing', deletes === 0 && (await page.locator('.confirm').count()) === 0 && (await page.locator('[data-testid="live-cancelreservation"]').count()) === 0);
+await page.click('[data-testid="send-cancelreservation"]');
+await page.check('.confirm-remember input');
+await page.click('[data-testid="confirm-ok"]');
+await page.waitForSelector('[data-testid="live-cancelreservation"]');
+// The mock keeps state between runs, so the reservation may already be gone (404).
+check('confirming sends the DELETE', deletes === 1 && /^(204|404)/.test(await page.textContent('[data-testid="live-cancelreservation"] .status')));
+await page.click('[data-testid="send-cancelreservation"]');
+await page.waitForTimeout(400);
+check('"Don\'t ask again" skips the prompt for the rest of the tab', deletes === 2 && (await page.locator('.confirm').count()) === 0);
+await page.click('[data-testid="history"]');
+await page.locator('.dialog button', { hasText: 'Clear history' }).click();
+await page.keyboard.press('Escape');
+check('Escape cancels the prompt but keeps the dialog under it', (await page.locator('.confirm').count()) === 0 && (await page.locator('.history-item').count()) > 0);
 await page.keyboard.press('Escape');
 
 // Environments: a custom base URL with its own (empty) credentials.

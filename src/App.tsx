@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CopyLinkButton } from './components/CodeBlock';
+import { ConfirmHost, confirmAction } from './components/Confirm';
 import { Select } from './components/Controls';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
@@ -299,6 +300,17 @@ export default function App({ options }: { options: KaggerOptions }) {
     if (storageKey) saveEnvironments(storageKey, { custom: customEnvs, selected: id });
   };
   const saveCustomEnvs = (next: CustomEnvironment[]) => {
+    // Credentials of removed environments go with them.
+    const removed = customEnvs.filter((e) => !next.some((n) => n.id === e.id));
+    if (removed.length && specKey) {
+      const kept = Object.fromEntries(Object.entries(authByEnv).filter(([id]) => !removed.some((e) => e.id === id)));
+      setAuthByEnv(kept);
+      try {
+        sessionStorage.setItem(`kagger.auth.${specKey}`, JSON.stringify(kept));
+      } catch {
+        /* storage unavailable */
+      }
+    }
     setCustomEnvs(next);
     // If the environment in use was removed, fall back to the spec's default.
     const selected = envId && (envId.startsWith('server:') || next.some((e) => e.id === envId)) ? envId : null;
@@ -357,7 +369,14 @@ export default function App({ options }: { options: KaggerOptions }) {
     setRestore({ ...entry });
     navigate(`op-${entry.opId}`);
   };
-  const clearHistory = () => {
+  const clearHistory = async () => {
+    const confirmed = await confirmAction({
+      title: 'Clear request history?',
+      message: `This removes the ${sent.length} saved ${sent.length === 1 ? 'request' : 'requests'} for this API from this browser. It cannot be undone.`,
+      confirmLabel: 'Clear history',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     setSent([]);
     if (storageKey) saveHistory(storageKey, []);
     setDialog(null);
@@ -592,10 +611,11 @@ export default function App({ options }: { options: KaggerOptions }) {
         <HistoryDialog
           entries={sent.filter((e) => model?.operations.some((op) => op.id === e.opId))}
           onPick={pickHistory}
-          onClear={clearHistory}
+          onClear={() => void clearHistory()}
           onClose={closeDialog}
         />
       )}
+      <ConfirmHost />
       {dialog === 'open' && (
         <OpenSpecDialog current={source} sampleUrl={sampleUrl} onOpen={openSpec} onClose={closeDialog} />
       )}
