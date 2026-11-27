@@ -24,6 +24,29 @@ setup_kagger(
 )
 ```
 
+Every option:
+
+| Argument          | Default        | What it does                                                        |
+| ----------------- | -------------- | ------------------------------------------------------------------- |
+| `path`            | `"/docs"`      | Where the page is served. A route already there is replaced.        |
+| `openapi_url`     | the app's own  | Where the OpenAPI document is served.                               |
+| `page_title`      | app title      | The page's `<title>`.                                               |
+| `assets_url`      | bundled copies | Load `kagger.js` and `kagger.css` from this URL instead.            |
+| `title`           | `"Kagger"`     | Name in the top bar.                                                |
+| `logo`            |                | Logo URL, or `{"light": ..., "dark": ...}` for one per theme.       |
+| `logo_layout`     | `"replace"`    | `"cobrand"` keeps the Kagger mark and name and adds yours after "×". |
+| `accent_color`    |                | Brand colour, or `{"light": ..., "dark": ...}`.                     |
+| `theme`           | `"auto"`       | `"light"`, `"dark"` or `"auto"`.                                    |
+| `default_server`  | first server   | Server selected on load: a URL or an index.                         |
+| `try_it`          | `True`         | `False` for read-only docs with no request console.                 |
+| `schemas`         | `True`         | `False` hides the Schemas section.                                  |
+| `persist`         | `True`         | `False` stops remembering inputs and history in the browser.        |
+| `oauth`           |                | Sign-in defaults, e.g. `{"clientId": "...", "scopes": ["read"]}`.   |
+| `allow_open_spec` | `False`        | Show an "Open spec" button for loading other documents.             |
+
+Unknown arguments raise `TypeError` when `setup_kagger` is called, not on the first request.
+Behind a proxy that strips a prefix, set the app's `root_path`; the page's links follow it.
+
 For a plain Starlette app, say where the OpenAPI document lives:
 `setup_kagger(app, openapi_url="/openapi.json")`.
 

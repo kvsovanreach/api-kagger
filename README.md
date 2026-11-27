@@ -59,8 +59,9 @@ and one line to add it to your backend.
 
 Swagger UI does the job, but it is hard to read and harder to like. Kagger keeps what makes it
 useful, a reference generated from your OpenAPI document with a console to send real requests, and
-rebuilds the experience around it: a three-pane layout, code samples that follow what you type,
-search that reaches into fields and descriptions, and a console that remembers your work.
+rebuilds the experience around it: a three-pane layout that reads like a document rather than a
+stack of cards, code samples that follow what you type, search that reaches into fields and
+descriptions, and a console that remembers your work.
 
 It reads the specs you already have (OpenAPI 3.0, 3.1 and Swagger 2.0, including ones split across
 files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
@@ -79,8 +80,9 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
 **Console**
 
 - Send requests from the page, with forms for parameters, JSON, form and file bodies.
-- Its own select, file and date controls, so the console looks the same in every browser.
-- Asks before anything that cannot be undone, such as sending a DELETE or clearing history.
+- Its own controls instead of the browser's: selects you can type to search, a file picker with
+  drag and drop, and a calendar for `date` and `date-time` fields.
+- [Asks before anything that cannot be undone](#confirmation-prompts), such as sending a DELETE.
 - Image previews and downloads for binary responses.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and the differences are listed.
@@ -94,8 +96,10 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
 **Everything else**
 
 - Light and dark themes, including the code panels, and a phone layout.
+- [Your branding](#branding): title, accent colour, and your logo in place of or beside Kagger's.
 - Lazy rendering: a 600-endpoint spec is usable in a fraction of a second.
-- Accessible: keyboard operable throughout, labelled for screen readers, WCAG AA contrast.
+- Accessible: [keyboard operable](#keyboard) throughout, labelled for screen readers, WCAG AA
+  contrast in both themes.
 - Set in [Khmer Digital](#credits), so Latin and Khmer text share one typeface.
 
 ## Quick start
@@ -158,6 +162,23 @@ behind it, so the console works straight away.
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `allowOpenSpec` | `boolean`                     | `false`  | Show an "Open spec" button so visitors can load other documents. |
 
+### Branding
+
+```js
+Kagger.mount('#docs', {
+  url: '/openapi.json',
+  title: 'Acme API',
+  accentColor: { light: '#b4232c', dark: '#ff9aa2' },
+  logo: { light: '/acme-dark-ink.svg', dark: '/acme-white.svg' },
+  logoLayout: 'cobrand',
+});
+```
+
+- `logo` alone replaces the Kagger mark with yours. It is shown up to 24px tall and 120px wide.
+- `logoLayout: 'cobrand'` keeps the Kagger mark and name and adds yours after a "×".
+- `accentColor` recolours buttons, links, the active navigation marker and focus rings. Hover and
+  tint shades are derived from it, so pick a colour with enough contrast against the page.
+
 ### OAuth 2
 
 For `oauth2` security schemes the Authorize dialog can fetch a token itself. Authorization code
@@ -165,6 +186,45 @@ For `oauth2` security schemes the Authorize dialog can fetch a token itself. Aut
 call the token endpoint directly. Register the docs page's own URL (shown in the dialog) as the
 redirect URL with your provider, and make sure the token endpoint allows cross-origin requests from
 the docs page. Pasting a token still works for everything else, including OpenID Connect.
+
+### Confirmation prompts
+
+Kagger asks, in its own dialog, before:
+
+- sending a `DELETE` request (with "Don't ask again in this tab");
+- clearing the request history;
+- removing all credentials;
+- removing a saved environment, which also removes its credentials;
+- resetting a console that holds something you typed.
+
+Destructive prompts name exactly what is affected, and Cancel has the default focus.
+
+### What is kept in the browser
+
+Nothing is sent anywhere except the requests you send yourself. Kagger keeps the following in the
+visitor's browser, per spec:
+
+| What                                              | Where            | Lifetime                         |
+| ------------------------------------------------- | ---------------- | -------------------------------- |
+| Console inputs, request history, environments     | `localStorage`   | Until cleared. Off with `persist: false`. |
+| Theme and code-sample language                    | `localStorage`   | Until cleared.                   |
+| OAuth client ID (never the secret)                | `localStorage`   | Until cleared.                   |
+| Credentials, per environment                      | `sessionStorage` | Until the tab closes.            |
+| "Don't ask again" answers                         | `sessionStorage` | Until the tab closes.            |
+
+Files chosen for upload are never stored, and a history entry keeps at most the first 20 kB of a
+text response (nothing for images and other binary responses).
+
+### Keyboard
+
+| Keys                                   | What they do                                              |
+| -------------------------------------- | --------------------------------------------------------- |
+| <kbd>⌘K</kbd> / <kbd>Ctrl K</kbd>, <kbd>/</kbd> | Open search. Arrows move, <kbd>Enter</kbd> goes to the result. |
+| <kbd>Tab</kbd> (first press)            | "Skip to content" link.                                   |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Move between tabs (languages, schema variants).   |
+| <kbd>↑</kbd> <kbd>↓</kbd>, typing       | Move in a select; typing jumps to a matching option.      |
+| Arrows, <kbd>PageUp</kbd> <kbd>PageDown</kbd> | Move by day, week and month in the calendar.        |
+| <kbd>Esc</kbd>                          | Close the topmost menu, prompt or dialog.                 |
 
 ## Command line
 
@@ -175,8 +235,8 @@ kagger serve openapi.yaml                # local preview; edits to the file show
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
-when opened straight from disk. `--title`, `--logo`, `--cobrand`, `--accent`, `--theme`, `--server` and
-`--no-try-it` customise it; `kagger --help` lists everything. From a checkout, run it as
+when opened straight from disk. `--title`, `--page-title`, `--logo`, `--cobrand`, `--accent`, `--theme`,
+`--server` and `--no-try-it` customise it; `kagger --help` lists everything. From a checkout, run it as
 `node bin/kagger.mjs`.
 
 ## Framework adapters
@@ -277,15 +337,17 @@ src/            the app: components, spec parsing, request building, code sample
 shared/         code used by both the browser bundle and the command line
 bin/            the kagger command line
 adapters/       node (Express, NestJS), python (FastAPI, Starlette), spring (Spring Boot)
-public/         the sample spec used by the dev server
+public/         the sample spec and favicon used by the standalone app
 tests/          unit tests and fixtures
-scripts/        browser tests and build helpers
+scripts/        browser tests, the accessibility audit and build helpers
 assets/         logo files
+docs/           README screenshots
+src/fonts/      the bundled Khmer Digital font and its license
 ```
 
 ## Status
 
-Kagger is young. It is tested in Chrome only so far, the packages are not published to a registry
+Kagger is young (version 0.1.0). It is tested in Chrome only so far, the packages are not published to a registry
 yet, and the PHP and C# code samples are generated but not executed by the test suite. Issues and
 pull requests are welcome.
 

@@ -29,6 +29,11 @@ kagger.assets-url=                 # load kagger.js/css from elsewhere instead o
 kagger.enabled=true
 ```
 
+The servlet context path is added to `kagger.spec-url` and to the asset URLs automatically.
+
+The starter does not expose every option yet: `persist`, `schemas`, `oauth` and a per-theme logo or
+accent colour are only available when you mount Kagger yourself (see the main README).
+
 ## Install
 
 The starter is not on Maven Central yet. From a checkout of the repository:
