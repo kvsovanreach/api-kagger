@@ -91,22 +91,15 @@ export const FileIcon = () => (
   </Svg>
 );
 
-/**
- * The Kagger mark: a "K" drawn as the two characters `|<`, on a tile in the
- * accent colour (so a custom `accentColor` recolours it too).
- */
+/** The Kagger mark: "/k", written like an API route, on a dark tile. */
 export function Logo() {
   return (
     <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="kagger-logo-tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <stop offset="0" style={{ stopColor: 'color-mix(in srgb, var(--accent) 78%, #fff)' }} />
-          <stop offset="1" style={{ stopColor: 'color-mix(in srgb, var(--accent) 92%, #000)' }} />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="url(#kagger-logo-tile)" />
-      <path d="M21.5 17v30" stroke="#fff" strokeOpacity=".72" strokeWidth="7" strokeLinecap="round" />
-      <path d="M45.5 17 31.5 32l14 15" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x=".75" y=".75" width="62.5" height="62.5" rx="15.25" fill="#14142b" stroke="#fff" strokeOpacity=".16" strokeWidth="1.5" />
+      <g transform="translate(10.71 49.21) scale(0.02068 -0.02068)">
+        <path fill="#5ee6b4" transform="translate(0.0 0)" d="M279 -13H14L546 1590H810Z" />
+        <path fill="#ffffff" transform="translate(861.0 0)" d="M413 0H117V1677H413V668L823 1206H1157L746 692L1184 0H841L538 484L413 373Z" />
+      </g>
     </svg>
   );
 }
