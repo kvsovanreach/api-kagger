@@ -91,18 +91,22 @@ export const FileIcon = () => (
   </Svg>
 );
 
+/**
+ * The Kagger mark: a "K" drawn as the two characters `|<`, on a tile in the
+ * accent colour (so a custom `accentColor` recolours it too).
+ */
 export function Logo() {
   return (
-    <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <path
-        d="M11 8v16M11 16l9-8M13.5 14l7.5 10"
-        stroke="#fff"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
+    <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="kagger-logo-tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0" style={{ stopColor: 'color-mix(in srgb, var(--accent) 78%, #fff)' }} />
+          <stop offset="1" style={{ stopColor: 'color-mix(in srgb, var(--accent) 92%, #000)' }} />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="16" fill="url(#kagger-logo-tile)" />
+      <path d="M21.5 17v30" stroke="#fff" strokeOpacity=".72" strokeWidth="7" strokeLinecap="round" />
+      <path d="M45.5 17 31.5 32l14 15" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="234" height="64" viewBox="0 0 234 64" role="img" aria-label="Kagger">
+  <title>Kagger</title>
+  <defs>
+    <linearGradient id="kagger-tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7b6cf6"/>
+      <stop offset="1" stop-color="#4534c0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#kagger-tile)"/>
+  <path d="M21.5 17v30" stroke="#fff" stroke-opacity=".72" stroke-width="7" stroke-linecap="round"/>
+  <path d="M45.5 17 31.5 32l14 15" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#f1f1f6" transform="translate(82 47.50) scale(0.02045 -0.02045)"><path transform="translate(0.0 0)" d="M504 0H209V1516H504V822Q631 998 675 1054L1007 1516H1335L841 844L1339 0H1004L630 638L504 539Z"/><path transform="translate(1340.4 0)" d="M194 1121Q431 1227 679 1227Q1144 1227 1144 803V0H913L834 203Q675 -22 440 -22Q68 -22 68 355Q68 708 613 741L817 752V803Q817 986 628 986Q491 986 291 895ZM565 220Q719 220 817 405V559L688 553Q405 536 405 370Q405 220 565 220Z"/><path transform="translate(2552.8 0)" d="M104 603Q104 1228 559 1228Q748 1228 919 1042L951 1206H1231V-9Q1231 -530 628 -530Q350 -530 172 -457V-175Q404 -268 618 -268Q902 -268 902 -7V148Q739 -22 559 -22Q104 -22 104 603ZM652 246Q779 246 902 424V782Q779 959 652 959Q443 959 443 603Q443 246 652 246Z"/><path transform="translate(3885.3 0)" d="M104 603Q104 1228 559 1228Q748 1228 919 1042L951 1206H1231V-9Q1231 -530 628 -530Q350 -530 172 -457V-175Q404 -268 618 -268Q902 -268 902 -7V148Q739 -22 559 -22Q104 -22 104 603ZM652 246Q779 246 902 424V782Q779 959 652 959Q443 959 443 603Q443 246 652 246Z"/><path transform="translate(5217.7 0)" d="M91 603Q91 1228 642 1228Q1178 1228 1178 679V520H425Q456 224 724 224Q919 224 1112 313V63Q927 -22 691 -22Q91 -22 91 603ZM428 740H876Q873 992 646 992Q461 992 428 740Z"/><path transform="translate(6437.1 0)" d="M443 742V0H129V1206H370L443 1012V1008Q603 1228 764 1228Q836 1228 891 1212L860 904Q807 918 728 918Q567 918 443 742Z"/></g>
+</svg>
