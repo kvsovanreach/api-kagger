@@ -7,7 +7,6 @@
     "type": "git",
     "url": "git+https://github.com/kvsovanreach/api-kagger.git"
   },
-  "private": true,
   "type": "module",
   "main": "./dist/lib/kagger.js",
   "module": "./dist/lib/kagger.mjs",
@@ -59,7 +58,9 @@
     "test:cli": "node scripts/test-cli.mjs",
     "test": "vitest run",
     "a11y": "node scripts/a11y.mjs",
-    "build:core": "vite build --config vite.core.config.ts"
+    "build:core": "vite build --config vite.core.config.ts",
+    "version:set": "node scripts/set-version.mjs",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "yaml": "^2.5.0"
@@ -80,5 +81,16 @@
   },
   "bin": {
     "kagger": "./bin/kagger.mjs"
-  }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "openapi",
+    "swagger",
+    "api-docs",
+    "api-reference",
+    "swagger-ui",
+    "documentation"
+  ]
 }

@@ -1,0 +1,35 @@
+# Releasing
+
+Nothing is published yet. Releases are automated by `.github/workflows/release.yml`, which runs
+when a version tag is pushed and publishes to each registry whose secret is set.
+
+## One-time setup
+
+| Registry | What to do | Repository secret |
+| -------- | ---------- | ----------------- |
+| npm (`api-kagger`) | Create an automation token on npmjs.com. | `NPM_TOKEN` |
+| PyPI (`api-kagger`) | Create an API token on pypi.org. | `PYPI_TOKEN` |
+| NuGet (`Kagger.AspNetCore`) | Create an API key on nuget.org. | `NUGET_API_KEY` |
+
+Without any secret, the workflow still creates a GitHub release with `kagger.js`, `kagger.css` and
+a zip of the bundle attached, and tags the Go module.
+
+Not automated yet, because each needs more than a token:
+
+- **Maven Central** (Spring starter): needs a verified namespace on central.sonatype.com and a GPG
+  key to sign the artifacts. Until then, `mvn install` from `adapters/spring` works locally.
+- **Packagist** (Laravel): Packagist reads a package from the root of a repository, so the adapter
+  has to be mirrored to a repository of its own (a subtree split) and that repository submitted.
+- **Go**: the module is fetched straight from GitHub, so it needs this repository to be public.
+  The workflow creates the `adapters/go/vX.Y.Z` tag Go expects.
+
+## Cutting a release
+
+```sh
+npm run version:set 0.2.0     # updates every package file
+git commit -am "chore: release 0.2.0"
+git tag v0.2.0
+git push && git push --tags
+```
+
+The workflow refuses to run if the tag does not match `package.json`.

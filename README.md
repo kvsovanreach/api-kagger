@@ -520,6 +520,8 @@ behind Safari), and the generated code samples are executed in all eight languag
 not published to a registry yet, so for now everything is built from this repository. Issues and
 pull requests are welcome.
 
+Publishing is set up but has not been run; see [RELEASING.md](RELEASING.md).
+
 ## Credits
 
 The interface is set in **Khmer Digital**, the typeface of Cambodia's Ministry of Post and
