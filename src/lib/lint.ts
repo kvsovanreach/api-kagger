@@ -28,15 +28,176 @@ export interface LintReport {
   counts: Record<Severity, number>;
 }
 
+/** Every built-in rule and the severity it reports at in the `recommended` preset. */
+export const BUILT_IN_RULES: Record<string, Severity> = {
+  'info-title': 'error',
+  'info-version': 'warning',
+  'info-description': 'warning',
+  servers: 'warning',
+  'no-operations': 'error',
+  'operation-summary': 'warning',
+  'operation-description': 'info',
+  'operation-id': 'info',
+  'operation-id-unique': 'error',
+  'operation-tags': 'info',
+  'path-params': 'error',
+  'parameter-description': 'info',
+  'parameter-schema': 'warning',
+  'request-body-content': 'warning',
+  'request-body-schema': 'warning',
+  'request-body-missing': 'info',
+  responses: 'error',
+  'success-response': 'warning',
+  'error-response': 'info',
+  'response-description': 'error',
+  'response-schema': 'warning',
+  'security-defined': 'error',
+  'deprecation-note': 'info',
+  'tag-declared': 'info',
+  'schema-unused': 'info',
+  'schema-descriptions': 'info',
+  'schema-required': 'warning',
+  'security-schemes': 'info',
+};
+
+export type Casing = 'camel' | 'snake' | 'kebab' | 'pascal';
+
+/** A rule of your own: pick the things to look at, name a field, and say what it must look like. */
+export interface CustomRule {
+  id: string;
+  /** Default `warning`. */
+  severity?: Severity;
+  /** What to check, once per item. */
+  target: 'info' | 'tag' | 'path' | 'operation' | 'parameter' | 'response' | 'schema' | 'property';
+  /** Dot path inside the item, e.g. `summary`, `schema.format`, `x-owner`. Defaults to the item's name. */
+  field?: string;
+  /** The field must be present and not blank. This is the check when no other is given. */
+  required?: boolean;
+  /** A regular expression the value must match. */
+  pattern?: string;
+  /** A regular expression the value must not match. */
+  notPattern?: string;
+  casing?: Casing;
+  /** The value must be one of these. */
+  enum?: unknown[];
+  minLength?: number;
+  maxLength?: number;
+  /** Only check items that match all of these. */
+  when?: { method?: string | string[]; path?: string; tag?: string | string[]; in?: string | string[] };
+  /** Shown when the check fails. `{field}` and `{value}` are filled in. */
+  message?: string;
+}
+
+export interface LintConfig {
+  /** `recommended` (the default), `strict` (suggestions become warnings, warnings become errors) or `minimal` (errors only). */
+  extends?: 'recommended' | 'strict' | 'minimal';
+  /** Change a rule's severity, or turn it `off`. Works for built-in and custom rules. */
+  rules?: Record<string, Severity | 'off'>;
+  custom?: CustomRule[];
+}
+
+/** The spec field that silences rules: `true` for all of them, or a list of rule ids. */
+export const IGNORE = 'x-kagger-lint-ignore';
+
+const SEVERITIES = ['error', 'warning', 'info'];
+const TARGETS = ['info', 'tag', 'path', 'operation', 'parameter', 'response', 'schema', 'property'];
+const CASINGS: Record<Casing, RegExp> = {
+  camel: /^[a-z][a-zA-Z0-9]*$/,
+  snake: /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/,
+  kebab: /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/,
+  pascal: /^[A-Z][a-zA-Z0-9]*$/,
+};
+
+/** Problems with a lint config, in words. Empty when it is fine. */
+export function checkLintConfig(config: unknown): string[] {
+  const problems: string[] = [];
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return ['The lint config must be an object.'];
+  const c = config as Record<string, any>;
+  for (const key of Object.keys(c)) if (!['extends', 'rules', 'custom'].includes(key)) problems.push(`Unknown setting "${key}". Use extends, rules or custom.`);
+  if (c.extends !== undefined && !['recommended', 'strict', 'minimal'].includes(c.extends)) problems.push('"extends" must be recommended, strict or minimal.');
+  const custom: any[] = Array.isArray(c.custom) ? c.custom : [];
+  if (c.custom !== undefined && !Array.isArray(c.custom)) problems.push('"custom" must be a list of rules.');
+  const ids = new Set<string>();
+  custom.forEach((rule, i) => {
+    const name = typeof rule?.id === 'string' && rule.id ? `Custom rule "${rule.id}"` : `Custom rule ${i + 1}`;
+    if (typeof rule?.id !== 'string' || !rule.id) problems.push(`${name} needs an id.`);
+    else if (rule.id in BUILT_IN_RULES) problems.push(`${name} has the id of a built-in rule.`);
+    else if (ids.has(rule.id)) problems.push(`${name} is defined twice.`);
+    else ids.add(rule.id);
+    if (!TARGETS.includes(rule?.target)) problems.push(`${name}: "target" must be one of ${TARGETS.join(', ')}.`);
+    if (rule?.severity !== undefined && !SEVERITIES.includes(rule.severity)) problems.push(`${name}: "severity" must be error, warning or info.`);
+    if (rule?.casing !== undefined && !(rule.casing in CASINGS)) problems.push(`${name}: "casing" must be camel, snake, kebab or pascal.`);
+    for (const key of ['pattern', 'notPattern']) {
+      if (rule?.[key] === undefined) continue;
+      try {
+        new RegExp(rule[key]);
+      } catch {
+        problems.push(`${name}: "${key}" is not a valid regular expression.`);
+      }
+    }
+    if (rule?.when?.path !== undefined) {
+      try {
+        new RegExp(rule.when.path);
+      } catch {
+        problems.push(`${name}: "when.path" is not a valid regular expression.`);
+      }
+    }
+  });
+  if (c.rules !== undefined && (typeof c.rules !== 'object' || !c.rules || Array.isArray(c.rules))) problems.push('"rules" must map rule ids to error, warning, info or off.');
+  else
+    for (const [id, level] of Object.entries(c.rules ?? {})) {
+      if (!(id in BUILT_IN_RULES) && !ids.has(id)) problems.push(`"rules" names "${id}", which is not a rule.`);
+      if (![...SEVERITIES, 'off'].includes(level as string)) problems.push(`Rule "${id}" must be error, warning, info or off.`);
+    }
+  return problems;
+}
+
+const list = <T,>(value: T | T[] | undefined): T[] => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
+const dig = (subject: any, path: string) => path.split('.').reduce((at, key) => (at === null || at === undefined ? undefined : at[key]), subject);
+
+/** Why `value` breaks `rule`, or null when it passes. */
+function failure(rule: CustomRule, value: unknown, field: string): string | null {
+  const missing = value === undefined || value === null || (typeof value === 'string' && !value.trim());
+  const checks = rule.pattern !== undefined || rule.notPattern !== undefined || rule.casing || rule.enum || rule.minLength !== undefined || rule.maxLength !== undefined;
+  if (missing) return rule.required || !checks ? `"${field}" is missing.` : null;
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  if (rule.pattern !== undefined && !new RegExp(rule.pattern).test(text)) return `"${field}" is "${text}", which does not match ${rule.pattern}.`;
+  if (rule.notPattern !== undefined && new RegExp(rule.notPattern).test(text)) return `"${field}" is "${text}", which must not match ${rule.notPattern}.`;
+  if (rule.casing && !CASINGS[rule.casing].test(text)) return `"${field}" is "${text}", which is not ${rule.casing} case.`;
+  if (rule.enum && !rule.enum.some((allowed) => JSON.stringify(allowed) === JSON.stringify(value))) return `"${field}" is "${text}", which is not one of ${rule.enum.map((v) => JSON.stringify(v)).join(', ')}.`;
+  if (rule.minLength !== undefined && text.length < rule.minLength) return `"${field}" is shorter than ${rule.minLength} characters.`;
+  if (rule.maxLength !== undefined && text.length > rule.maxLength) return `"${field}" is longer than ${rule.maxLength} characters.`;
+  return null;
+}
+
 const ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 const label = (op: Operation) => `${op.method.toUpperCase()} ${op.path}`;
 const blank = (text: unknown) => typeof text !== 'string' || !text.trim();
 
 /** `rawDoc` is the parsed document (references bundled, not yet resolved). */
-export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http://localhost/')): LintReport {
+export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http://localhost/'), config: LintConfig = {}): LintReport {
   const issues: LintIssue[] = [];
-  const add = (severity: Severity, rule: string, where: string, message: string, sectionId?: string) =>
-    issues.push({ severity, rule, where, message, sectionId });
+  const preset = config.extends ?? 'recommended';
+  const customIds = new Set((config.custom ?? []).map((rule) => rule.id));
+  /** Where a rule ends up after the preset and the `rules` overrides; null when it is off. */
+  const level = (rule: string, severity: Severity): Severity | null => {
+    const set = config.rules?.[rule];
+    if (set === 'off') return null;
+    if (set) return set;
+    // Presets only move the built-in rules; a custom rule keeps the severity it was written with.
+    if (customIds.has(rule)) return severity;
+    if (preset === 'strict') return severity === 'info' ? 'warning' : 'error';
+    if (preset === 'minimal') return severity === 'error' ? 'error' : null;
+    return severity;
+  };
+  const ignoredEverywhere = rawDoc?.[IGNORE];
+  /** `x-kagger-lint-ignore` of the thing being checked right now. */
+  let ignoredHere: unknown;
+  const ignored = (rule: string) => [ignoredEverywhere, ignoredHere].some((mark) => mark === true || (Array.isArray(mark) && mark.includes(rule)));
+  const add = (severity: Severity, rule: string, where: string, message: string, sectionId?: string) => {
+    const at = level(rule, severity);
+    if (at && !ignored(rule)) issues.push({ severity: at, rule, where, message, sectionId });
+  };
 
   // ── The document as a whole ──
   if (blank(rawDoc?.info?.title)) add('error', 'info-title', 'info', 'The API has no title.', 'intro');
@@ -57,6 +218,7 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
     const where = op.kind === 'webhook' ? `webhook ${op.path}` : label(op);
     const section = `op-${op.id}`;
     const raw = op.kind === 'webhook' ? rawDoc?.webhooks?.[op.path]?.[op.method] : rawDoc?.paths?.[op.path]?.[op.method];
+    ignoredHere = raw?.[IGNORE];
 
     if (blank(op.summary)) add('warning', 'operation-summary', where, 'No summary. The sidebar and search fall back to the raw path.', section);
     if (blank(op.description)) add('info', 'operation-description', where, 'No description.', section);
@@ -109,6 +271,7 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
       add('info', 'deprecation-note', where, 'Marked deprecated without saying what to use instead.', section);
     }
   }
+  ignoredHere = undefined;
   for (const tag of undeclaredTags) add('info', 'tag-declared', `tag ${tag}`, 'Used by endpoints but not declared under "tags", so it has no description and no fixed position.', undefined);
 
   // ── Schemas ──
@@ -116,6 +279,7 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
   for (const entry of model.schemas) {
     const where = `schema ${entry.name}`;
     const section = `schema-${entry.slug}`;
+    ignoredHere = entry.schema?.[IGNORE];
     const uses = text.split(`"#/components/schemas/${entry.name}"`).length - 1;
     if (!uses) add('info', 'schema-unused', where, 'Defined but never referenced.', section);
     const properties = Object.entries<any>(entry.schema.properties ?? {});
@@ -130,9 +294,66 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
       }
     }
   }
+  ignoredHere = undefined;
   if (!model.securitySchemes.length && model.operations.some((o) => o.kind === 'operation')) {
     add('info', 'security-schemes', 'security', 'No security schemes are defined. If the API needs credentials, the console cannot offer to send them.');
   }
+
+  // ── Rules from the config ──
+  for (const rule of config.custom ?? []) {
+    const methods = list(rule.when?.method).map((m) => m.toLowerCase());
+    const tags = list(rule.when?.tag);
+    const places = list(rule.when?.in);
+    const pathFilter = rule.when?.path !== undefined ? new RegExp(rule.when.path) : null;
+    const applies = (op: Operation) =>
+      (!methods.length || methods.includes(op.method)) && (!tags.length || op.tags.some((tag) => tags.includes(tag))) && (!pathFilter || pathFilter.test(op.path));
+    const check = (subject: any, fallbackField: string, where: string, sectionId?: string, ignore?: unknown) => {
+      const field = rule.field ?? fallbackField;
+      const problem = failure(rule, dig(subject, field), field);
+      if (!problem) return;
+      ignoredHere = ignore;
+      const value = dig(subject, field);
+      const message = rule.message?.replace(/\{field\}/g, field).replace(/\{value\}/g, value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value));
+      add(rule.severity ?? 'warning', rule.id, where, message ?? problem, sectionId);
+    };
+
+    if (rule.target === 'info') check(rawDoc?.info ?? {}, 'title', 'info', 'intro');
+    if (rule.target === 'tag') for (const tag of Array.isArray(rawDoc?.tags) ? rawDoc.tags : []) check(tag, 'name', `tag ${tag?.name}`);
+    if (rule.target === 'path') {
+      for (const path of Object.keys(rawDoc?.paths ?? {})) {
+        if (pathFilter && !pathFilter.test(path)) continue;
+        check({ path, ...rawDoc.paths[path] }, 'path', path, undefined, rawDoc.paths[path]?.[IGNORE]);
+      }
+    }
+    if (['operation', 'parameter', 'response'].includes(rule.target)) {
+      for (const op of model.operations) {
+        if (op.kind !== 'operation' || !applies(op)) continue;
+        const raw = rawDoc?.paths?.[op.path]?.[op.method] ?? {};
+        const where = label(op);
+        const section = `op-${op.id}`;
+        if (rule.target === 'operation') check({ ...raw, method: op.method, path: op.path }, 'operationId', where, section, raw[IGNORE]);
+        if (rule.target === 'parameter') {
+          for (const p of op.parameters) {
+            if (places.length && !places.includes(p.in)) continue;
+            check(p, 'name', `${where}, parameter "${p.name}"`, section, raw[IGNORE]);
+          }
+        }
+        if (rule.target === 'response') for (const r of op.responses) check(r, 'description', `${where}, response ${r.status}`, section, raw[IGNORE]);
+      }
+    }
+    if (rule.target === 'schema' || rule.target === 'property') {
+      for (const entry of model.schemas) {
+        const section = `schema-${entry.slug}`;
+        if (rule.target === 'schema') check({ ...entry.schema, name: entry.name }, 'name', `schema ${entry.name}`, section, entry.schema?.[IGNORE]);
+        else {
+          for (const [name, property] of Object.entries<any>(entry.schema?.properties ?? {})) {
+            check({ ...property, name }, 'name', `schema ${entry.name}.${name}`, section, entry.schema?.[IGNORE]);
+          }
+        }
+      }
+    }
+  }
+  ignoredHere = undefined;
 
   issues.sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
   const counts = { error: 0, warning: 0, info: 0 };

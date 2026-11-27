@@ -275,7 +275,8 @@ export default function App({ options }: { options: KaggerOptions }) {
         const loaded = await loadDocument(text, base);
         const doc = loaded.doc;
         const model = restrictModel(loaded.model, { roles: optionsRef.current.roles, showInternal: optionsRef.current.showInternal });
-        const report = optionsRef.current.lint ? lintSpec(doc, model) : null;
+        const lint = optionsRef.current.lint;
+        const report = lint ? lintSpec(doc, model, typeof lint === 'object' ? lint : undefined) : null;
         if (cancelled) return;
         const preferred = optionsRef.current.defaultServer;
         let index = 0;

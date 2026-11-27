@@ -87,6 +87,34 @@ writeFileSync(join(tmp, 'thin.json'), JSON.stringify({ swagger: '2.0', info: { t
 res = await run('lint', 'thin.json', '--format', 'json');
 const lintReport = JSON.parse(res.stdout);
 check('lint exits 1 on errors and can print JSON, also for Swagger 2.0', res.code === 1 && lintReport.counts.error >= 2 && lintReport.issues.some((i) => i.rule === 'path-params'));
+writeFileSync(join(tmp, 'rules.yaml'), `extends: strict
+rules:
+  error-response: off
+  operation-id-case: error
+custom:
+  - id: operation-id-case
+    target: operation
+    field: operationId
+    casing: snake
+  - id: owner
+    target: operation
+    field: x-owner
+    severity: info
+    message: "No team owns this endpoint."
+    when: { method: delete }
+`);
+res = await run('lint', sample, '--config', 'rules.yaml', '--format', 'json');
+const custom = JSON.parse(res.stdout);
+check('lint --config applies a preset, overrides and custom rules', res.code === 1 && !custom.issues.some((i) => i.rule === 'error-response') && custom.counts.info === 1 && custom.issues.some((i) => i.rule === 'operation-id-case' && i.severity === 'error') && custom.issues.find((i) => i.rule === 'owner')?.message === 'No team owns this endpoint.', JSON.stringify(custom.counts));
+res = await run('lint', sample, '--preset', 'minimal');
+check('lint --preset minimal reports errors only', res.code === 0 && res.stdout.includes('no problems found'), res.stdout.slice(-120));
+writeFileSync(join(tmp, 'bad-rules.json'), JSON.stringify({ rules: { nope: 'loud' }, custom: [{ id: 'x', target: 'field' }] }));
+res = await run('lint', sample, '--config', 'bad-rules.json');
+check('lint explains a bad config', res.code === 2 && res.stderr.includes('"nope", which is not a rule') && res.stderr.includes('"target" must be one of'), res.stderr);
+writeFileSync(join(tmp, '.kagger-lint.json'), JSON.stringify({ rules: { 'error-response': 'off' } }));
+res = await run('lint', sample);
+check('lint picks up .kagger-lint.json from the working directory', res.code === 0 && !res.stdout.includes('[error-response]'));
+rmSync(join(tmp, '.kagger-lint.json'));
 res = await run('lint', sample, '--fail-on', 'sometimes');
 check('lint rejects a bad --fail-on', res.code === 2);
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lintSpec, summarize } from '../src/lib/lint';
+import { BUILT_IN_RULES, checkLintConfig, lintSpec, summarize, type LintConfig } from '../src/lib/lint';
 import { parseSpec } from '../src/lib/openapi';
 
 const rules = (doc: unknown) => lintSpec(doc).issues.map((i) => `${i.severity}:${i.rule}`);
@@ -54,5 +54,84 @@ describe('lintSpec', () => {
     expect(summarize({ error: 1, warning: 2, info: 0 })).toBe('1 error, 2 warnings');
     expect(summarize({ error: 0, warning: 0, info: 1 })).toBe('1 suggestion');
     expect(summarize({ error: 0, warning: 0, info: 0 })).toBe('no problems found');
+  });
+});
+
+describe('lint config', () => {
+  const ok = { responses: { 200: { description: 'ok' }, 400: { description: 'bad' } } };
+  const doc = () => ({
+    openapi: '3.0.3',
+    info: { title: 'Shop', version: '1', description: 'A shop.' },
+    servers: [{ url: 'https://api.example' }],
+    tags: [{ name: 'Orders' }],
+    paths: {
+      '/orders': {
+        get: { operationId: 'listOrders', summary: 'List', description: 'All orders.', tags: ['Orders'], parameters: [{ name: 'page_size', in: 'query', description: 'Size.', schema: { type: 'integer' } }], ...ok },
+        post: { operationId: 'create_order', description: 'Create one.', tags: ['Orders'], 'x-kagger-lint-ignore': ['operation-summary'], requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Order' } } } }, ...ok },
+      },
+      '/Order_Items': { get: { operationId: 'listItems', tags: ['Orders'], 'x-kagger-lint-ignore': true, responses: {} } },
+    },
+    components: {
+      securitySchemes: { key: { type: 'apiKey', in: 'header', name: 'X-Key' } },
+      schemas: { Order: { type: 'object', properties: { id: { type: 'string', description: 'Id.' }, TotalPrice: { type: 'number', description: 'Total.' } } } },
+    },
+  });
+  const rules = (report: ReturnType<typeof lintSpec>) => report.issues.map((i) => `${i.severity}:${i.rule}`).sort().join(' ');
+
+  it('honours x-kagger-lint-ignore on an operation', () => {
+    expect(rules(lintSpec(doc()))).toBe('');
+  });
+
+  it('honours x-kagger-lint-ignore on the document and on a schema', () => {
+    const d: any = doc();
+    delete d.paths['/orders'].post.requestBody;
+    expect(rules(lintSpec(d))).toBe('info:request-body-missing info:schema-unused');
+    d.components.schemas.Order['x-kagger-lint-ignore'] = ['schema-unused'];
+    d['x-kagger-lint-ignore'] = ['request-body-missing'];
+    expect(rules(lintSpec(d))).toBe('');
+  });
+
+  it('applies presets and severity overrides', () => {
+    const d: any = doc();
+    delete d.paths['/orders'].get.description;
+    delete d.info.description;
+    expect(rules(lintSpec(d))).toBe('info:operation-description warning:info-description');
+    expect(rules(lintSpec(d, undefined, { extends: 'strict' }))).toBe('error:info-description warning:operation-description');
+    expect(rules(lintSpec(d, undefined, { extends: 'minimal' }))).toBe('');
+    expect(rules(lintSpec(d, undefined, { rules: { 'info-description': 'off', 'operation-description': 'error' } }))).toBe('error:operation-description');
+  });
+
+  it('runs custom rules against operations, parameters, paths and properties', () => {
+    const config: LintConfig = {
+      custom: [
+        { id: 'id-camel', target: 'operation', field: 'operationId', casing: 'camel', severity: 'error' },
+        { id: 'param-camel', target: 'parameter', casing: 'camel', when: { in: 'query' } },
+        { id: 'path-kebab', target: 'path', pattern: '^(/([a-z0-9-]+|\\{[^}]+\\}))+$', message: '{value} should be lower-case.' },
+        { id: 'prop-camel', target: 'property', casing: 'camel', severity: 'info' },
+        { id: 'owner', target: 'operation', field: 'x-owner', when: { method: 'post' } },
+        { id: 'contact', target: 'info', field: 'contact.email' },
+      ],
+    };
+    const report = lintSpec(doc(), undefined, config);
+    expect(rules(report)).toBe('error:id-camel info:prop-camel warning:contact warning:owner warning:param-camel warning:path-kebab');
+    expect(report.issues.find((i) => i.rule === 'id-camel')!.where).toBe('POST /orders');
+    expect(report.issues.find((i) => i.rule === 'path-kebab')!.message).toBe('/Order_Items should be lower-case.');
+    expect(report.issues.find((i) => i.rule === 'prop-camel')!.where).toBe('schema Order.TotalPrice');
+    expect(rules(lintSpec(doc(), undefined, { ...config, extends: 'minimal', rules: { owner: 'off' } }))).toBe('error:id-camel info:prop-camel warning:contact warning:param-camel warning:path-kebab');
+  });
+
+  it('checks a config before it is used', () => {
+    expect(checkLintConfig({ extends: 'strict', rules: { servers: 'off', mine: 'error' }, custom: [{ id: 'mine', target: 'schema', casing: 'pascal' }] })).toEqual([]);
+    expect(checkLintConfig({ extend: 'strict' })[0]).toContain('Unknown setting "extend"');
+    expect(checkLintConfig({ custom: [{ id: 'servers', target: 'info' }, { id: 'a', target: 'schema', pattern: '(' }] })).toEqual([
+      'Custom rule "servers" has the id of a built-in rule.',
+      'Custom rule "a": "pattern" is not a valid regular expression.',
+    ]);
+  });
+
+  it('lists every rule it can report', () => {
+    const source = readFileSync(new URL('../src/lib/lint.ts', import.meta.url), 'utf8');
+    const used = new Set([...source.matchAll(/add\('(?:error|warning|info)', '([a-z-]+)'/g)].map((m) => m[1]));
+    expect([...used].sort()).toEqual(Object.keys(BUILT_IN_RULES).sort());
   });
 });

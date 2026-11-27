@@ -187,7 +187,7 @@ behind it, so the console works straight away.
 | `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.       |
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.       |
 | `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.        |
-| `lint`          | `boolean`                     | `false`  | Show a spec health report in the introduction, for spec authors. |
+| `lint`          | `boolean \| object`                     | `false`  | Show a spec health report in the introduction, for spec authors. |
 | `previous`      | `string \| object`            |          | The previous version of the spec (URL or document), to show what changed. |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
@@ -427,6 +427,55 @@ kagger lint openapi.yaml --format json      # machine-readable
 ```
 
 The same report is available in the page with the `lint` option; the standalone app turns it on.
+
+#### Rules of your own
+
+Put a `.kagger-lint.yaml` (or `.yml`, `.json`) next to where you run the command, or pass
+`--config <file>`. The page takes the same object as its `lint` option.
+
+```yaml
+extends: strict            # recommended (default), strict or minimal
+rules:
+  error-response: off      # turn a rule off…
+  operation-id: error      # …or change its severity
+custom:
+  - id: operation-id-case
+    target: operation
+    field: operationId
+    casing: camel
+    severity: error
+  - id: path-kebab
+    target: path
+    pattern: '^(/([a-z0-9-]+|\{[^}]+\}))+$'
+    message: '{value} should be lower-case with dashes.'
+  - id: owner
+    target: operation
+    field: x-owner         # required, since no other check is given
+    when: { method: [post, put, delete] }
+```
+
+- **Presets.** `strict` raises suggestions to warnings and warnings to errors; `minimal` keeps only
+  errors. `--preset <name>` sets it from the command line. Presets move the built-in rules only.
+- **Targets.** `info`, `tag`, `path`, `operation`, `parameter`, `response`, `schema` and `property`.
+  `field` is a dot path inside each one (`schema.format`, `contact.email`) and defaults to its name.
+- **Checks.** `required`, `pattern`, `notPattern`, `casing` (`camel`, `snake`, `kebab`, `pascal`),
+  `enum`, `minLength` and `maxLength`. A missing value only fails when `required` is set or no other
+  check is given.
+- **Filters.** `when` narrows a rule by `method`, `tag`, `path` (a regular expression) or, for
+  parameters, `in`.
+
+To silence rules in the spec itself, add `x-kagger-lint-ignore` to an operation, a path, a schema or
+the document root: a list of rule ids, or `true` for all of them.
+
+```yaml
+paths:
+  /legacy/export:
+    get:
+      x-kagger-lint-ignore: [operation-id-case, error-response]
+```
+
+The JSON output (`--format json`) names the rule behind every finding; those ids are what `rules`
+and `x-kagger-lint-ignore` take.
 
 ### Comparing versions
 

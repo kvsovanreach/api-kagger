@@ -1,3 +1,4 @@
+import type { LintConfig } from './lint';
 /** Options accepted by `Kagger.mount()`. */
 export interface KaggerOptions {
   /** URL of an OpenAPI document (JSON or YAML). */
@@ -79,9 +80,10 @@ export interface KaggerOptions {
   /**
    * Show a "spec health" report in the introduction: missing descriptions,
    * undocumented responses and similar gaps. Meant for the people writing the
-   * spec, so it is off by default.
+   * spec, so it is off by default. Pass a config instead of `true` to choose
+   * a preset, change severities or add rules of your own.
    */
-  lint?: boolean;
+  lint?: boolean | LintConfig;
   /** Show the Schemas section listing the spec's named models. Default `true`. */
   schemas?: boolean;
   /**

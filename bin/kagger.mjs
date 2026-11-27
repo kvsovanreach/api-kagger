@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Kagger command line: build static docs from a spec, or preview them locally.
 import { createServer } from 'node:http';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -40,6 +40,8 @@ Lint options
       --fail-on <level>  Exit with status 1 at this level or worse: error (default),
                          warning, info or never
       --format <name>    text (default) or json
+      --config <file>    Rules of your own (default: .kagger-lint.yaml, when present)
+      --preset <name>    recommended (default), strict or minimal
 
 Run options (the collection is a file exported from the page's Requests dialog)
       --server <url>     Base URL to send the requests to (default: the spec's first server)
@@ -92,6 +94,8 @@ function parse(argv) {
         server: { type: 'string' },
         'no-try-it': { type: 'boolean', default: false },
         'fail-on': { type: 'string', default: 'error' },
+        config: { type: 'string' },
+        preset: { type: 'string' },
         mock: { type: 'boolean', default: false },
         page: { type: 'string', multiple: true },
         auth: { type: 'string', multiple: true },
@@ -320,15 +324,54 @@ async function loadCore() {
 }
 
 const LEVELS = ['error', 'warning', 'info'];
+const LINT_CONFIG_NAMES = ['.kagger-lint.yaml', '.kagger-lint.yml', '.kagger-lint.json'];
+
+/** Reads --config, or a .kagger-lint file in the working directory when there is one. */
+async function loadLintConfig(core, values) {
+  let file = values.config;
+  if (!file) {
+    for (const name of LINT_CONFIG_NAMES) {
+      try {
+        await access(name);
+        file = name;
+        break;
+      } catch {
+        // Not there; try the next name.
+      }
+    }
+  }
+  let config = {};
+  if (file) {
+    let text;
+    try {
+      text = await readFile(file, 'utf8');
+    } catch {
+      throw new UsageError(`Could not read the lint config "${file}".`);
+    }
+    try {
+      config = parseText(text) ?? {};
+    } catch (err) {
+      throw new UsageError(`The lint config "${file}" is not valid JSON or YAML: ${err.message}`);
+    }
+    const problems = core.checkLintConfig(config);
+    if (problems.length) throw new UsageError(`The lint config "${file}" has problems:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
+  if (values.preset) {
+    if (!['recommended', 'strict', 'minimal'].includes(values.preset)) throw new UsageError('--preset must be recommended, strict or minimal.');
+    config = { ...config, extends: values.preset };
+  }
+  return config;
+}
 
 async function lint(specLocation, values) {
   const failOn = values['fail-on'];
   if (![...LEVELS, 'never'].includes(failOn)) throw new UsageError('--fail-on must be error, warning, info or never.');
   if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
   const core = await loadCore();
+  const config = await loadLintConfig(core, values);
   const { document } = await loadDocument(specLocation);
   // parseSpec also converts Swagger 2.0, so every format is linted the same way.
-  const report = core.lintSpec(core.parseSpec(JSON.stringify(document)));
+  const report = core.lintSpec(core.parseSpec(JSON.stringify(document)), undefined, config);
 
   if (values.format === 'json') console.log(JSON.stringify(report, null, 2));
   else {
