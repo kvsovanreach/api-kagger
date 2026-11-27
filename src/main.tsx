@@ -17,6 +17,7 @@ mount('#root', {
   url: params.get('spec') || params.get('url') || sampleUrl,
   theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
   allowOpenSpec: true,
+  locale: params.get('lang') || undefined,
   previous: params.get('previous') || undefined,
   lint: true,
   sampleUrl,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useModalFocus } from '../lib/a11y';
+import { useT } from '../lib/i18n';
 import { searchIndex, type SearchItem } from '../lib/search';
 import { SearchIcon } from './Icons';
 import { PathText } from './OperationView';
@@ -18,6 +19,7 @@ function highlight(text: string, words: string[]): ReactNode {
 }
 
 export function CommandPalette({ index, onSelect, onClose }: Props) {
+  const t = useT();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -62,7 +64,7 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
           <input
             autoFocus
             type="text"
-            placeholder="Search endpoints, parameters, fields and schemas"
+            placeholder={t('Search endpoints, parameters, fields and schemas')}
             aria-label="Search the reference"
             role="combobox"
             aria-expanded={results.length > 0}
@@ -113,7 +115,7 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
         </div>
         {!results.length && (
           <p className="palette-empty" role="status">
-            Nothing matches “{query}”.
+            {t('Nothing matches “{q}”.', { q: query })}
           </p>
         )}
       </div>

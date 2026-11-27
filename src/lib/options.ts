@@ -16,6 +16,17 @@ export interface KaggerOptions {
    * load it from.
    */
   pages?: { title: string; content?: string; url?: string }[];
+  /**
+   * Interface language: `en` (default) or `km` (Khmer). The main navigation,
+   * labels and buttons are translated; longer help text stays in English.
+   */
+  locale?: string;
+  /**
+   * Translations that replace or add to the built-in ones, keyed by the
+   * English text: `{ 'Send request': 'Envoyer' }`. With a `locale` of your
+   * own, this is how you supply another language.
+   */
+  messages?: Record<string, string>;
   /** Colour theme. `auto` (the default) follows the visitor's saved choice, then their system setting. */
   theme?: 'light' | 'dark' | 'auto';
   /** Show the "Open spec" button so visitors can load other documents. Off by default. */

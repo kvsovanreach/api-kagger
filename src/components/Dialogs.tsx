@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { onTabListKeyDown, useModalFocus } from '../lib/a11y';
+import { translate, useT } from '../lib/i18n';
 import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
 import type { SavedRequest } from '../lib/collection';
 import type { LintReport } from '../lib/lint';
@@ -16,6 +17,7 @@ import { CloseIcon } from './Icons';
 export type SpecSource = { kind: 'url'; url: string } | { kind: 'text'; text: string; name: string };
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus(ref);
   useEffect(() => {
@@ -37,7 +39,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
       >
         <div className="dialog-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Close')}>
             <CloseIcon />
           </button>
         </div>
@@ -261,7 +263,7 @@ export function AuthDialog({
 }) {
   const [draft, setDraft] = useState<AuthValues>(auth);
   return (
-    <Dialog title={environment ? `Authorize · ${environment}` : 'Authorize'} onClose={onClose}>
+    <Dialog title={environment ? `${translate('Authorize')} · ${environment}` : translate('Authorize')} onClose={onClose}>
       <form
         className="dialog-body"
         onSubmit={(e) => {
@@ -319,10 +321,10 @@ export function AuthDialog({
               if (confirmed) onSave({});
             }}
           >
-            Clear all
+            {translate('Clear all')}
           </button>
           <button type="submit" className="btn btn-primary">
-            Save credentials
+            {translate('Save credentials')}
           </button>
         </div>
       </form>
@@ -374,7 +376,7 @@ export function EnvironmentsDialog({
   };
 
   return (
-    <Dialog title="Environments" onClose={onClose}>
+    <Dialog title={translate('Environments')} onClose={onClose}>
       <form
         className="dialog-body"
         onSubmit={(e) => {
@@ -462,7 +464,7 @@ export function EnvironmentsDialog({
             </div>
           ))}
           <button type="button" className="btn btn-outline btn-sm env-add" onClick={add} data-testid="env-add">
-            Add environment
+            {translate('Add environment')}
           </button>
         </div>
         {problem && (
@@ -472,10 +474,10 @@ export function EnvironmentsDialog({
         )}
         <div className="dialog-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancel
+            {translate('Cancel')}
           </button>
           <button type="submit" className="btn btn-primary">
-            Save environments
+            {translate('Save environments')}
           </button>
         </div>
       </form>
@@ -491,7 +493,7 @@ export function VariablesDialog({ scope, environment, onClose }: { scope: string
   const update = (id: number, patch: { name?: string; value?: string }) => setRows((list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   return (
-    <Dialog title={`Variables · ${environment}`} onClose={onClose}>
+    <Dialog title={`${translate('Variables')} · ${environment}`} onClose={onClose}>
       <form
         className="dialog-body"
         onSubmit={(e) => {
@@ -519,7 +521,7 @@ export function VariablesDialog({ scope, environment, onClose }: { scope: string
             </div>
           ))}
           <button type="button" className="btn btn-outline btn-sm env-add" onClick={() => setRows((list) => [...list, { id: Date.now(), name: '', value: '' }])}>
-            Add variable
+            {translate('Add variable')}
           </button>
         </div>
         {problem && (
@@ -529,10 +531,10 @@ export function VariablesDialog({ scope, environment, onClose }: { scope: string
         )}
         <div className="dialog-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancel
+            {translate('Cancel')}
           </button>
           <button type="submit" className="btn btn-primary">
-            Save variables
+            {translate('Save variables')}
           </button>
         </div>
       </form>
@@ -545,7 +547,7 @@ const SEVERITY_LABEL = { error: 'Errors', warning: 'Warnings', info: 'Suggestion
 /** The spec health report: what would make this reference better, most serious first. */
 export function LintDialog({ report, onPick, onClose }: { report: LintReport; onPick: (sectionId: string) => void; onClose: () => void }) {
   return (
-    <Dialog title="Spec health" onClose={onClose}>
+    <Dialog title={translate('Spec health')} onClose={onClose}>
       <div className="dialog-body">
         <p className="dialog-lead">
           {report.issues.length
@@ -612,8 +614,8 @@ export function RequestsDialog({
   const [text, setText] = useState('');
   const [result, setResult] = useState<{ ok: boolean; message: string; skipped?: string[] } | null>(null);
   const tabs = [
-    { id: 'saved' as const, label: `Saved (${saved.length})` },
-    { id: 'history' as const, label: `History (${entries.length})` },
+    { id: 'saved' as const, label: translate('Saved ({n})', { n: saved.length }) },
+    { id: 'history' as const, label: translate('History ({n})', { n: entries.length }) },
   ];
   const runImport = (source: string) => {
     try {
@@ -630,7 +632,7 @@ export function RequestsDialog({
   };
 
   return (
-    <Dialog title="Requests" onClose={onClose}>
+    <Dialog title={translate('Requests')} onClose={onClose}>
       <div className="dialog-body">
         <div
           className="requests-tabs"
@@ -699,7 +701,7 @@ export function RequestsDialog({
             )}
             <div className="dialog-actions">
               <button type="button" className="btn btn-ghost" onClick={onExport} disabled={!saved.length}>
-                Export
+                {translate('Export')}
               </button>
               {importing ? (
                 <button type="button" className="btn btn-primary" onClick={() => runImport(text)} disabled={!text.trim()} data-testid="import-run">
@@ -707,7 +709,7 @@ export function RequestsDialog({
                 </button>
               ) : (
                 <button type="button" className="btn btn-outline" onClick={() => setImporting(true)} data-testid="import-open">
-                  Import…
+                  {translate('Import…')}
                 </button>
               )}
             </div>
@@ -737,7 +739,7 @@ export function RequestsDialog({
               </ul>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-ghost" onClick={onClear}>
-                  Clear history
+                  {translate('Clear history')}
                 </button>
               </div>
             </>

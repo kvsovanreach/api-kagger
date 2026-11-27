@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../lib/i18n';
 import type { ApiModel } from '../lib/openapi';
 import type { GuidePage } from '../lib/search';
 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Props) {
+  const t = useT();
   const [filter, setFilter] = useState('');
   const navRef = useRef<HTMLElement>(null);
 
@@ -60,7 +62,7 @@ export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Pro
       <div className="sidebar-filter">
         <input
           type="search"
-          placeholder="Filter"
+          placeholder={t('Filter')}
           aria-label="Filter endpoints and schemas"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -68,12 +70,12 @@ export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Pro
       </div>
 
       <a className={`nav-link nav-intro ${activeId === 'intro' ? 'is-active' : ''}`} {...link('intro')}>
-        Introduction
+        {t('Introduction')}
       </a>
 
       {visiblePages.length > 0 && (
         <div className="nav-group">
-          <span className="nav-group-title">Guides</span>
+          <span className="nav-group-title">{t('Guides')}</span>
           {visiblePages.map((page) => {
             const id = `page-${page.slug}`;
             return (
@@ -109,7 +111,7 @@ export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Pro
       {schemas.length > 0 && (
         <div className="nav-group">
           <a className="nav-group-title" {...link('schemas')}>
-            Schemas
+            {t('Schemas')}
           </a>
           {schemas.map((entry) => {
             const id = `schema-${entry.slug}`;
@@ -122,7 +124,7 @@ export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Pro
         </div>
       )}
 
-      {!groups.length && !schemas.length && !visiblePages.length && <p className="nav-empty">Nothing matches “{filter}”.</p>}
+      {!groups.length && !schemas.length && !visiblePages.length && <p className="nav-empty">{t('Nothing matches “{q}”.', { q: filter })}</p>}
     </nav>
   );
 }

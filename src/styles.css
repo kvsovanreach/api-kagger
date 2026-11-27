@@ -571,6 +571,18 @@ html.kagger-page body {
   outline: none;
 }
 
+/* Khmer has no monospace or capitals: labels that are small mono capitals in English use
+   the text face at a readable size instead. */
+.kagger[lang='km'] :is(.block-title, .nav-group-title, .badge, .lint-group h3, .date-weekday) {
+  font-family: var(--sans);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.kagger[lang='km'] {
+  line-height: 1.75;
+}
+
 /* ───────── Top bar ───────── */
 .topbar {
   position: sticky;

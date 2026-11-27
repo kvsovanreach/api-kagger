@@ -1,5 +1,6 @@
 import { createContext, memo, useContext, useState } from 'react';
 import { onTabListKeyDown } from '../lib/a11y';
+import { useT } from '../lib/i18n';
 import { CIRCULAR, REF_NAME, type Schema } from '../lib/openapi';
 import { ChevronIcon } from './Icons';
 import { Markdown } from './Markdown';
@@ -121,6 +122,7 @@ interface FieldProps {
 export function Field({ name, schema: input, required, depth, note }: FieldProps) {
   const schema = flatten(input);
   const nested = hasChildren(schema);
+  const t = useT();
   const [open, setOpen] = useState(false);
   const format = schema.format ?? (schema.type === 'array' ? flatten(schema.items).format : undefined);
 
@@ -132,10 +134,10 @@ export function Field({ name, schema: input, required, depth, note }: FieldProps
           <TypeLabel schema={schema} />
           {format && <span className="field-format"> · {format}</span>}
         </span>
-        {required && <span className="flag flag-required">required</span>}
-        {schema.readOnly && <span className="flag">read-only</span>}
-        {schema.writeOnly && <span className="flag">write-only</span>}
-        {schema.deprecated && <span className="flag flag-warn">deprecated</span>}
+        {required && <span className="flag flag-required">{t('required')}</span>}
+        {schema.readOnly && <span className="flag">{t('read-only')}</span>}
+        {schema.writeOnly && <span className="flag">{t('write-only')}</span>}
+        {schema.deprecated && <span className="flag flag-warn">{t('deprecated')}</span>}
         {note && <span className="field-note">{note}</span>}
       </div>
       <Markdown source={schema.description} className="field-desc" />
@@ -150,7 +152,7 @@ export function Field({ name, schema: input, required, depth, note }: FieldProps
             aria-expanded={open}
           >
             <ChevronIcon />
-            {open ? 'Hide' : 'Show'} {schema.type === 'array' || schema.items ? 'item fields' : 'fields'}
+            {t(`${open ? 'Hide' : 'Show'} ${schema.type === 'array' || schema.items ? 'item fields' : 'fields'}`)}
           </button>
           {open && (
             <div className="field-children">

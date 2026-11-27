@@ -447,7 +447,7 @@ check('an issue links to its section', (await page.evaluate(() => location.hash)
 await page.goto(`${base}?previous=/tests/fixtures/sample-previous.yaml`);
 await page.waitForSelector('[data-testid="changes"]');
 const changesText = await page.textContent('[data-testid="changes"]');
-check('the page compares with a previous version', changesText.includes('What changed since 1.3.0') && changesText.includes('Endpoint removed') && changesText.includes('guests is now required') && (await page.getAttribute('[data-testid="changes"]', 'open')) !== null, changesText.slice(0, 120));
+check('the page compares with a previous version', changesText.includes('What changed · 1.3.0 → 1.4.0') && changesText.includes('Endpoint removed') && changesText.includes('guests is now required') && (await page.getAttribute('[data-testid="changes"]', 'open')) !== null, changesText.slice(0, 120));
 await page.locator('[data-testid="changes"] a.lint-where', { hasText: 'POST /campsites/{campsiteId}/photo' }).click();
 await page.waitForTimeout(700);
 check('a change links to its endpoint', (await page.evaluate(() => location.hash)) === '#op-uploadcampsitephoto');
@@ -471,6 +471,22 @@ await page.goto(`${base}`);
 await page.waitForSelector('.intro h1');
 const pdf = await page.pdf({ format: 'A4' });
 check('the reference exports to PDF', pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 50_000, `${Math.round(pdf.length / 1024)} kB`);
+
+// Khmer interface.
+await page.goto(`${base}?lang=km`);
+await page.waitForSelector('.intro h1');
+const km = await page.evaluate(() => ({
+  lang: document.querySelector('.kagger').lang,
+  search: document.querySelector('.search-trigger span').textContent,
+  intro: document.querySelector('.nav-intro').textContent.trim(),
+  tryIt: document.querySelector('[data-testid="try-listcampsites"]').textContent.trim(),
+  block: document.querySelector('#op-listcampsites .block-title').textContent,
+  endpoints: [...document.querySelectorAll('.intro-eyebrow .badge')].map((b) => b.textContent)[2],
+}));
+check('the interface can be shown in Khmer', km.lang === 'km' && km.search === 'ស្វែងរក' && km.intro === 'សេចក្តីផ្តើម' && km.tryIt === 'សាកល្បង' && km.block === 'ប៉ារ៉ាម៉ែត្រសំណួរ' && km.endpoints === 'ចំណុចបញ្ចប់ 12', JSON.stringify(km));
+await page.click('[data-testid="try-listcampsites"]');
+check('console buttons are translated too', (await page.textContent('[data-testid="send-listcampsites"]')) === 'ផ្ញើសំណើ');
+await shot(page, '10-khmer');
 
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);

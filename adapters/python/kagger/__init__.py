@@ -36,6 +36,8 @@ _OPTION_NAMES = {
     "schemas": "schemas",
     "confirm_requests": "confirmRequests",
     "specs": "specs",
+    "locale": "locale",
+    "messages": "messages",
     "pages": "pages",
     "previous": "previous",
     "lint": "lint",

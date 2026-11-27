@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useModalFocus } from '../lib/a11y';
+import { translate } from '../lib/i18n';
 
 /**
  * Kagger's own confirmation prompt, used before anything that cannot be taken
@@ -174,12 +175,12 @@ function ConfirmDialog({ prompt }: { prompt: Pending }) {
           {prompt.rememberAs && (
             <label className="confirm-remember">
               <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-              Don't ask again in this tab
+              {translate("Don't ask again in this tab")}
             </label>
           )}
           {/* For destructive actions the safe choice takes focus, so Enter cannot do damage by reflex. */}
           <button type="button" className="btn btn-outline" autoFocus={danger} data-autofocus={danger || undefined} onClick={() => settle(false, false)} data-testid="confirm-cancel">
-            {prompt.cancelLabel ?? 'Cancel'}
+            {prompt.cancelLabel ?? translate('Cancel')}
           </button>
           <button
             type="submit"

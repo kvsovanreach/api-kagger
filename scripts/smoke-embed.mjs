@@ -94,6 +94,16 @@ await page.waitForSelector('#op-get-v2-orders');
 check('the switcher loads another API and records it in the URL', (await page.textContent('.intro-eyebrow')).includes('v2.0') && new URL(page.url()).searchParams.get('api') === 'Orders v2');
 await page.evaluate(() => history.replaceState(null, '', location.pathname));
 
+// Language: a built-in locale, and messages that override or add strings.
+await page.evaluate(() => window.instance.update({ persist: false, locale: 'km', messages: { Search: 'ស្វែង' }, spec: { openapi: '3.0.3', info: { title: 'ភាសា', version: '1' }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
+await page.waitForFunction(() => document.querySelector('.search-trigger span')?.textContent === 'ស្វែង');
+check('locale and messages translate the interface', (await page.textContent('.nav-intro')).trim() === 'សេចក្តីផ្តើម' && (await page.getAttribute('.kagger', 'lang')) === 'km');
+await page.evaluate(() => window.instance.update({ persist: false, locale: 'fr', messages: { 'Try it': 'Essayer' }, spec: { openapi: '3.0.3', info: { title: 'Langue', version: '1' }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
+await page.waitForFunction(() => document.querySelector('[data-testid="try-get-ping"]')?.textContent.trim() === 'Essayer');
+check('a custom locale falls back to English for untranslated text', (await page.textContent('.nav-intro')).trim() === 'Introduction');
+await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Back', version: '1' }, paths: {} } }));
+await page.waitForFunction(() => document.querySelector('.search-trigger span')?.textContent === 'Search');
+
 // Server variables can be changed from the Environments dialog.
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Regions');

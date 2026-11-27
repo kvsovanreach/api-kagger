@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CopyLinkButton } from './components/CodeBlock';
 import { ConfirmHost, confirmAction } from './components/Confirm';
 import { Select } from './components/Controls';
@@ -14,6 +14,7 @@ import { Sidebar } from './components/Sidebar';
 import { CHANGE_HEADINGS, diffModels, summarizeDiff, type DiffReport } from './lib/diff';
 import { lintSpec, summarize, type LintReport } from './lib/lint';
 import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
+import { setLocale, useT } from './lib/i18n';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
 import { buildSearchIndex, type GuidePage } from './lib/search';
@@ -134,6 +135,14 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [api, setApi] = useState(() => initialApi(options));
   const [source, setSource] = useState<SpecSource>(() => sourceFrom(options, initialApi(options)));
   const sampleUrl = options.sampleUrl;
+  // Interface language: the `locale` option, with `messages` to override or add strings.
+  // Applied before the first render of the children, then again whenever the options change.
+  const localeKey = `${options.locale ?? 'en'}|${JSON.stringify(options.messages ?? {})}`;
+  useState(() => setLocale(options.locale ?? 'en', options.messages));
+  useLayoutEffect(() => {
+    setLocale(optionsRef.current.locale ?? 'en', optionsRef.current.messages);
+  }, [localeKey]);
+  const t = useT();
   const tryIt = options.tryIt !== false;
   const customLogo = typeof options.logo === 'string' ? options.logo : (options.logo?.[theme] ?? options.logo?.light ?? options.logo?.dark);
   const cobrand = options.logoLayout === 'cobrand';
@@ -565,6 +574,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     <div
       className={`kagger app ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''}`}
       data-theme={theme}
+      lang={options.locale ?? 'en'}
       style={accent ? ({ '--accent': accent } as React.CSSProperties) : undefined}
     >
       <a
@@ -575,7 +585,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           document.getElementById('kagger-main')?.focus();
         }}
       >
-        Skip to content
+        {t('Skip to content')}
       </a>
       <header className="topbar">
         <button
@@ -614,14 +624,14 @@ export default function App({ options }: { options: KaggerOptions }) {
         )}
         <button type="button" className="search-trigger" onClick={() => setDialog('search')} disabled={!model}>
           <SearchIcon />
-          <span>Search</span>
+          <span>{t('Search')}</span>
           <kbd>{IS_MAC ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
 
         <div className="topbar-actions">
           {model && env && (
             <div className="server-picker" title="Base URL and credentials used for requests and code samples">
-              <span id="kagger-env-label">{tryIt ? 'Environment' : 'Server'}</span>
+              <span id="kagger-env-label">{tryIt ? t('Environment') : t('Server')}</span>
               {tryIt || environments.length > 1 ? (
                 <Select
                   variant="bare"
@@ -632,8 +642,8 @@ export default function App({ options }: { options: KaggerOptions }) {
                     ...environments.map((e) => ({ value: e.id, label: e.name, hint: e.name === e.url ? undefined : e.url })),
                     ...(tryIt
                       ? [
-                          { value: MANAGE, label: 'Manage environments…', separated: true },
-                          { value: VARIABLES, label: 'Variables…' },
+                          { value: MANAGE, label: t('Manage environments…'), separated: true },
+                          { value: VARIABLES, label: t('Variables…') },
                         ]
                       : []),
                   ]}
@@ -647,7 +657,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           {tryIt && model && model.securitySchemes.length > 0 && (
             <button type="button" className={`btn ${authCount ? 'btn-soft' : 'btn-outline'}`} onClick={openAuth} data-testid="authorize">
               <LockIcon />
-              <span className="btn-label">{authCount ? 'Authorized' : 'Authorize'}</span>
+              <span className="btn-label">{authCount ? t('Authorized') : t('Authorize')}</span>
             </button>
           )}
           {tryIt && storageKey && (
@@ -665,7 +675,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           {options.allowOpenSpec && (
             <button type="button" className="btn btn-outline" onClick={() => setDialog('open')}>
               <FileIcon />
-              <span className="btn-label">Open spec</span>
+              <span className="btn-label">{t('Open spec')}</span>
             </button>
           )}
           <button
@@ -684,7 +694,7 @@ export default function App({ options }: { options: KaggerOptions }) {
 
       <SchemaLinks.Provider value={schemaLinks}>
       <main className={`main ${model ? '' : 'main-center'}`} id="kagger-main" tabIndex={-1}>
-        {state.status === 'loading' && <p className="state">Loading spec…</p>}
+        {state.status === 'loading' && <p className="state">{t('Loading spec…')}</p>}
 
         {state.status === 'error' && (
           <div className="state state-error" role="alert">
@@ -712,10 +722,10 @@ export default function App({ options }: { options: KaggerOptions }) {
                 {model.version && <span className="badge badge-accent">v{model.version.replace(/^v/i, '')}</span>}
                 <span className="badge">{model.specVersion}</span>
                 <span className="badge">
-                  {model.operations.length} {model.operations.length === 1 ? 'endpoint' : 'endpoints'}
+                  {t(model.operations.length === 1 ? '{n} endpoint' : '{n} endpoints', { n: model.operations.length })}
                 </span>
                 <button type="button" className="badge badge-button print-button" onClick={printReference} data-testid="print">
-                  Print / PDF
+                  {t('Print / PDF')}
                 </button>
                 {report && (
                   <button
@@ -739,7 +749,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                 <details className="changes" open={changes.counts.breaking > 0} data-testid="changes">
                   <summary>
                     <strong>
-                      What changed{changes.from ? ` since ${changes.from}` : ''}
+                      {t('What changed')}{changes.from ? ` · ${changes.from} → ${changes.to}` : ''}
                     </strong>
                     <span className={changes.counts.breaking ? 'changes-breaking' : ''}>{summarizeDiff(changes.counts)}</span>
                   </summary>
@@ -817,9 +827,9 @@ export default function App({ options }: { options: KaggerOptions }) {
             {showSchemas && model.schemas.length > 0 && (
               <div className="group">
                 <header className="group-head" id="schemas" data-section="schemas">
-                  <h2>Schemas</h2>
+                  <h2>{t('Schemas')}</h2>
                   <div className="group-desc md">
-                    <p>The data models this API sends and receives.</p>
+                    <p>{t('The data models this API sends and receives.')}</p>
                   </div>
                 </header>
                 <div className="schema-sections">

@@ -17,6 +17,7 @@ import {
 } from '../lib/request';
 import { setLanguage, useLanguage } from '../lib/prefs';
 import { LANGS, renderSnippet } from '../lib/snippets';
+import { useT } from '../lib/i18n';
 import { validateResponse, type Validation } from '../lib/validate';
 import { applyVariables, loadCaptureRules, readPath, saveCaptureRules, setVariable, useVariables, type CaptureRule } from '../lib/variables';
 import {
@@ -58,6 +59,7 @@ export function PathText({ path }: { path: string }) {
   );
 }
 
+/** Titles are translation keys; see lib/i18n. */
 const PARAM_GROUPS: { in: Param['in']; title: string }[] = [
   { in: 'path', title: 'Path parameters' },
   { in: 'query', title: 'Query parameters' },
@@ -222,6 +224,7 @@ function startingValues(op: Operation, saved: SavedValues | null): TryValues {
 }
 
 export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, varScope, storageKey, onSent, restore, onSaveRequest }: Props) {
+  const t = useT();
   const [values, setValues] = useState<TryValues>(() =>
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
   );
@@ -403,7 +406,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
           <CopyLinkButton sectionId={`op-${op.id}`} what="this endpoint" />
         </h3>
         <div className="op-meta">
-          {op.deprecated && <span className="badge badge-warn">Deprecated</span>}
+          {op.deprecated && <span className="badge badge-warn">{t('Deprecated')}</span>}
           {isWebhook ? (
             <span className="badge badge-accent">Webhook · sent to your server</span>
           ) : needsAuth ? (
@@ -412,7 +415,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               {op.security.map((keys) => keys.join(' + ')).join(' or ')}
             </span>
           ) : (
-            <span className="badge">Public</span>
+            <span className="badge">{t('Public')}</span>
           )}
         </div>
         <Markdown source={op.description} className="op-desc" headingLevel={4} />
@@ -422,7 +425,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
           if (!params.length) return null;
           return (
             <div className="block" key={group.in}>
-              <h4 className="block-title">{group.title}</h4>
+              <h4 className="block-title">{t(group.title)}</h4>
               <div className="fields">
                 {params.map((p) => (
                   <Field
@@ -445,8 +448,8 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         {body && bodyMedia && (
           <div className="block">
             <h4 className="block-title">
-              {isWebhook ? 'Payload' : 'Request body'}
-              {body.required && <span className="flag flag-required">required</span>}
+              {isWebhook ? t('Payload') : t('Request body')}
+              {body.required && <span className="flag flag-required">{t('required')}</span>}
               <span className="block-aside">{bodyMedia.contentType}</span>
             </h4>
             <Markdown source={body.description} className="field-desc" />
@@ -456,7 +459,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
 
         {op.responses.length > 0 && (
           <div className="block">
-            <h4 className="block-title">{isWebhook ? 'Respond with' : 'Responses'}</h4>
+            <h4 className="block-title">{isWebhook ? t('Respond with') : t('Responses')}</h4>
             <div className="responses">
               {op.responses.map((r) => {
                 const media = r.content[0];
@@ -491,7 +494,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         )}
         {op.callbacks.length > 0 && (
           <div className="block">
-            <h4 className="block-title">Callbacks</h4>
+            <h4 className="block-title">{t('Callbacks')}</h4>
             <p className="block-note">Requests this API sends to a URL you provide in the request.</p>
             <div className="responses">
               {op.callbacks.map((cb) => (
@@ -518,10 +521,10 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               data-testid={`try-${op.id}`}
             >
               {consoleOpen ? (
-                'Close'
+                t('Close')
               ) : (
                 <>
-                  <PlayIcon /> Try it
+                  <PlayIcon /> {t('Try it')}
                 </>
               )}
             </button>
@@ -538,9 +541,9 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               {needsAuth && !hasCredentials && (
                 <div className="notice">
                   <LockIcon />
-                  <span>This endpoint needs credentials.</span>
+                  <span>{t('This endpoint needs credentials.')}</span>
                   <button type="button" className="link" onClick={onAuthorize}>
-                    Authorize
+                    {t('Authorize')}
                   </button>
                 </div>
               )}
@@ -596,7 +599,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               {body && (
                 <div className="input-body">
                   <div className="input-body-head">
-                    <label htmlFor={mode === 'form' ? undefined : `${op.id}-body`}>Body</label>
+                    <label htmlFor={mode === 'form' ? undefined : `${op.id}-body`}>{t('Body')}</label>
                     {mode === 'text' && bodyMedia && bodyMedia.examples.length > 1 && (
                       <Select
                         label="Load an example"
@@ -722,7 +725,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
 
               <div className="console-actions">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reset()}>
-                  Reset
+                  {t('Reset')}
                 </button>
                 {storageKey && (
                   <button
@@ -739,7 +742,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       if (name) onSaveRequest(op.id, name, toSaved(values));
                     }}
                   >
-                    Save…
+                    {t('Save…')}
                   </button>
                 )}
                 <button
@@ -748,7 +751,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                   disabled={live.kind === 'loading'}
                   data-testid={`send-${op.id}`}
                 >
-                  {live.kind === 'loading' ? 'Sending…' : 'Send request'}
+                  {live.kind === 'loading' ? t('Sending…') : t('Send request')}
                 </button>
               </div>
             </form>
@@ -761,7 +764,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             <CodeCard
               header={
                 <>
-                  <span className="code-title">Example payload</span>
+                  <span className="code-title">{t('Example payload')}</span>
                   {payload && payload.length > 1 && (
                     <Select
                       className="code-select"
@@ -785,7 +788,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
 
         {live.kind === 'error' && (
           <div className="live-error" role="alert">
-            <strong>Request failed</strong>
+            <strong>{t('Request failed')}</strong>
             <p>{live.message}</p>
           </div>
         )}
@@ -845,7 +848,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                   {live.request && (
                     <div className="live-actions">
                       {/* The request exactly as it was sent, credentials included. */}
-                      <CopyTextButton text={renderSnippet('curl', live.request)} label="Copy as cURL" testId={`copy-curl-${op.id}`} />
+                      <CopyTextButton text={renderSnippet('curl', live.request)} label={t('Copy as cURL')} testId={`copy-curl-${op.id}`} />
                     </div>
                   )}
                   <details className="live-headers">
@@ -869,7 +872,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
           <CodeCard
             header={
               <>
-                <span className="code-title">Example response</span>
+                <span className="code-title">{t('Example response')}</span>
                 {example.variants.length > 1 && (
                   <Select
                     className="code-select"

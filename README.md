@@ -116,7 +116,8 @@ Boot, Go, Laravel and ASP.NET Core.
 - Lazy rendering: a 600-endpoint spec is usable in a fraction of a second.
 - Accessible: [keyboard operable](#keyboard) throughout, labelled for screen readers, WCAG AA
   contrast in both themes.
-- Set in [Khmer Digital](#credits), so Latin and Khmer text share one typeface.
+- Set in [Khmer Digital](#credits), so Latin and Khmer text share one typeface, with a Khmer
+  interface available (`locale: 'km'`) and your own translations through `messages`.
 
 ## Quick start
 
@@ -169,6 +170,8 @@ behind it, so the console works straight away.
 | `specs`         | `{ name, url? , spec? }[]`    |          | Several APIs or versions in one site, with a switcher. Replaces `url`/`spec`. |
 | `pages`         | `{ title, content?, url? }[]` |          | Markdown guide pages shown before the endpoints.                 |
 | `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.    |
+| `locale`        | `string`                      | `'en'`   | Interface language: `en` or `km` (Khmer), or your own with `messages`. |
+| `messages`      | `Record<string, string>`      |          | Translations keyed by the English text, to override or add strings. |
 | `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                       |
 | `logo`          | `string \| { light, dark }`   |          | URL of your logo, optionally one per theme.                      |
 | `logoLayout`    | `'replace' \| 'cobrand'`      | `'replace'` | `replace` swaps the Kagger mark for your logo; `cobrand` keeps "Kagger" and adds "× yours". |
@@ -204,6 +207,24 @@ Guide pages are listed in the sidebar under "Guides", included in search, and su
 lists, links, code, tables, block quotes and rules.
 
 On the command line, `kagger build v1.yaml v2.yaml --page guide.md` does the same.
+
+### Language
+
+`locale: 'km'` shows the interface in Khmer. The navigation, section labels, console buttons and
+dialog actions are translated; longer help text, validation messages and the spec health report are
+still English. The Khmer text was written without review by a native-speaking editor, so correct it
+freely with `messages`, which also lets you add a language of your own:
+
+```js
+Kagger.mount('#docs', {
+  url: '/openapi.json',
+  locale: 'fr',
+  messages: { 'Try it': 'Essayer', 'Send request': 'Envoyer la requête', Search: 'Rechercher' },
+});
+```
+
+Anything without a translation stays in English. The full list of keys is in
+[`src/lib/i18n.ts`](src/lib/i18n.ts). The standalone app takes `?lang=km`.
 
 ### Branding
 
