@@ -428,24 +428,16 @@ export default function App({ options }: { options: KaggerOptions }) {
           <MenuIcon />
         </button>
         <a className="brand" href="#intro" onClick={(e) => (e.preventDefault(), navigate('intro'))}>
-          {customLogo && cobrand ? (
-            <span className="brand-lockup">
-              <Logo />
-              <span className="brand-times" aria-hidden="true">
+          {customLogo && !cobrand ? <img className="brand-logo" src={customLogo} alt="" /> : <Logo />}
+          <span>{options.title ?? 'Kagger'}</span>
+          {/* Co-branded: the Kagger mark and name, then "×", then the custom logo. */}
+          {customLogo && cobrand && (
+            <>
+              <i className="brand-times" aria-hidden="true">
                 ×
-              </span>
+              </i>
               <img className="brand-logo" src={customLogo} alt="" />
-            </span>
-          ) : customLogo ? (
-            <img className="brand-logo" src={customLogo} alt="" />
-          ) : (
-            <Logo />
-          )}
-          {/* Side by side, the two logos are the name; a title is added only when one is given. */}
-          {customLogo && cobrand && !options.title ? (
-            <span className="brand-name-hidden">Kagger</span>
-          ) : (
-            <span>{options.title ?? 'Kagger'}</span>
+            </>
           )}
         </a>
 

@@ -17,7 +17,7 @@ export interface KaggerOptions {
   logo?: string | { light?: string; dark?: string };
   /**
    * How your logo is shown. `replace` (the default) puts it in place of the
-   * Kagger mark; `cobrand` shows the two side by side as "Kagger × yours".
+   * Kagger mark; `cobrand` keeps the Kagger mark and name and adds yours after a "×".
    */
   logoLayout?: 'replace' | 'cobrand';
   /**

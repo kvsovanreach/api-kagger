@@ -149,7 +149,7 @@ behind it, so the console works straight away.
 | `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.    |
 | `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                       |
 | `logo`          | `string \| { light, dark }`   |          | URL of your logo, optionally one per theme.                      |
-| `logoLayout`    | `'replace' \| 'cobrand'`      | `'replace'` | `replace` swaps the Kagger mark for your logo; `cobrand` shows "Kagger × yours". |
+| `logoLayout`    | `'replace' \| 'cobrand'`      | `'replace'` | `replace` swaps the Kagger mark for your logo; `cobrand` keeps "Kagger" and adds "× yours". |
 | `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights.                  |
 | `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.       |
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.       |
