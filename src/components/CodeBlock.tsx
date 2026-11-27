@@ -66,18 +66,22 @@ interface CodeCardProps {
   json?: boolean;
   footer?: ReactNode;
   empty?: string;
+  /** Shown instead of the code, e.g. an image preview. */
+  body?: ReactNode;
 }
 
 /** The dark code panel used for request samples and responses. */
-export function CodeCard({ header, code, json, footer, empty }: CodeCardProps) {
+export function CodeCard({ header, code, json, footer, empty, body }: CodeCardProps) {
   const highlight = json && code.length < 200_000;
   return (
     <div className="code-card">
       <div className="code-head">
         <div className="code-head-main">{header}</div>
-        {code && <CopyButton text={code} />}
+        {code && !body && <CopyButton text={code} />}
       </div>
-      {code ? (
+      {body ? (
+        body
+      ) : code ? (
         <pre className="code-body">
           <code>{highlight ? highlightJson(code) : code}</code>
         </pre>

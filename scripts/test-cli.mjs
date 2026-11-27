@@ -39,7 +39,7 @@ let res = await run('build', sample, '-o', 'site', '--title', 'Trailhead', '--no
 check('build exits cleanly', res.code === 0, res.stderr);
 check('build writes index.html, kagger.js and kagger.css', ['index.html', 'kagger.js', 'kagger.css'].every((f) => existsSync(join(tmp, 'site', f))));
 let page = await renders(pathToFileURL(join(tmp, 'site/index.html')).href);
-check('built site renders from file://', page.title === 'Trailhead API' && page.ops === 9 && page.errors.length === 0, JSON.stringify(page));
+check('built site renders from file://', page.title === 'Trailhead API' && page.ops === 12 && page.errors.length === 0, JSON.stringify(page));
 check('build applies --title and --no-try-it', page.brand === 'Trailhead' && page.tryIt === 0);
 check('page title defaults to the API title', readFileSync(join(tmp, 'site/index.html'), 'utf8').includes('<title>Trailhead API reference</title>'));
 

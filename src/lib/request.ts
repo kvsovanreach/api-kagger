@@ -1,22 +1,36 @@
 import { exampleFromSchema } from './example';
-import type { Operation, Param, SecurityScheme } from './openapi';
+import type { Media, Operation, Param, Schema, SecurityScheme } from './openapi';
 
 export interface TryValues {
   /** Keyed by `${in}:${name}`. */
   params: Record<string, string>;
+  /** Raw body text, for JSON and other text content types. */
   body: string;
   contentType: string | null;
+  /** Text fields of a form body, by field name. */
+  form: Record<string, string>;
+  /** Files chosen for a form body, by field name. */
+  files: Record<string, File[]>;
+  /** The file chosen as the whole body, for binary content types. */
+  bodyFile: File | null;
 }
 
 /** Credential per security scheme key. Basic auth is stored as `user:password`. */
 export type AuthValues = Record<string, string>;
 
+export type FormValue = string | File | { placeholder: string };
+
 export interface BuiltRequest {
   method: string;
   url: string;
   headers: Record<string, string>;
+  /** Text body. */
   body?: string;
+  /** Form body, sent as `form` says. */
+  formFields?: [string, FormValue][];
   form?: 'urlencoded' | 'multipart';
+  /** Binary body: the chosen file, or a placeholder name for code samples. */
+  file?: File | { placeholder: string };
 }
 
 export interface LiveResponse {
@@ -26,7 +40,20 @@ export interface LiveResponse {
   size: number;
   contentType: string;
   headers: [string, string][];
+  /** `text` bodies are in `body`; `image` and `binary` ones are behind `blobUrl`. */
+  kind: 'text' | 'image' | 'binary';
   body: string;
+  blobUrl?: string;
+  /** Suggested name when saving a non-text body. */
+  filename?: string;
+}
+
+export interface FormField {
+  name: string;
+  schema: Schema;
+  required: boolean;
+  isFile: boolean;
+  multiple: boolean;
 }
 
 export const paramKey = (p: Pick<Param, 'in' | 'name'>) => `${p.in}:${p.name}`;
@@ -34,10 +61,49 @@ export const paramKey = (p: Pick<Param, 'in' | 'name'>) => `${p.in}:${p.name}`;
 const isJsonType = (ct: string) => /json/i.test(ct);
 const formKind = (ct: string): BuiltRequest['form'] =>
   /x-www-form-urlencoded/i.test(ct) ? 'urlencoded' : /multipart\/form-data/i.test(ct) ? 'multipart' : undefined;
+const isBinarySchema = (s: Schema | undefined) =>
+  Boolean(s && (s.format === 'binary' || s.format === 'base64' || s.contentMediaType || s.contentEncoding));
+const isBinaryType = (ct: string) => /octet-stream|^image\/|^audio\/|^video\/|\/pdf|\/zip|\/gzip/i.test(ct);
+
+const mediaFor = (op: Operation, contentType: string | null): Media | undefined =>
+  op.requestBody?.content.find((m) => m.contentType === contentType);
+
+/** The fields of a form body, when its schema describes an object. */
+export function formFieldsOf(media: Media | undefined): FormField[] | null {
+  if (!media || !formKind(media.contentType)) return null;
+  const properties = media.schema?.properties;
+  if (!properties || typeof properties !== 'object') return null;
+  const required: string[] = Array.isArray(media.schema?.required) ? media.schema.required : [];
+  const multipart = formKind(media.contentType) === 'multipart';
+  return Object.entries<Schema>(properties).map(([name, schema]) => {
+    const fileList = schema?.type === 'array' && isBinarySchema(schema.items);
+    return {
+      name,
+      schema: schema ?? {},
+      required: required.includes(name),
+      isFile: multipart && (isBinarySchema(schema) || fileList),
+      multiple: fileList,
+    };
+  });
+}
+
+/** How the console should collect the body: a field-by-field form, one file, or free text. */
+export function bodyMode(op: Operation, contentType: string | null): 'form' | 'file' | 'text' | 'none' {
+  const media = mediaFor(op, contentType);
+  if (!media) return 'none';
+  if (formFieldsOf(media)) return 'form';
+  if (!formKind(media.contentType) && !isJsonType(media.contentType) && (isBinaryType(media.contentType) || isBinarySchema(media.schema))) {
+    return 'file';
+  }
+  return 'text';
+}
+
+const asText = (value: unknown) =>
+  value === undefined || value === null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 export function bodyExample(op: Operation, contentType: string | null): string {
-  const media = op.requestBody?.content.find((m) => m.contentType === contentType);
-  if (!media) return '';
+  const media = mediaFor(op, contentType);
+  if (!media || bodyMode(op, contentType) !== 'text') return '';
   if (!isJsonType(media.contentType) && !formKind(media.contentType)) {
     return typeof media.example === 'string' ? media.example : '';
   }
@@ -45,18 +111,53 @@ export function bodyExample(op: Operation, contentType: string | null): string {
   return value === null || value === undefined ? '' : JSON.stringify(value, null, 2);
 }
 
-export function initialValues(op: Operation): TryValues {
-  const params: Record<string, string> = {};
-  for (const p of op.parameters) {
-    const seed = p.example ?? p.schema?.example;
-    params[paramKey(p)] = seed === undefined || seed === null ? '' : typeof seed === 'object' ? JSON.stringify(seed) : String(seed);
+function formExample(op: Operation, contentType: string | null): Record<string, string> {
+  const media = mediaFor(op, contentType);
+  const fields = formFieldsOf(media);
+  if (!media || !fields) return {};
+  const example = (media.example ?? {}) as Record<string, unknown>;
+  const out: Record<string, string> = {};
+  for (const field of fields) {
+    if (field.isFile) continue;
+    out[field.name] = asText(example?.[field.name] ?? exampleFromSchema(field.schema, 'request'));
   }
-  const contentType = op.requestBody?.content[0]?.contentType ?? null;
-  return { params, contentType, body: bodyExample(op, contentType) };
+  return out;
 }
 
+/** The body-related values for a content type; used on load and when the content type changes. */
+export function bodyValues(op: Operation, contentType: string | null): Pick<TryValues, 'contentType' | 'body' | 'form' | 'files' | 'bodyFile'> {
+  return { contentType, body: bodyExample(op, contentType), form: formExample(op, contentType), files: {}, bodyFile: null };
+}
+
+export function initialValues(op: Operation): TryValues {
+  const params: Record<string, string> = {};
+  for (const p of op.parameters) params[paramKey(p)] = asText(p.example ?? p.schema?.example);
+  return { params, ...bodyValues(op, op.requestBody?.content[0]?.contentType ?? null) };
+}
+
+/** Names of required inputs that are still empty. */
 export function missingRequired(op: Operation, values: TryValues): string[] {
-  return op.parameters.filter((p) => p.required && !values.params[paramKey(p)]?.trim()).map((p) => p.name);
+  const missing = op.parameters.filter((p) => p.required && !values.params[paramKey(p)]?.trim()).map((p) => p.name);
+  const mode = bodyMode(op, values.contentType);
+  if (mode === 'form') {
+    for (const field of formFieldsOf(mediaFor(op, values.contentType)) ?? []) {
+      const filled = field.isFile ? (values.files[field.name]?.length ?? 0) > 0 : Boolean(values.form[field.name]?.trim());
+      if (field.required && !filled) missing.push(field.name);
+    }
+  } else if (mode === 'file' && op.requestBody?.required && !values.bodyFile) {
+    missing.push('body file');
+  }
+  return missing;
+}
+
+function looseFormFields(body: string): [string, FormValue][] | null {
+  try {
+    const parsed = JSON.parse(body);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return Object.entries(parsed).map(([k, v]) => [k, asText(v)]);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -115,40 +216,88 @@ export function buildRequest(
     headers,
   };
 
-  const canHaveBody = op.method !== 'get' && op.method !== 'head';
-  if (canHaveBody && values.contentType && values.body.trim()) {
-    request.headers['Content-Type'] = values.contentType;
-    request.body = values.body;
-    request.form = formKind(values.contentType);
+  const contentType = values.contentType;
+  if (op.method === 'get' || op.method === 'head' || !contentType) return request;
+
+  const mode = bodyMode(op, contentType);
+  if (mode === 'form') {
+    const fields: [string, FormValue][] = [];
+    for (const field of formFieldsOf(mediaFor(op, contentType)) ?? []) {
+      if (field.isFile) {
+        const files = values.files[field.name] ?? [];
+        for (const file of files) fields.push([field.name, file]);
+        if (!files.length && placeholders && field.required) fields.push([field.name, { placeholder: 'file' }]);
+      } else if (values.form[field.name]?.trim()) {
+        fields.push([field.name, values.form[field.name]]);
+      }
+    }
+    if (fields.length) {
+      request.headers['Content-Type'] = contentType;
+      request.formFields = fields;
+      request.form = formKind(contentType);
+    }
+  } else if (mode === 'file') {
+    if (values.bodyFile || placeholders) {
+      request.headers['Content-Type'] = contentType;
+      request.file = values.bodyFile ?? { placeholder: 'file' };
+    }
+  } else if (values.body.trim()) {
+    request.headers['Content-Type'] = contentType;
+    const kind = formKind(contentType);
+    const fields = kind ? looseFormFields(values.body) : null;
+    if (kind && fields) {
+      request.formFields = fields;
+      request.form = kind;
+    } else {
+      request.body = values.body;
+    }
   }
   return request;
 }
 
-export function formFields(body: string): [string, string][] | null {
-  try {
-    const parsed = JSON.parse(body);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    return Object.entries(parsed).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : String(v)]);
-  } catch {
-    return null;
+const TEXT_TYPE = /json|^text\/|xml|javascript|x-www-form-urlencoded|yaml|csv|html/i;
+
+function filenameFrom(disposition: string | null, url: string): string | undefined {
+  const star = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(disposition ?? '');
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      /* fall through */
+    }
   }
+  const plain = /filename="?([^";]+)"?/i.exec(disposition ?? '');
+  if (plain) return plain[1].trim();
+  const last = new URL(url, location.href).pathname.split('/').filter(Boolean).pop();
+  return last || undefined;
+}
+
+/** Adds an extension taken from the MIME type when the name has none (`photo` → `photo.png`). */
+function withExtension(name: string | undefined, mime: string): string | undefined {
+  if (!name || /\.[A-Za-z0-9]{1,5}$/.test(name)) return name;
+  const subtype = mime.split('/')[1]?.split('+')[0];
+  const extension = { jpeg: 'jpg', 'svg': 'svg', plain: 'txt', 'octet-stream': 'bin' }[subtype ?? ''] ?? subtype;
+  return extension && /^[a-z0-9]+$/i.test(extension) ? `${name}.${extension}` : name;
 }
 
 export async function sendRequest(req: BuiltRequest): Promise<LiveResponse> {
   const headers = { ...req.headers };
   let body: BodyInit | undefined = req.body;
 
-  if (req.body !== undefined && req.form) {
-    const fields = formFields(req.body);
-    if (!fields) throw new Error('For form content types, the body must be a JSON object of field names to values.');
+  if (req.formFields) {
     if (req.form === 'urlencoded') {
-      body = new URLSearchParams(fields);
+      body = new URLSearchParams(req.formFields.map(([k, v]) => [k, typeof v === 'string' ? v : '']));
     } else {
       const data = new FormData();
-      for (const [k, v] of fields) data.append(k, v);
+      for (const [k, v] of req.formFields) {
+        if (typeof v === 'string') data.append(k, v);
+        else if (v instanceof File) data.append(k, v, v.name);
+      }
       body = data;
       delete headers['Content-Type']; // the browser adds the multipart boundary
     }
+  } else if (req.file instanceof File) {
+    body = req.file;
   }
 
   const started = performance.now();
@@ -160,14 +309,27 @@ export async function sendRequest(req: BuiltRequest): Promise<LiveResponse> {
       'The request never got a response. The server may be unreachable, or it may not allow cross-origin requests (CORS) from this page.',
     );
   }
-  const text = await res.text();
-  return {
+  const blob = await res.blob();
+  const contentType = res.headers.get('content-type') ?? '';
+  const mime = contentType.split(';')[0].trim();
+  const base = {
     status: res.status,
     statusText: res.statusText,
     ms: Math.round(performance.now() - started),
-    size: new Blob([text]).size,
-    contentType: res.headers.get('content-type') ?? '',
+    size: blob.size,
+    contentType,
     headers: [...res.headers.entries()],
-    body: text,
+  };
+
+  // No content type usually means a small text or empty body.
+  if (!blob.size || !mime || TEXT_TYPE.test(mime)) {
+    return { ...base, kind: 'text', body: await blob.text() };
+  }
+  return {
+    ...base,
+    kind: mime.startsWith('image/') ? 'image' : 'binary',
+    body: '',
+    blobUrl: URL.createObjectURL(blob),
+    filename: withExtension(filenameFrom(res.headers.get('content-disposition'), req.url), mime),
   };
 }

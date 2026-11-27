@@ -4,6 +4,16 @@ A well-designed OpenAPI reference and API console. Kagger does what Swagger UI d
 spec and lets people send requests from the page — with a cleaner three-pane layout, live code
 samples, endpoint search and light and dark themes.
 
+## What it does
+
+- Three-pane reference: endpoints grouped by tag, documentation, and a sticky request/response panel.
+- **Try it** console with parameter and body forms, file uploads, and previews or downloads for
+  image and binary responses.
+- Live code samples that follow what you type.
+- Authorize dialog for API keys, bearer and basic auth, and OAuth 2 sign-in flows.
+- Schemas with nested fields, `oneOf`/`anyOf` variants, named examples, callbacks and webhooks.
+- Endpoint search (⌘K), deep links, light and dark themes, and lazy rendering for large specs.
+
 ## Embed it
 
 Build the bundle (`npm run build`), serve the two files from `dist/lib`, and mount it on a page:

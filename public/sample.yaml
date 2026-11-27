@@ -10,7 +10,7 @@ info:
 
     ## Getting started
 
-    - Campsite endpoints are public and need no credentials.
+    - Reading campsites is public and needs no credentials.
     - Reservation endpoints need a bearer token. With the local mock server, any token works: click **Authorize** and enter something like `demo-token`.
     - Lists are paginated with a `cursor` and return `next_cursor` when more results exist.
 servers:
@@ -20,7 +20,7 @@ servers:
     description: Production
 tags:
   - name: Campsites
-    description: Browse the places you can stay. Public and read-only.
+    description: Browse the places you can stay.
   - name: Reservations
     description: Create and manage bookings for the authenticated guest.
   - name: Guests
@@ -79,6 +79,74 @@ paths:
                 $ref: '#/components/schemas/Campsite'
         '404':
           $ref: '#/components/responses/NotFound'
+  /campsites/{campsiteId}/photo:
+    parameters:
+      - name: campsiteId
+        in: path
+        required: true
+        description: Identifier of the campsite.
+        schema:
+          type: string
+        example: cs_pine_ridge
+    get:
+      tags: [Campsites]
+      operationId: getCampsitePhoto
+      summary: Get a campsite photo
+      description: Returns the campsite's main photo as an image.
+      security: []
+      responses:
+        '200':
+          description: The photo.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Campsites]
+      operationId: uploadCampsitePhoto
+      summary: Upload a campsite photo
+      description: Replaces the campsite's main photo. Rangers only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: The image file. PNG or JPEG, up to 5 MB.
+                caption:
+                  type: string
+                  description: Shown under the photo.
+                  example: Sunrise over the ridge
+                season:
+                  type: string
+                  enum: [spring, summer, autumn, winter]
+      responses:
+        '201':
+          description: The photo was stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  filename:
+                    type: string
+                    example: ridge.png
+                  bytes:
+                    type: integer
+                    example: 20480
+                  caption:
+                    type: string
+                    example: Sunrise over the ridge
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /reservations:
     get:
       tags: [Reservations]
@@ -245,6 +313,30 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /reservations/{reservationId}/receipt:
+    get:
+      tags: [Reservations]
+      operationId: downloadReceipt
+      summary: Download a receipt
+      description: Returns the receipt for a reservation as a PDF file.
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          description: Identifier of the reservation.
+          schema:
+            type: string
+          example: rs_1001
+      responses:
+        '200':
+          description: The receipt.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /guests/me:
     get:
       tags: [Guests]

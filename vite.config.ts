@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -25,6 +26,56 @@ function sampleApiMock() {
   const fail = (res: any, status: number, code: string, message: string) =>
     send(res, status, { error: { code, message } });
   const oauthCodes = new Map<string, { challenge: string | null; redirectUri: string | null }>();
+  // A small generated PNG (a sky-to-forest gradient), standing in for a campsite photo.
+  const PHOTO = (() => {
+    const width = 240;
+    const height = 135;
+    const rows: Buffer[] = [];
+    for (let y = 0; y < height; y++) {
+      const row = Buffer.alloc(1 + width * 3); // leading 0 = no filter
+      const t = y / (height - 1);
+      for (let x = 0; x < width; x++) {
+        const ridge = y > height * (0.55 + 0.12 * Math.sin(x / 23) + 0.05 * Math.sin(x / 7));
+        const [r, g, b] = ridge ? [24 + 30 * t, 84 + 40 * t, 60] : [120 + 110 * t, 170 + 60 * t, 235];
+        row.set([r, g, b], 1 + x * 3);
+      }
+      rows.push(row);
+    }
+    const crcTable = Array.from({ length: 256 }, (_, n) => {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      return c >>> 0;
+    });
+    const crc32 = (data: Buffer) => {
+      let c = 0xffffffff;
+      for (const byte of data) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const chunk = (type: string, data: Buffer) => {
+      const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+      const out = Buffer.alloc(body.length + 8);
+      out.writeUInt32BE(data.length, 0);
+      body.copy(out, 4);
+      out.writeUInt32BE(crc32(body), body.length + 4);
+      return out;
+    };
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width, 0);
+    header.writeUInt32BE(height, 4);
+    header.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
+    return Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', header),
+      chunk('IDAT', deflateSync(Buffer.concat(rows))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+  })();
+  const readBuffer = (req: any) =>
+    new Promise<Buffer>((resolve) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => resolve(Buffer.concat(chunks)));
+    });
   const readRaw = (req: any) =>
     new Promise<string>((resolve) => {
       let raw = '';
@@ -54,6 +105,34 @@ function sampleApiMock() {
         const method = req.method as string;
         const bearer = /^Bearer \S+/.test(req.headers['authorization'] ?? '');
         const apiKey = Boolean(req.headers['x-api-key']);
+
+        if (resource === 'campsites' && parts[2] === 'photo') {
+          if (!campsites.some((c) => c.id === id)) return fail(res, 404, 'not_found', `No campsite with id "${id}".`);
+          if (method === 'GET') {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'image/png');
+            return res.end(PHOTO);
+          }
+          if (method === 'POST') {
+            if (!bearer) return fail(res, 401, 'unauthorized', 'Send a bearer token in the Authorization header.');
+            // Enough multipart parsing to report back what arrived.
+            const raw = await readBuffer(req);
+            const text = raw.toString('latin1');
+            const file = /name="photo"; filename="([^"]*)"\r\nContent-Type: ([^\r]*)\r\n\r\n([\s\S]*?)\r\n--/.exec(text);
+            if (!file) return fail(res, 422, 'invalid_request', 'The "photo" file is required.');
+            const field = (name: string) => new RegExp(`name="${name}"\\r\\n\\r\\n([\\s\\S]*?)\\r\\n--`).exec(text)?.[1];
+            return send(res, 201, { filename: file[1], content_type: file[2], bytes: file[3].length, caption: field('caption') ?? null, season: field('season') ?? null });
+          }
+          return fail(res, 405, 'method_not_allowed', 'Unsupported method.');
+        }
+
+        if (resource === 'reservations' && parts[2] === 'receipt' && method === 'GET') {
+          if (!bearer) return fail(res, 401, 'unauthorized', 'Send a bearer token in the Authorization header.');
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/pdf');
+          res.setHeader('Content-Disposition', `attachment; filename="receipt-${id}.pdf"`);
+          return res.end(Buffer.from(`%PDF-1.4\n% Trailhead receipt for ${id}\n%%EOF\n`));
+        }
 
         if (resource === 'campsites') {
           if (method !== 'GET') return fail(res, 405, 'method_not_allowed', 'Campsites are read-only.');

@@ -1,9 +1,11 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { exampleFromSchema } from '../lib/example';
 import type { Callback, Operation, Param, SecurityScheme } from '../lib/openapi';
 import {
-  bodyExample,
+  bodyMode,
+  bodyValues,
   buildRequest,
+  formFieldsOf,
   initialValues,
   missingRequired,
   paramKey,
@@ -174,13 +176,19 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
   const body = op.requestBody;
   const bodyMedia = body?.content.find((m) => m.contentType === values.contentType) ?? body?.content[0];
 
+  const mode = bodyMode(op, values.contentType);
+
+  // Binary responses are held as object URLs; release them when replaced or unmounted.
+  const blobUrl = live.kind === 'done' ? live.res.blobUrl : undefined;
+  useEffect(() => () => void (blobUrl && URL.revokeObjectURL(blobUrl)), [blobUrl]);
+
   const setParam = (key: string, value: string) =>
     setValues((v) => ({ ...v, params: { ...v.params, [key]: value } }));
 
   const send = async () => {
     const missing = missingRequired(op, values);
     if (missing.length) {
-      setProblem(`Fill in the required ${missing.length === 1 ? 'parameter' : 'parameters'}: ${missing.join(', ')}.`);
+      setProblem(`Fill in the required ${missing.length === 1 ? 'field' : 'fields'}: ${missing.join(', ')}.`);
       return;
     }
     setProblem(null);
@@ -395,8 +403,8 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               {body && (
                 <div className="input-body">
                   <div className="input-body-head">
-                    <label htmlFor={`${op.id}-body`}>Body</label>
-                    {bodyMedia && bodyMedia.examples.length > 1 && (
+                    <label htmlFor={mode === 'form' ? undefined : `${op.id}-body`}>Body</label>
+                    {mode === 'text' && bodyMedia && bodyMedia.examples.length > 1 && (
                       <select
                         aria-label="Example"
                         className="example-select"
@@ -421,7 +429,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                         aria-label="Content type"
                         value={values.contentType ?? ''}
                         onChange={(e) =>
-                          setValues((v) => ({ ...v, contentType: e.target.value, body: bodyExample(op, e.target.value) }))
+                          setValues((v) => ({ ...v, ...bodyValues(op, e.target.value) }))
                         }
                       >
                         {body.content.map((m) => (
@@ -432,13 +440,71 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       <span className="input-in">{values.contentType}</span>
                     )}
                   </div>
-                  <textarea
-                    id={`${op.id}-body`}
-                    spellCheck={false}
-                    rows={Math.min(14, Math.max(4, values.body.split('\n').length))}
-                    value={values.body}
-                    onChange={(e) => setValues((v) => ({ ...v, body: e.target.value }))}
-                  />
+                  {mode === 'form' ? (
+                    <div className="form-fields">
+                      {(formFieldsOf(bodyMedia) ?? []).map((field) => {
+                        const fieldId = `${op.id}-form-${field.name}`;
+                        const options: unknown[] | undefined =
+                          field.schema.enum ?? (field.schema.type === 'boolean' ? [true, false] : undefined);
+                        return (
+                          <div className="input-row" key={field.name}>
+                            <label htmlFor={fieldId}>
+                              <code>{field.name}</code>
+                              {field.required && <span className="req" title="Required">*</span>}
+                              {field.isFile && <span className="input-in">file</span>}
+                            </label>
+                            {field.isFile ? (
+                              <input
+                                id={fieldId}
+                                type="file"
+                                multiple={field.multiple}
+                                onChange={(e) =>
+                                  setValues((v) => ({ ...v, files: { ...v.files, [field.name]: [...(e.target.files ?? [])] } }))
+                                }
+                              />
+                            ) : options ? (
+                              <select
+                                id={fieldId}
+                                value={values.form[field.name] ?? ''}
+                                onChange={(e) => setValues((v) => ({ ...v, form: { ...v.form, [field.name]: e.target.value } }))}
+                              >
+                                <option value="">{field.required ? 'Select…' : 'None'}</option>
+                                {options.map((o) => (
+                                  <option key={String(o)} value={String(o)}>
+                                    {String(o)}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                id={fieldId}
+                                type="text"
+                                spellCheck={false}
+                                autoComplete="off"
+                                placeholder={field.schema.type ?? 'value'}
+                                value={values.form[field.name] ?? ''}
+                                onChange={(e) => setValues((v) => ({ ...v, form: { ...v.form, [field.name]: e.target.value } }))}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : mode === 'file' ? (
+                    <input
+                      id={`${op.id}-body`}
+                      type="file"
+                      onChange={(e) => setValues((v) => ({ ...v, bodyFile: e.target.files?.[0] ?? null }))}
+                    />
+                  ) : (
+                    <textarea
+                      id={`${op.id}-body`}
+                      spellCheck={false}
+                      rows={Math.min(14, Math.max(4, values.body.split('\n').length))}
+                      value={values.body}
+                      onChange={(e) => setValues((v) => ({ ...v, body: e.target.value }))}
+                    />
+                  )}
                 </div>
               )}
 
@@ -516,6 +582,22 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 code={text}
                 json={json}
                 empty="The response has no body."
+                body={
+                  live.res.kind === 'text' ? undefined : (
+                    <div className="live-binary">
+                      {live.res.kind === 'image' ? (
+                        <img src={live.res.blobUrl} alt="Response body" />
+                      ) : (
+                        <p>
+                          Binary response ({live.res.contentType.split(';')[0]}, {formatSize(live.res.size)}).
+                        </p>
+                      )}
+                      <a className="live-download" href={live.res.blobUrl} download={live.res.filename ?? 'response'}>
+                        Download{live.res.filename ? ` ${live.res.filename}` : ''}
+                      </a>
+                    </div>
+                  )
+                }
                 footer={
                   <details className="live-headers">
                     <summary>Response headers ({live.res.headers.length})</summary>

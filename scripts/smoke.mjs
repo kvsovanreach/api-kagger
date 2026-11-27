@@ -26,8 +26,8 @@ page.on('console', (m) => m.type() === 'error' && !/status of 40[01]/.test(m.tex
 await page.goto(base);
 await page.waitForSelector('.intro h1');
 check('renders the spec title', (await page.textContent('.intro h1')) === 'Trailhead API');
-check('lists every operation', (await page.locator('.op').count()) === 9, `${await page.locator('.op').count()} sections`);
-check('sidebar has every operation', (await page.locator('.sidebar .nav-link').count()) === 10);
+check('lists every operation', (await page.locator('.op').count()) === 12, `${await page.locator('.op').count()} sections`);
+check('sidebar has every operation', (await page.locator('.sidebar .nav-link').count()) === 13);
 await shot(page, '1-light');
 
 // Public endpoint: send without credentials.
@@ -66,6 +66,31 @@ const created = await page.textContent('#op-createreservation .code-card:last-ch
 check('JSON body was sent', created.includes('"campsite_id": "cs_pine_ridge"'));
 await page.locator('#op-createreservation').scrollIntoViewIfNeeded();
 await shot(page, '3-try-it');
+
+// File upload: multipart form with a file picker, then an image and a PDF coming back.
+await page.click('[data-testid="try-uploadcampsitephoto"]');
+await page.click('[data-testid="send-uploadcampsitephoto"]');
+check('upload is blocked until the required file is chosen', (await page.textContent('#op-uploadcampsitephoto .form-error')).includes('photo'));
+await page.setInputFiles('#uploadcampsitephoto-form-photo', { name: 'ridge.png', mimeType: 'image/png', buffer: Buffer.from('not really a png, 30 bytes long') });
+await page.selectOption('#uploadcampsitephoto-form-season', 'autumn');
+check('code sample shows the chosen file', (await page.textContent('#op-uploadcampsitephoto .code-card .code-body')).includes("-F 'photo=@ridge.png'"));
+await page.click('[data-testid="send-uploadcampsitephoto"]');
+await page.waitForSelector('[data-testid="live-uploadcampsitephoto"]');
+const uploaded = await page.textContent('#op-uploadcampsitephoto .code-card:last-child .code-body');
+check('multipart upload reaches the server with its fields', uploaded.includes('"filename": "ridge.png"') && uploaded.includes('"bytes": 31') && uploaded.includes('"season": "autumn"') && uploaded.includes('Sunrise over the ridge'), uploaded.replace(/\s+/g, ' '));
+
+await page.click('[data-testid="try-getcampsitephoto"]');
+await page.click('[data-testid="send-getcampsitephoto"]');
+await page.waitForSelector('#op-getcampsitephoto .live-binary img');
+check('image responses are previewed', await page.evaluate(() => { const img = document.querySelector('#op-getcampsitephoto .live-binary img'); return img.decode().then(() => img.naturalWidth === 240, () => false); }));
+await page.locator('#op-getcampsitephoto').scrollIntoViewIfNeeded();
+await shot(page, '3b-image');
+
+await page.click('[data-testid="try-downloadreceipt"]');
+await page.click('[data-testid="send-downloadreceipt"]');
+await page.waitForSelector('#op-downloadreceipt .live-binary');
+const [download] = await Promise.all([page.waitForEvent('download'), page.click('#op-downloadreceipt .live-download')]);
+check('binary responses can be downloaded under their filename', download.suggestedFilename() === 'receipt-rs_1001.pdf' && (await page.textContent('#op-downloadreceipt .live-binary')).includes('application/pdf'));
 
 // OAuth 2: authorization code with PKCE runs in a popup against the mock provider.
 await page.click('[data-testid="authorize"]');
