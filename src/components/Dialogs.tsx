@@ -107,7 +107,7 @@ export function OpenSpecDialog({
   onClose,
 }: {
   current: SpecSource;
-  sampleUrl: string;
+  sampleUrl?: string;
   onOpen: (source: SpecSource) => void;
   onClose: () => void;
 }) {
@@ -178,9 +178,11 @@ export function OpenSpecDialog({
             onChange={(e) => setText(e.target.value)}
           />
           <div className="dialog-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => onOpen({ kind: 'url', url: sampleUrl })}>
-              Load the sample
-            </button>
+            {sampleUrl && (
+              <button type="button" className="btn btn-ghost" onClick={() => onOpen({ kind: 'url', url: sampleUrl })}>
+                Load the sample
+              </button>
+            )}
             <button type="submit" className="btn btn-primary" disabled={!text.trim()}>
               Open pasted spec
             </button>

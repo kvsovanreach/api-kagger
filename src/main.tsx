@@ -1,10 +1,13 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import App from './App';
-import './styles.css';
+import { mount } from './kagger';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// The standalone app: reads the spec URL from `?url=` and lets visitors open their own.
+const params = new URLSearchParams(location.search);
+const sampleUrl = `${import.meta.env.BASE_URL}sample.yaml`;
+const theme = params.get('theme');
+
+mount('#root', {
+  url: params.get('url') || sampleUrl,
+  theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
+  allowOpenSpec: true,
+  sampleUrl,
+});

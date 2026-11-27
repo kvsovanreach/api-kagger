@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
 import { FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
@@ -6,9 +6,9 @@ import { Markdown } from './components/Markdown';
 import { OperationView } from './components/OperationView';
 import { Sidebar } from './components/Sidebar';
 import { buildModel, fetchSpec, parseSpec, type ApiModel } from './lib/openapi';
+import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
 
-const SAMPLE_URL = `${import.meta.env.BASE_URL}sample.yaml`;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 type LoadState =
@@ -18,9 +18,24 @@ type LoadState =
 
 type Theme = 'light' | 'dark';
 
-function initialSource(): SpecSource {
-  const url = new URLSearchParams(location.search).get('url');
-  return { kind: 'url', url: url || SAMPLE_URL };
+function sourceFrom(options: KaggerOptions): SpecSource {
+  if (options.spec !== undefined) {
+    const text = typeof options.spec === 'string' ? options.spec : JSON.stringify(options.spec);
+    return { kind: 'text', text, name: 'Embedded spec' };
+  }
+  return { kind: 'url', url: options.url ?? '' };
+}
+
+function initialTheme(options: KaggerOptions): Theme {
+  if (options.theme === 'light' || options.theme === 'dark') return options.theme;
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem('kagger.theme');
+  } catch {
+    /* storage unavailable */
+  }
+  if (saved === 'light' || saved === 'dark') return saved;
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function loadAuth(): AuthValues {
@@ -31,9 +46,10 @@ function loadAuth(): AuthValues {
   }
 }
 
-export default function App() {
-  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
-  const [source, setSource] = useState<SpecSource>(initialSource);
+export default function App({ options }: { options: KaggerOptions }) {
+  const [theme, setTheme] = useState<Theme>(() => initialTheme(options));
+  const [source, setSource] = useState<SpecSource>(() => sourceFrom(options));
+  const sampleUrl = options.sampleUrl;
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [serverIndex, setServerIndex] = useState(0);
   const [auth, setAuth] = useState<AuthValues>(loadAuth);
@@ -41,10 +57,30 @@ export default function App() {
   const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
 
+  // Follow option changes made through `instance.update()`.
+  const specKey = typeof options.spec === 'string' ? options.spec : options.spec ? JSON.stringify(options.spec) : options.url;
+  const firstRender = useRef(true);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('kagger.theme', theme);
-  }, [theme]);
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    setSource(sourceFrom(options));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specKey]);
+  useEffect(() => {
+    if (options.theme === 'light' || options.theme === 'dark') setTheme(options.theme);
+  }, [options.theme]);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    try {
+      localStorage.setItem('kagger.theme', next);
+    } catch {
+      /* storage unavailable */
+    }
+  };
 
   // Load and parse the spec whenever the source changes.
   useEffect(() => {
@@ -52,6 +88,9 @@ export default function App() {
     setState({ status: 'loading' });
     (async () => {
       try {
+        if (source.kind === 'url' && !source.url) {
+          throw new Error('No spec was provided. Pass a `url` or a `spec` to Kagger.mount().');
+        }
         const text = source.kind === 'url' ? await fetchSpec(source.url) : source.text;
         const base = source.kind === 'url' ? new URL(source.url, location.href).href : location.href;
         const model = buildModel(parseSpec(text), base);
@@ -133,7 +172,7 @@ export default function App() {
 
   const openSpec = (next: SpecSource) => {
     const params = new URLSearchParams(location.search);
-    if (next.kind === 'url' && next.url !== SAMPLE_URL) params.set('url', next.url);
+    if (next.kind === 'url' && next.url !== sampleUrl) params.set('url', next.url);
     else params.delete('url');
     const query = params.toString();
     history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
@@ -154,7 +193,7 @@ export default function App() {
   const authCount = model ? model.securitySchemes.filter((s) => auth[s.key]?.trim()).length : 0;
 
   return (
-    <div className={`app ${navOpen ? 'nav-open' : ''}`}>
+    <div className={`kagger app ${navOpen ? 'nav-open' : ''}`} data-theme={theme}>
       <header className="topbar">
         <button type="button" className="icon-btn nav-toggle" onClick={() => setNavOpen((v) => !v)} aria-label="Toggle navigation">
           <MenuIcon />
@@ -193,14 +232,16 @@ export default function App() {
               <span className="btn-label">{authCount ? 'Authorized' : 'Authorize'}</span>
             </button>
           )}
-          <button type="button" className="btn btn-outline" onClick={() => setDialog('open')}>
-            <FileIcon />
-            <span className="btn-label">Open spec</span>
-          </button>
+          {options.allowOpenSpec && (
+            <button type="button" className="btn btn-outline" onClick={() => setDialog('open')}>
+              <FileIcon />
+              <span className="btn-label">Open spec</span>
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           >
             {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
@@ -218,14 +259,18 @@ export default function App() {
           <div className="state state-error" role="alert">
             <h1>That spec could not be opened</h1>
             <p>{state.message}</p>
-            <div className="state-actions">
-              <button type="button" className="btn btn-primary" onClick={() => setDialog('open')}>
-                Open another spec
-              </button>
-              <button type="button" className="btn btn-outline" onClick={() => openSpec({ kind: 'url', url: SAMPLE_URL })}>
-                Load the sample
-              </button>
-            </div>
+            {options.allowOpenSpec && (
+              <div className="state-actions">
+                <button type="button" className="btn btn-primary" onClick={() => setDialog('open')}>
+                  Open another spec
+                </button>
+                {sampleUrl && (
+                  <button type="button" className="btn btn-outline" onClick={() => openSpec({ kind: 'url', url: sampleUrl })}>
+                    Load the sample
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -274,7 +319,7 @@ export default function App() {
         <AuthDialog schemes={model.securitySchemes} auth={auth} onSave={saveAuth} onClose={closeDialog} />
       )}
       {dialog === 'open' && (
-        <OpenSpecDialog current={source} sampleUrl={SAMPLE_URL} onOpen={openSpec} onClose={closeDialog} />
+        <OpenSpecDialog current={source} sampleUrl={sampleUrl} onOpen={openSpec} onClose={closeDialog} />
       )}
     </div>
   );

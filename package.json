@@ -1,25 +1,50 @@
 {
   "name": "api-kagger",
-  "private": true,
   "version": "0.1.0",
+  "description": "A well-designed OpenAPI reference and API console. A drop-in alternative to Swagger UI.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kvsovanreach/api-kagger.git"
+  },
+  "private": true,
   "type": "module",
+  "main": "./dist/lib/kagger.js",
+  "module": "./dist/lib/kagger.mjs",
+  "types": "./dist/types/kagger.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/kagger.d.ts",
+      "import": "./dist/lib/kagger.mjs",
+      "default": "./dist/lib/kagger.js"
+    },
+    "./kagger.css": "./dist/lib/kagger.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/lib",
+    "dist/types"
+  ],
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && npm run build:app && npm run build:lib && npm run build:types",
+    "build:app": "vite build",
+    "build:lib": "vite build --config vite.lib.config.ts",
+    "build:types": "tsc -p tsconfig.types.json",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "smoke": "node scripts/smoke.mjs"
-  },
-  "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "yaml": "^2.5.0"
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:embed": "node scripts/smoke-embed.mjs"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "playwright-core": "^1.47.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "typescript": "^5.5.4",
-    "vite": "^5.4.0"
+    "vite": "^5.4.0",
+    "yaml": "^2.5.0"
   }
 }

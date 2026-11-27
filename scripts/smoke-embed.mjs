@@ -1,0 +1,51 @@
+// Checks the embeddable bundle (dist/lib) through examples/embed.html.
+// Usage: `npm run build:lib`, then `npm run smoke:embed`.
+import { chromium } from 'playwright-core';
+import { fileURLToPath } from 'node:url';
+import { serve } from './serve.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const server = await serve(root);
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(ok);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+};
+
+const browser = await chromium.launch({ channel: 'chrome' });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+await page.goto(`${server.url}/examples/embed.html`);
+await page.waitForSelector('.intro h1');
+check('script tag exposes the Kagger global', await page.evaluate(() => typeof window.Kagger?.mount === 'function'));
+check('mount() renders the spec', (await page.textContent('.intro h1')) === 'Trailhead API');
+check('embeds hide "Open spec" by default', (await page.locator('.topbar >> text=Open spec').count()) === 0);
+check('body margin is reset', (await page.evaluate(() => getComputedStyle(document.body).margin)) === '0px');
+
+// update() swaps the document; unmount() cleans up.
+await page.evaluate(() => {
+  document.querySelector('#docs').remove();
+  const el = document.createElement('div');
+  el.id = 'docs2';
+  document.body.append(el);
+  window.instance = window.Kagger.mount('#docs2', {
+    spec: { openapi: '3.0.3', info: { title: 'Inline', version: '1' }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } },
+    theme: 'dark',
+  });
+});
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Inline');
+check('accepts an inline spec object', true);
+check('theme option is applied', (await page.getAttribute('.kagger', 'data-theme')) === 'dark');
+await page.evaluate(() => window.instance.update({ spec: 'openapi: 3.0.3\ninfo: {title: Updated, version: "2"}\npaths: {}' }));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Updated');
+check('update() loads a new spec', true);
+await page.evaluate(() => window.instance.unmount());
+check('unmount() removes the UI', (await page.locator('.kagger').count()) === 0);
+
+check('no console or page errors', errors.length === 0, errors.join(' | '));
+await browser.close();
+server.close();
+process.exit(results.every(Boolean) ? 0 : 1);

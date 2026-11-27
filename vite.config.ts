@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -106,7 +107,13 @@ function sampleApiMock() {
   };
 }
 
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
+// Builds the standalone app into dist/app. The embeddable bundle has its own
+// config in vite.lib.config.ts.
 export default defineConfig({
   base: './',
   plugins: [react(), sampleApiMock()],
+  define: { __KAGGER_VERSION__: JSON.stringify(pkg.version) },
+  build: { outDir: 'dist/app', emptyOutDir: true },
 });
