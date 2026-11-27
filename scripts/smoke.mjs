@@ -1,0 +1,95 @@
+// End-to-end smoke test: drives the running dev server in a real browser.
+// Usage: start `npm run dev`, then `npm run smoke [baseUrl] [screenshotDir]`.
+import { chromium } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+
+const base = process.argv[2] ?? 'http://localhost:5173/';
+const shots = process.argv[3];
+if (shots) mkdirSync(shots, { recursive: true });
+const shot = (page, name) => (shots ? page.screenshot({ path: `${shots}/${name}.png` }) : null);
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(ok);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+};
+
+const browser = await chromium.launch({ channel: 'chrome' });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+// The browser logs every non-2xx response as an error; the 401 here is deliberate.
+page.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push(m.text()));
+
+await page.goto(base);
+await page.waitForSelector('.intro h1');
+check('renders the spec title', (await page.textContent('.intro h1')) === 'Trailhead API');
+check('lists every operation', (await page.locator('.op').count()) === 9, `${await page.locator('.op').count()} sections`);
+check('sidebar has every operation', (await page.locator('.sidebar .nav-link').count()) === 10);
+await shot(page, '1-light');
+
+// Public endpoint: send without credentials.
+await page.click('[data-testid="try-listcampsites"]');
+await page.click('[data-testid="send-listcampsites"]');
+await page.waitForSelector('[data-testid="live-listcampsites"]');
+check('public GET returns 200', (await page.textContent('[data-testid="live-listcampsites"] .status')).startsWith('200'));
+
+// Required path parameter is validated before sending.
+await page.click('[data-testid="try-getcampsite"]');
+await page.fill('#getcampsite-path\\:campsiteId', '');
+await page.click('[data-testid="send-getcampsite"]');
+check('blocks a request missing a required parameter', await page.locator('#op-getcampsite .form-error').isVisible());
+await page.fill('#getcampsite-path\\:campsiteId', 'cs_lakeshore');
+await page.click('[data-testid="send-getcampsite"]');
+await page.waitForSelector('[data-testid="live-getcampsite"]');
+const campsite = await page.textContent('#op-getcampsite .code-card:last-child .code-body');
+check('path parameter reaches the server', campsite.includes('"Lakeshore"'));
+
+// Protected endpoint: 401 first, then 201 once authorized.
+await page.click('[data-testid="try-createreservation"]');
+await page.click('[data-testid="send-createreservation"]');
+await page.waitForSelector('[data-testid="live-createreservation"]');
+check('protected POST without a token returns 401', (await page.textContent('[data-testid="live-createreservation"] .status')).startsWith('401'));
+
+await page.click('[data-testid="authorize"]');
+await page.fill('#auth-bearerAuth', 'demo-token');
+await shot(page, '2-authorize');
+await page.click('.dialog button[type="submit"]');
+const snippet = await page.textContent('#op-createreservation .code-card .code-body');
+check('code sample picks up the token', snippet.includes('Bearer demo-token'));
+await page.click('[data-testid="send-createreservation"]');
+await page.waitForFunction(() => document.querySelector('[data-testid="live-createreservation"] .status')?.textContent.startsWith('201'));
+check('protected POST with a token returns 201', true);
+const created = await page.textContent('#op-createreservation .code-card:last-child .code-body');
+check('JSON body was sent', created.includes('"campsite_id": "cs_pine_ridge"'));
+await page.locator('#op-createreservation').scrollIntoViewIfNeeded();
+await shot(page, '3-try-it');
+
+// Search palette.
+await page.keyboard.press('ControlOrMeta+k');
+await page.fill('.palette input', 'cancel');
+check('search finds an endpoint', (await page.locator('.palette-item').count()) === 1);
+await shot(page, '4-search');
+await page.keyboard.press('Enter');
+await page.waitForFunction(() => location.hash === '#op-cancelreservation');
+check('search jumps to the endpoint', true);
+
+// Nested schema expands.
+await page.locator('#op-createreservation .expander').first().click();
+check('nested schema shows variants', (await page.locator('#op-createreservation .variant-tab').count()) === 2);
+
+// Dark theme + narrow viewport.
+await page.goto(`${base}?theme=dark`);
+await page.waitForSelector('.intro h1');
+await shot(page, '5-dark');
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`${base}?theme=light#op-createreservation`);
+await page.waitForSelector('.intro h1');
+await page.waitForTimeout(300);
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+check('no horizontal overflow on a phone', overflow <= 0, `${overflow}px`);
+await shot(page, '6-mobile');
+
+check('no console or page errors', errors.length === 0, errors.join(' | '));
+await browser.close();
+process.exit(results.every(Boolean) ? 0 : 1);

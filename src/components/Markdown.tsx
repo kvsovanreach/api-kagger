@@ -1,0 +1,109 @@
+import { memo, type ReactNode } from 'react';
+
+/**
+ * A small, safe Markdown renderer for spec descriptions. It builds React
+ * elements directly (no HTML injection) and covers what API descriptions
+ * normally use: paragraphs, headings, lists, code, emphasis and links.
+ */
+
+const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*)|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
+
+function inline(text: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  let key = 0;
+  for (const m of text.matchAll(INLINE)) {
+    const at = m.index ?? 0;
+    if (at > last) out.push(text.slice(last, at));
+    if (m[1]) out.push(<code key={key++}>{m[1].slice(1, -1)}</code>);
+    else if (m[2]) out.push(<strong key={key++}>{inline(m[2].slice(2, -2))}</strong>);
+    else if (m[3]) out.push(<em key={key++}>{inline(m[3].slice(1, -1))}</em>);
+    else
+      out.push(
+        <a key={key++} href={m[5]} target="_blank" rel="noopener noreferrer">
+          {m[4]}
+        </a>,
+      );
+    last = at + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+const BULLET = /^\s*[-*+]\s+/;
+const ORDERED = /^\s*\d+[.)]\s+/;
+const HEADING = /^(#{1,6})\s+(.*)$/;
+const FENCE = /^\s*```/;
+
+function blocks(source: string): ReactNode[] {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const out: ReactNode[] = [];
+  let i = 0;
+  let key = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    if (FENCE.test(line)) {
+      const code: string[] = [];
+      i++;
+      while (i < lines.length && !FENCE.test(lines[i])) code.push(lines[i++]);
+      i++;
+      out.push(
+        <pre key={key++} className="md-pre">
+          <code>{code.join('\n')}</code>
+        </pre>,
+      );
+      continue;
+    }
+    const heading = HEADING.exec(line);
+    if (heading) {
+      const level = Math.min(heading[1].length + 2, 6);
+      const Tag = `h${level}` as 'h3' | 'h4' | 'h5' | 'h6';
+      out.push(<Tag key={key++}>{inline(heading[2])}</Tag>);
+      i++;
+      continue;
+    }
+    if (BULLET.test(line) || ORDERED.test(line)) {
+      const ordered = ORDERED.test(line);
+      const marker = ordered ? ORDERED : BULLET;
+      const items: string[] = [];
+      while (i < lines.length && lines[i].trim()) {
+        if (marker.test(lines[i])) items.push(lines[i].replace(marker, ''));
+        else if (items.length) items[items.length - 1] += ` ${lines[i].trim()}`;
+        i++;
+      }
+      const List = ordered ? 'ol' : 'ul';
+      out.push(
+        <List key={key++}>
+          {items.map((item, n) => (
+            <li key={n}>{inline(item)}</li>
+          ))}
+        </List>,
+      );
+      continue;
+    }
+    const para: string[] = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !FENCE.test(lines[i]) &&
+      !HEADING.test(lines[i]) &&
+      !BULLET.test(lines[i]) &&
+      !ORDERED.test(lines[i])
+    ) {
+      para.push(lines[i].trim());
+      i++;
+    }
+    out.push(<p key={key++}>{inline(para.join(' '))}</p>);
+  }
+  return out;
+}
+
+export const Markdown = memo(function Markdown({ source, className }: { source?: string; className?: string }) {
+  if (!source?.trim()) return null;
+  return <div className={`md ${className ?? ''}`}>{blocks(source)}</div>;
+});

@@ -1,0 +1,435 @@
+import { memo, useMemo, useState } from 'react';
+import { exampleFromSchema } from '../lib/example';
+import type { Operation, Param, SecurityScheme } from '../lib/openapi';
+import {
+  bodyExample,
+  buildRequest,
+  initialValues,
+  missingRequired,
+  paramKey,
+  sendRequest,
+  type AuthValues,
+  type LiveResponse,
+  type TryValues,
+} from '../lib/request';
+import { LANGS, renderSnippet, type Lang } from '../lib/snippets';
+import { CodeCard, Tabs } from './CodeBlock';
+import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
+import { Markdown } from './Markdown';
+import { Field, SchemaView } from './SchemaView';
+
+export function statusClass(status: string | number): string {
+  const first = String(status)[0];
+  return first === '2' ? 's-ok' : first === '3' ? 's-redirect' : first === '4' ? 's-client' : first === '5' ? 's-server' : 's-other';
+}
+
+export function PathText({ path }: { path: string }) {
+  return (
+    <>
+      {path.split(/(\{[^}]+\})/).map((part, i) =>
+        part.startsWith('{') ? (
+          <span key={i} className="path-param">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+const PARAM_GROUPS: { in: Param['in']; title: string }[] = [
+  { in: 'path', title: 'Path parameters' },
+  { in: 'query', title: 'Query parameters' },
+  { in: 'header', title: 'Headers' },
+  { in: 'cookie', title: 'Cookies' },
+];
+
+const formatSize = (bytes: number) =>
+  bytes < 1000 ? `${bytes} B` : bytes < 1e6 ? `${(bytes / 1000).toFixed(1)} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
+
+function prettyBody(res: LiveResponse): { text: string; json: boolean } {
+  if (!res.body) return { text: '', json: false };
+  try {
+    return { text: JSON.stringify(JSON.parse(res.body), null, 2), json: true };
+  } catch {
+    return { text: res.body, json: false };
+  }
+}
+
+type Live =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'done'; res: LiveResponse }
+  | { kind: 'error'; message: string };
+
+interface Props {
+  op: Operation;
+  serverUrl: string;
+  schemes: SecurityScheme[];
+  auth: AuthValues;
+  onAuthorize: () => void;
+}
+
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize }: Props) {
+  const [values, setValues] = useState<TryValues>(() => initialValues(op));
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [lang, setLang] = useState<Lang>('curl');
+  const [live, setLive] = useState<Live>({ kind: 'idle' });
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const successStatus = op.responses.find((r) => r.status.startsWith('2'))?.status ?? op.responses[0]?.status;
+  const [openStatus, setOpenStatus] = useState<string | undefined>(successStatus);
+
+  const examples = useMemo(
+    () =>
+      op.responses
+        .map((r) => {
+          const media = r.content.find((m) => /json/i.test(m.contentType)) ?? r.content[0];
+          if (!media) return null;
+          const value = media.example ?? exampleFromSchema(media.schema, 'response');
+          const code = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+          return { status: r.status, code, json: typeof value !== 'string' };
+        })
+        .filter((x): x is { status: string; code: string; json: boolean } => x !== null),
+    [op],
+  );
+  const [exampleStatus, setExampleStatus] = useState(examples[0]?.status);
+  const example = examples.find((e) => e.status === exampleStatus) ?? examples[0];
+
+  const preview = useMemo(
+    () => buildRequest(op, serverUrl, values, schemes, auth, true),
+    [op, serverUrl, values, schemes, auth],
+  );
+  const snippet = useMemo(() => renderSnippet(lang, preview), [lang, preview]);
+
+  const needsAuth = op.security.length > 0;
+  const hasCredentials = op.security.some((keys) => keys.every((k) => auth[k]?.trim()));
+  const body = op.requestBody;
+  const bodyMedia = body?.content.find((m) => m.contentType === values.contentType) ?? body?.content[0];
+
+  const setParam = (key: string, value: string) =>
+    setValues((v) => ({ ...v, params: { ...v.params, [key]: value } }));
+
+  const send = async () => {
+    const missing = missingRequired(op, values);
+    if (missing.length) {
+      setProblem(`Fill in the required ${missing.length === 1 ? 'parameter' : 'parameters'}: ${missing.join(', ')}.`);
+      return;
+    }
+    setProblem(null);
+    setLive({ kind: 'loading' });
+    try {
+      const res = await sendRequest(buildRequest(op, serverUrl, values, schemes, auth, false));
+      setLive({ kind: 'done', res });
+    } catch (err) {
+      setLive({ kind: 'error', message: (err as Error).message });
+    }
+  };
+
+  const reset = () => {
+    setValues(initialValues(op));
+    setLive({ kind: 'idle' });
+    setProblem(null);
+  };
+
+  return (
+    <section className="op" id={`op-${op.id}`} data-section={`op-${op.id}`}>
+      <div className="op-docs">
+        <div className="op-endpoint">
+          <span className={`method pill m-${op.method}`}>{op.method}</span>
+          <code className="op-path">
+            <PathText path={op.path} />
+          </code>
+        </div>
+        <h3 className={`op-title ${op.deprecated ? 'is-deprecated' : ''}`}>
+          <a href={`#op-${op.id}`}>{op.summary || op.operationId || op.path}</a>
+        </h3>
+        <div className="op-meta">
+          {op.deprecated && <span className="badge badge-warn">Deprecated</span>}
+          {needsAuth ? (
+            <span className="badge">
+              <LockIcon />
+              {op.security.map((keys) => keys.join(' + ')).join(' or ')}
+            </span>
+          ) : (
+            <span className="badge">Public</span>
+          )}
+        </div>
+        <Markdown source={op.description} className="op-desc" />
+
+        {PARAM_GROUPS.map((group) => {
+          const params = op.parameters.filter((p) => p.in === group.in);
+          if (!params.length) return null;
+          return (
+            <div className="block" key={group.in}>
+              <h4 className="block-title">{group.title}</h4>
+              <div className="fields">
+                {params.map((p) => (
+                  <Field
+                    key={p.name}
+                    name={p.name}
+                    required={p.required}
+                    depth={0}
+                    schema={{
+                      ...(p.schema ?? {}),
+                      description: p.description ?? p.schema?.description,
+                      deprecated: p.deprecated ?? p.schema?.deprecated,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+
+        {body && bodyMedia && (
+          <div className="block">
+            <h4 className="block-title">
+              Request body
+              {body.required && <span className="flag flag-required">required</span>}
+              <span className="block-aside">{bodyMedia.contentType}</span>
+            </h4>
+            <Markdown source={body.description} className="field-desc" />
+            <SchemaView schema={bodyMedia.schema} />
+          </div>
+        )}
+
+        {op.responses.length > 0 && (
+          <div className="block">
+            <h4 className="block-title">Responses</h4>
+            <div className="responses">
+              {op.responses.map((r) => {
+                const media = r.content[0];
+                const open = openStatus === r.status;
+                return (
+                  <div className={`response ${open ? 'is-open' : ''}`} key={r.status}>
+                    <button
+                      type="button"
+                      className="response-head"
+                      aria-expanded={open}
+                      disabled={!media?.schema}
+                      onClick={() => setOpenStatus(open ? undefined : r.status)}
+                    >
+                      <span className={`status ${statusClass(r.status)}`}>{r.status}</span>
+                      <span className="response-desc">{r.description}</span>
+                      {media?.schema && (
+                        <span className="response-chevron">
+                          <ChevronIcon />
+                        </span>
+                      )}
+                    </button>
+                    {open && media?.schema && (
+                      <div className="response-body">
+                        <SchemaView schema={media.schema} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <aside className="op-aside">
+        <div className={`console ${consoleOpen ? 'is-open' : ''}`}>
+          <div className="console-bar">
+            <span className={`method m-${op.method}`}>{op.method}</span>
+            <code className="console-url" title={preview.url}>
+              <PathText path={op.path} />
+            </code>
+            <button
+              type="button"
+              className={consoleOpen ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}
+              onClick={() => setConsoleOpen((v) => !v)}
+              aria-expanded={consoleOpen}
+              data-testid={`try-${op.id}`}
+            >
+              {consoleOpen ? (
+                'Close'
+              ) : (
+                <>
+                  <PlayIcon /> Try it
+                </>
+              )}
+            </button>
+          </div>
+
+          {consoleOpen && (
+            <form
+              className="console-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send();
+              }}
+            >
+              {needsAuth && !hasCredentials && (
+                <div className="notice">
+                  <LockIcon />
+                  <span>This endpoint needs credentials.</span>
+                  <button type="button" className="link" onClick={onAuthorize}>
+                    Authorize
+                  </button>
+                </div>
+              )}
+
+              {op.parameters
+                .filter((p) => p.in !== 'cookie')
+                .map((p) => {
+                  const key = paramKey(p);
+                  const id = `${op.id}-${key}`;
+                  const options: unknown[] | undefined =
+                    p.schema?.enum ?? (p.schema?.type === 'boolean' ? [true, false] : undefined);
+                  return (
+                    <div className="input-row" key={key}>
+                      <label htmlFor={id}>
+                        <code>{p.name}</code>
+                        {p.required && <span className="req" title="Required">*</span>}
+                        <span className="input-in">{p.in}</span>
+                      </label>
+                      {options ? (
+                        <select id={id} value={values.params[key] ?? ''} onChange={(e) => setParam(key, e.target.value)}>
+                          <option value="">{p.required ? 'Select…' : 'Any'}</option>
+                          {options.map((o) => (
+                            <option key={String(o)} value={String(o)}>
+                              {String(o)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id={id}
+                          type="text"
+                          spellCheck={false}
+                          autoComplete="off"
+                          placeholder={p.schema?.default !== undefined ? `${p.schema.default} (default)` : (p.schema?.type ?? 'value')}
+                          value={values.params[key] ?? ''}
+                          onChange={(e) => setParam(key, e.target.value)}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+
+              {body && (
+                <div className="input-body">
+                  <div className="input-body-head">
+                    <label htmlFor={`${op.id}-body`}>Body</label>
+                    {body.content.length > 1 ? (
+                      <select
+                        aria-label="Content type"
+                        value={values.contentType ?? ''}
+                        onChange={(e) =>
+                          setValues((v) => ({ ...v, contentType: e.target.value, body: bodyExample(op, e.target.value) }))
+                        }
+                      >
+                        {body.content.map((m) => (
+                          <option key={m.contentType}>{m.contentType}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="input-in">{values.contentType}</span>
+                    )}
+                  </div>
+                  <textarea
+                    id={`${op.id}-body`}
+                    spellCheck={false}
+                    rows={Math.min(14, Math.max(4, values.body.split('\n').length))}
+                    value={values.body}
+                    onChange={(e) => setValues((v) => ({ ...v, body: e.target.value }))}
+                  />
+                </div>
+              )}
+
+              {problem && (
+                <p className="form-error" role="alert">
+                  {problem}
+                </p>
+              )}
+
+              <div className="console-actions">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+                  Reset
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={live.kind === 'loading'}
+                  data-testid={`send-${op.id}`}
+                >
+                  {live.kind === 'loading' ? 'Sending…' : 'Send request'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        <CodeCard header={<Tabs items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={lang} onChange={setLang} label="Language" />} code={snippet} />
+
+        {live.kind === 'error' && (
+          <div className="live-error" role="alert">
+            <strong>Request failed</strong>
+            <p>{live.message}</p>
+          </div>
+        )}
+
+        {live.kind === 'done' ? (
+          (() => {
+            const { text, json } = prettyBody(live.res);
+            return (
+              <CodeCard
+                header={
+                  <div className="live-head" data-testid={`live-${op.id}`}>
+                    <span className={`status ${statusClass(live.res.status)}`}>
+                      {live.res.status} {live.res.statusText}
+                    </span>
+                    <span className="live-meta">
+                      {live.res.ms} ms · {formatSize(live.res.size)}
+                    </span>
+                  </div>
+                }
+                code={text}
+                json={json}
+                empty="The response has no body."
+                footer={
+                  <details className="live-headers">
+                    <summary>Response headers ({live.res.headers.length})</summary>
+                    <dl>
+                      {live.res.headers.map(([k, v]) => (
+                        <div key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                }
+              />
+            );
+          })()
+        ) : example ? (
+          <CodeCard
+            header={
+              <>
+                <span className="code-title">Example response</span>
+                <Tabs
+                  items={examples.map((e) => ({
+                    id: e.status,
+                    label: <span className={`status-text ${statusClass(e.status)}`}>{e.status}</span>,
+                  }))}
+                  value={example.status}
+                  onChange={setExampleStatus}
+                  label="Response status"
+                />
+              </>
+            }
+            code={example.code}
+            json={example.json}
+          />
+        ) : null}
+      </aside>
+    </section>
+  );
+});

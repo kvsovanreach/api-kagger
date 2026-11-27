@@ -1,0 +1,119 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CheckIcon, CopyIcon } from './Icons';
+
+const JSON_TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+
+function highlightJson(code: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  let key = 0;
+  for (const m of code.matchAll(JSON_TOKEN)) {
+    const at = m.index ?? 0;
+    if (at > last) out.push(code.slice(last, at));
+    if (m[1]) {
+      out.push(
+        <span key={key++} className={m[2] ? 'tk-key' : 'tk-str'}>
+          {m[1]}
+        </span>,
+      );
+      if (m[2]) out.push(m[2]);
+    } else if (m[3]) {
+      out.push(
+        <span key={key++} className="tk-lit">
+          {m[3]}
+        </span>,
+      );
+    } else {
+      out.push(
+        <span key={key++} className="tk-num">
+          {m[4]}
+        </span>,
+      );
+    }
+    last = at + m[0].length;
+  }
+  if (last < code.length) out.push(code.slice(last));
+  return out;
+}
+
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      /* clipboard unavailable (e.g. insecure context) */
+    }
+  };
+
+  return (
+    <button type="button" className="icon-btn on-dark" onClick={copy} aria-label={copied ? 'Copied' : label} title={label}>
+      {copied ? <CheckIcon /> : <CopyIcon />}
+    </button>
+  );
+}
+
+interface CodeCardProps {
+  /** Left side of the header: a title or a set of tabs. */
+  header: ReactNode;
+  code: string;
+  json?: boolean;
+  footer?: ReactNode;
+  empty?: string;
+}
+
+/** The dark code panel used for request samples and responses. */
+export function CodeCard({ header, code, json, footer, empty }: CodeCardProps) {
+  const highlight = json && code.length < 200_000;
+  return (
+    <div className="code-card">
+      <div className="code-head">
+        <div className="code-head-main">{header}</div>
+        {code && <CopyButton text={code} />}
+      </div>
+      {code ? (
+        <pre className="code-body">
+          <code>{highlight ? highlightJson(code) : code}</code>
+        </pre>
+      ) : (
+        <div className="code-empty">{empty ?? 'No content'}</div>
+      )}
+      {footer}
+    </div>
+  );
+}
+
+export function Tabs<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+}: {
+  items: { id: T; label: ReactNode }[];
+  value: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          aria-selected={item.id === value}
+          className={`tab ${item.id === value ? 'is-active' : ''}`}
+          onClick={() => onChange(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
