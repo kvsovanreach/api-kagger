@@ -4,6 +4,7 @@ import { translate, useT } from '../lib/i18n';
 import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
 import type { SavedRequest } from '../lib/collection';
 import type { LintReport } from '../lib/lint';
+import type { RunReport, StepResult } from '../lib/runner';
 import { serverUrl, type Operation, type SecurityScheme, type Server } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
@@ -591,6 +592,7 @@ export function RequestsDialog({
   onDeleteSaved,
   onImport,
   onExport,
+  onRun,
   onPick,
   onClear,
   onClose,
@@ -603,6 +605,8 @@ export function RequestsDialog({
   /** Imports from pasted or loaded text; returns what happened, or throws with a readable reason. */
   onImport: (text: string) => { added: number; skipped: string[] };
   onExport: () => void;
+  /** Runs the saved requests in order; resolves `null` when the visitor backs out. */
+  onRun: (onStep: (step: StepResult) => void) => Promise<RunReport | null>;
   onPick: (entry: HistoryEntry) => void;
   onClear: () => void;
   onClose: () => void;
@@ -611,6 +615,12 @@ export function RequestsDialog({
   const [importing, setImporting] = useState(false);
   const [text, setText] = useState('');
   const [result, setResult] = useState<{ ok: boolean; message: string; skipped?: string[] } | null>(null);
+  const [run, setRun] = useState<{ steps: StepResult[]; done: boolean } | null>(null);
+  const runAll = async () => {
+    setRun({ steps: [], done: false });
+    const report = await onRun((step) => setRun((current) => (current ? { ...current, steps: [...current.steps, step] } : current)));
+    setRun(report ? { steps: report.steps, done: true } : null);
+  };
   const tabs = [
     { id: 'saved' as const, label: translate('Saved ({n})', { n: saved.length }) },
     { id: 'history' as const, label: translate('History ({n})', { n: entries.length }) },
@@ -670,6 +680,38 @@ export function RequestsDialog({
                 {translate('Nothing saved yet. Use “Save…” in an endpoint’s console to keep a request by name, or import some below.')}
               </p>
             )}
+            {run && (
+              <div className="run-report" role="status" data-testid="run-report">
+                <p className="run-summary">
+                  {run.done
+                    ? translate('{passed} passed, {failed} failed', { passed: run.steps.filter((s) => s.ok).length, failed: run.steps.filter((s) => !s.ok).length })
+                    : translate('Running… {n} of {total}', { n: run.steps.length, total: saved.length })}
+                </p>
+                <ol>
+                  {run.steps.map((step, i) => (
+                    <li key={i} className={step.ok ? 'is-ok' : 'is-failed'}>
+                      <span className="run-mark" aria-hidden="true">
+                        {step.ok ? '✓' : '✗'}
+                      </span>
+                      <span className="run-name">{step.name}</span>
+                      <span className="run-meta">{step.status ? `${step.status} · ${step.ms} ms` : ''}</span>
+                      {(step.error || step.checks.some((c) => !c.ok)) && (
+                        <ul>
+                          {step.error && <li>{step.error}</li>}
+                          {step.checks
+                            .filter((c) => !c.ok)
+                            .map((c) => (
+                              <li key={c.label}>
+                                {c.label}: {c.detail}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
             {importing && (
               <form
                 className="open-row"
@@ -698,6 +740,9 @@ export function RequestsDialog({
               </div>
             )}
             <div className="dialog-actions">
+              <button type="button" className="btn btn-outline" onClick={() => void runAll()} disabled={!saved.length || (run !== null && !run.done)} data-testid="run-all">
+                {translate('Run all')}
+              </button>
               <button type="button" className="btn btn-ghost" onClick={onExport} disabled={!saved.length}>
                 {translate('Export')}
               </button>

@@ -17,6 +17,8 @@ import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from '
 import { LOCALES, saveLocale, savedLocale, setLocale, useT } from './lib/i18n';
 import type { KaggerOptions } from './lib/options';
 import { mockResponse } from './lib/mock';
+import { runCollection, type RunReport, type StepResult } from './lib/runner';
+import { readVariables } from './lib/variables';
 import type { AuthValues, BuiltRequest, LiveResponse } from './lib/request';
 import { buildSearchIndex, type GuidePage } from './lib/search';
 import {
@@ -481,7 +483,8 @@ export default function App({ options }: { options: KaggerOptions }) {
     [storageKey],
   );
   const saveRequest = useCallback(
-    (opId: string, name: string, values: SavedRequest['values']) => updateCollection((list) => [newRequest(name, opId, values), ...list]),
+    (opId: string, name: string, values: SavedRequest['values'], extras: Pick<SavedRequest, 'checks' | 'captures'>) =>
+      updateCollection((list) => [newRequest(name, opId, values, extras), ...list]),
     [updateCollection],
   );
   useEffect(() => {
@@ -533,6 +536,34 @@ export default function App({ options }: { options: KaggerOptions }) {
     link.download = `${model.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'api'}-requests.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  /** Runs every saved request in order against the current environment. */
+  const runSaved = async (onStep: (step: StepResult) => void): Promise<RunReport | null> => {
+    if (!model || !env) return null;
+    // Oldest first: requests are saved newest-first, but were written in the order they should run.
+    const ordered = [...collection].reverse();
+    const changing = ordered.filter((r) => {
+      const method = model.operations.find((o) => o.id === r.opId)?.method;
+      return method && !['get', 'head', 'options'].includes(method);
+    }).length;
+    if (changing && env.id !== MOCK_ENV) {
+      const confirmed = await confirmAction({
+        title: t('Run {n} saved requests against {server}?', { n: ordered.length, server: env.name }),
+        message: t('{n} of them can create, change or delete data on the real server.', { n: changing }),
+        subject: env.url,
+        confirmLabel: t('Run requests'),
+        tone: 'danger',
+      });
+      if (!confirmed) return null;
+    }
+    return runCollection(ordered, {
+      model,
+      serverUrl: env.url,
+      auth,
+      variables: readVariables(`${specKey}.${env.id}`),
+      send: env.id === MOCK_ENV ? mockSend : undefined,
+      onStep,
+    });
   };
   const clearHistory = async () => {
     const confirmed = await confirmAction({
@@ -932,6 +963,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           onDeleteSaved={(request) => void deleteSaved(request)}
           onImport={importRequests}
           onExport={exportRequests}
+          onRun={runSaved}
           entries={sent.filter((e) => model?.operations.some((op) => op.id === e.opId))}
           onPick={pickHistory}
           onClear={() => void clearHistory()}

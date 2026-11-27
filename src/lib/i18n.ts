@@ -111,6 +111,12 @@ const KM: Messages = {
   'Remove “{name}”?': 'លុប “{name}” មែនទេ?',
   'The environment and the credentials saved for it are removed when you save.': 'បរិស្ថាននេះ និងព័ត៌មានផ្ទៀងផ្ទាត់របស់វា នឹងត្រូវលុបនៅពេលអ្នករក្សាទុក។',
   'Remove environment': 'លុបបរិស្ថាន',
+  'Run all': 'ដំណើរការទាំងអស់',
+  '{passed} passed, {failed} failed': 'ជោគជ័យ {passed} បរាជ័យ {failed}',
+  'Running… {n} of {total}': 'កំពុងដំណើរការ… {n} នៃ {total}',
+  'Run {n} saved requests against {server}?': 'ដំណើរការសំណើដែលបានរក្សាទុកចំនួន {n} ទៅកាន់ {server} មែនទេ?',
+  '{n} of them can create, change or delete data on the real server.': 'ក្នុងនោះ {n} អាចបង្កើត ផ្លាស់ប្តូរ ឬលុបទិន្នន័យនៅលើម៉ាស៊ីនមេពិតប្រាកដ។',
+  'Run requests': 'ដំណើរការសំណើ',
   // Dialog help text
   'Credentials are added to requests you send from this page and to the code samples. They are kept for this browser tab only.': 'ព័ត៌មានផ្ទៀងផ្ទាត់ត្រូវបានបន្ថែមទៅក្នុងសំណើដែលអ្នកផ្ញើពីទំព័រនេះ និងក្នុងកូដគំរូ។ វាត្រូវបានរក្សាទុកសម្រាប់តែផ្ទាំងនេះប៉ុណ្ណោះ។',
   'An environment is a base URL with its own credentials. Switch between them from the top bar; requests and code samples follow.': 'បរិស្ថានគឺជា URL មូលដ្ឋានដែលមានព័ត៌មានផ្ទៀងផ្ទាត់ផ្ទាល់ខ្លួន។ អ្នកអាចប្តូរបរិស្ថានពីរបារខាងលើ ហើយសំណើ និងកូដគំរូនឹងប្រែតាម។',

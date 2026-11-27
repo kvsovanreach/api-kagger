@@ -19,6 +19,7 @@ Usage
   kagger lint <spec> [options]     Report gaps that make the docs worse
   kagger mock <spec> [options]     Serve example responses from the spec
   kagger diff <old> <new> [options]  List what changed between two versions
+  kagger run <spec> <collection> [options]  Run saved requests and check the responses
 
 <spec> is a path or URL to an OpenAPI document (JSON or YAML). Give build several
 specs to put them in one site with a switcher between them.
@@ -38,6 +39,13 @@ Mock options
 Lint options
       --fail-on <level>  Exit with status 1 at this level or worse: error (default),
                          warning, info or never
+      --format <name>    text (default) or json
+
+Run options (the collection is a file exported from the page's Requests dialog)
+      --server <url>     Base URL to send the requests to (default: the spec's first server)
+      --auth <key=value> A credential for a security scheme, e.g. bearerAuth=TOKEN (repeatable)
+      --var <name=value> A starting variable for {{name}} (repeatable)
+      --bail             Stop at the first failing request
       --format <name>    text (default) or json
 
 Diff options
@@ -85,6 +93,9 @@ function parse(argv) {
         'fail-on': { type: 'string', default: 'error' },
         mock: { type: 'boolean', default: false },
         page: { type: 'string', multiple: true },
+        auth: { type: 'string', multiple: true },
+        var: { type: 'string', multiple: true },
+        bail: { type: 'boolean', default: false },
         previous: { type: 'string' },
         'fail-on-breaking': { type: 'boolean', default: false },
         delay: { type: 'string', default: '0' },
@@ -344,7 +355,55 @@ async function diff(oldLocation, newLocation, values) {
   if (values['fail-on-breaking'] && report.counts.breaking) process.exitCode = 1;
 }
 
-const COMMANDS = { build, serve, lint, mock, diff };
+const pairs = (list, flag) =>
+  Object.fromEntries(
+    (list ?? []).map((item) => {
+      const at = item.indexOf('=');
+      if (at < 1) throw new UsageError(`${flag} takes name=value, got "${item}".`);
+      return [item.slice(0, at), item.slice(at + 1)];
+    }),
+  );
+
+async function runSaved(specLocation, collectionLocation, values) {
+  if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
+  const core = await loadCore();
+  const model = core.buildModel(core.parseSpec(JSON.stringify((await loadDocument(specLocation)).document)), isUrl(specLocation) ? specLocation : 'http://localhost/');
+  let text;
+  try {
+    text = await readFile(resolve(collectionLocation), 'utf8');
+  } catch {
+    throw new UsageError(`Could not read the collection file "${collectionLocation}".`);
+  }
+  let imported;
+  try {
+    imported = core.importFromText(text, model.operations);
+  } catch (err) {
+    throw new UsageError(err.message);
+  }
+  for (const skipped of imported.skipped) console.warn(`warning: skipped ${skipped} (no matching endpoint in the spec)`);
+  const serverUrl = (values.server ?? model.servers[0]?.url ?? '').replace(/\/+$/, '');
+  if (!/^https?:\/\//.test(serverUrl)) throw new UsageError('Say where to send the requests with --server https://…');
+
+  const text_ = values.format === 'text';
+  const report = await core.runCollection(imported.added, {
+    model,
+    serverUrl,
+    auth: pairs(values.auth, '--auth'),
+    variables: pairs(values.var, '--var'),
+    bail: values.bail,
+    onStep: (step) => {
+      if (!text_) return;
+      console.log(`${step.ok ? 'ok  ' : 'FAIL'}  ${step.name}  ${step.method} ${step.url}${step.status ? `  → ${step.status} in ${step.ms} ms` : ''}`);
+      if (step.error) console.log(`        ${step.error}`);
+      for (const check of step.checks) if (!check.ok) console.log(`        ${check.label}: ${check.detail}`);
+    },
+  });
+  if (text_) console.log(`\n${report.passed} passed, ${report.failed} failed`);
+  else console.log(JSON.stringify(report, null, 2));
+  if (report.failed) process.exitCode = 1;
+}
+
+const COMMANDS = { build, serve, lint, mock, diff, run: runSaved };
 
 async function main() {
   const { values, positionals } = parse(process.argv.slice(2));
@@ -356,6 +415,10 @@ async function main() {
   if (values.help || !command) return console.log(HELP);
   if (!COMMANDS[command]) throw new UsageError(`Unknown command "${command}".`);
   if (!spec) throw new UsageError(`Tell me which spec to ${command}: kagger ${command} openapi.yaml`);
+  if (command === 'run') {
+    if (extra.length !== 1) throw new UsageError('run needs a spec and a collection: kagger run openapi.yaml requests.json');
+    return runSaved(spec, extra[0], values);
+  }
   if (command === 'diff') {
     if (extra.length !== 1) throw new UsageError('diff needs two specs: kagger diff old.yaml new.yaml');
     return diff(spec, extra[0], values);

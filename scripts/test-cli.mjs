@@ -117,7 +117,6 @@ check('--help prints usage', res.code === 0 && res.stdout.includes('kagger build
 res = await run('--version');
 check('--version prints the version', /^\d+\.\d+\.\d+/.test(res.stdout));
 
-// mock
 const startServer = (args) =>
   new Promise((resolve) => {
     const proc = spawn(process.execPath, [cli, ...args], { cwd: tmp });
@@ -131,6 +130,31 @@ const startServer = (args) =>
     proc.on('exit', () => done(null));
     setTimeout(() => done(null), 8000);
   });
+// run: a collection against a live server (the mock), with chained variables and checks
+{
+  const { proc, url, log } = await startServer(['mock', sample, '--port', '0']);
+  if (!url) check('mock starts for run', false, log());
+  else {
+    const collection = { kagger: 1, api: 'Trailhead API', requests: [
+      { name: 'Book', method: 'post', path: '/reservations', values: { params: {}, body: '{"campsite_id":"cs_1","check_in":"2026-07-03","check_out":"2026-07-06","guests":2}', contentType: 'application/json', form: {} }, checks: [{ type: 'status', equals: 201 }, { type: 'spec' }], captures: [{ path: 'id', name: 'rid' }] },
+      { name: 'Read it back', method: 'get', path: '/reservations/{reservationId}', values: { params: { 'path:reservationId': '{{rid}}' }, body: '', contentType: null, form: {} } },
+      { name: 'Expect the impossible', method: 'get', path: '/campsites', values: { params: {}, body: '', contentType: null, form: {} }, checks: [{ type: 'status', equals: 418 }] },
+    ] };
+    writeFileSync(join(tmp, 'requests.json'), JSON.stringify(collection));
+    res = await run('run', sample, 'requests.json', '--server', url, '--auth', 'bearerAuth=demo');
+    check('run sends the requests in order, chaining a captured value', res.stdout.includes('ok    Book') && res.stdout.includes('/reservations/rs_1001') && res.stdout.includes('ok    Read it back'), res.stdout);
+    check('run reports a failed check and exits 1', res.code === 1 && res.stdout.includes('FAIL  Expect the impossible') && res.stdout.includes('status is 418: got 200') && res.stdout.includes('2 passed, 1 failed'));
+    res = await run('run', sample, 'requests.json', '--server', url);
+    check('run without credentials fails the protected requests', res.code === 1 && res.stdout.includes('FAIL  Book'));
+    res = await run('run', sample, 'requests.json', '--server', url, '--auth', 'bearerAuth=demo', '--format', 'json');
+    check('run can print JSON', JSON.parse(res.stdout).passed === 2);
+    res = await run('run', sample, 'requests.json', '--server', 'nope');
+    check('run rejects a server that is not a URL', res.code === 2);
+  }
+  proc.kill();
+}
+
+// mock
 {
   const { proc, url, log } = await startServer(['mock', sample, '--port', '0']);
   if (!url) check('mock starts', false, log());

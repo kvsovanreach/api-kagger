@@ -1,6 +1,8 @@
 import type { Operation } from './openapi';
 import { paramKey } from './request';
+import type { Check } from './runner';
 import type { HistoryEntry, SavedValues } from './storage';
+import type { CaptureRule } from './variables';
 
 /**
  * A collection is the visitor's own list of named requests for a spec. It can
@@ -14,6 +16,10 @@ export interface SavedRequest {
   opId: string;
   values: SavedValues;
   createdAt: number;
+  /** What a response must satisfy when the request is run; see lib/runner. */
+  checks?: Check[];
+  /** Values to save as variables from the response, for the requests that follow. */
+  captures?: CaptureRule[];
 }
 
 const storageKey = (spec: string) => `kagger.collection.${spec}`;
@@ -37,7 +43,15 @@ export function saveCollection(spec: string, requests: SavedRequest[]): void {
   }
 }
 
-export const newRequest = (name: string, opId: string, values: SavedValues): SavedRequest => ({ id: newId(), name, opId, values, createdAt: Date.now() });
+export const newRequest = (name: string, opId: string, values: SavedValues, extras: Pick<SavedRequest, 'checks' | 'captures'> = {}): SavedRequest => ({
+  id: newId(),
+  name,
+  opId,
+  values,
+  createdAt: Date.now(),
+  ...(extras.checks?.length ? { checks: extras.checks } : {}),
+  ...(extras.captures?.length ? { captures: extras.captures } : {}),
+});
 
 /** A saved request in the shape the console restores from (status 0 = no response to show). */
 export function asRestore(request: SavedRequest, op: Operation): HistoryEntry {
@@ -177,7 +191,7 @@ export interface ExportFile {
   kagger: 1;
   api: string;
   exportedAt: string;
-  requests: { name: string; method: string; path: string; values: SavedValues }[];
+  requests: { name: string; method: string; path: string; values: SavedValues; checks?: Check[]; captures?: CaptureRule[] }[];
 }
 
 export function exportCollection(api: string, requests: SavedRequest[], operations: Operation[]): ExportFile {
@@ -188,7 +202,7 @@ export function exportCollection(api: string, requests: SavedRequest[], operatio
     requests: requests.flatMap((r) => {
       // Stored by method and path rather than by id, so the file survives a renamed operationId.
       const op = operations.find((o) => o.id === r.opId);
-      return op ? [{ name: r.name, method: op.method, path: op.path, values: r.values }] : [];
+      return op ? [{ name: r.name, method: op.method, path: op.path, values: r.values, ...(r.checks ? { checks: r.checks } : {}), ...(r.captures ? { captures: r.captures } : {}) }] : [];
     }),
   };
 }
@@ -198,7 +212,7 @@ function fromExport(file: ExportFile, operations: Operation[]): ImportResult {
   const skipped: string[] = [];
   for (const r of file.requests ?? []) {
     const op = operations.find((o) => o.kind === 'operation' && o.method === r.method && o.path === r.path);
-    if (op && r.values && typeof r.values === 'object') added.push(newRequest(String(r.name ?? op.path), op.id, r.values));
+    if (op && r.values && typeof r.values === 'object') added.push(newRequest(String(r.name ?? op.path), op.id, r.values, { checks: r.checks, captures: r.captures }));
     else skipped.push(`${String(r.method).toUpperCase()} ${r.path}`);
   }
   return { added, skipped };

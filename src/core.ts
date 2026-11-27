@@ -7,5 +7,7 @@ export { bundleExternalRefs } from '../shared/external-refs.mjs';
 export { diffModels, renderChangelog, summarizeDiff, type Change, type DiffReport } from './lib/diff';
 export { exampleFromSchema } from './lib/example';
 export { lintSpec, summarize, type LintIssue, type LintReport, type Severity } from './lib/lint';
+export { importFromText, type SavedRequest } from './lib/collection';
+export { runCollection, type RunReport, type StepResult } from './lib/runner';
 export { mockResponse, type MockRequest, type MockResponse } from './lib/mock';
 export { buildModel, parseSpec, parseText, type ApiModel, type Operation } from './lib/openapi';

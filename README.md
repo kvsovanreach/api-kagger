@@ -103,6 +103,7 @@ Boot, Go, Laravel and ASP.NET Core.
 - Request chaining: save a value from a response as a variable and write `{{name}}` in any later
   request or credential. A variable can be kept up to date from every response of an endpoint.
 - Remembers what you typed and keeps a history of sent requests, in your browser only.
+- Run saved requests in order with checks, in the page or as `kagger run` in CI.
 - Collections: save requests by name, export them to a file, and import from a Kagger export, a
   Postman collection (v2) or pasted cURL commands. Imports are matched to endpoints by method and path.
 - Code samples in cURL, JavaScript, Python, Go, Java, PHP, Ruby and C#, plus "Copy as cURL" for the
@@ -319,12 +320,28 @@ kagger serve openapi.yaml                # local preview; edits to the file show
 kagger lint openapi.yaml                 # report gaps that make the docs worse
 kagger mock openapi.yaml                 # serve example responses, before the API exists
 kagger diff v1.yaml v2.yaml              # list what changed, breaking changes first
+kagger run openapi.yaml requests.json    # run saved requests and check the responses
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
 when opened straight from disk. `--title`, `--page-title`, `--logo`, `--cobrand`, `--accent`, `--theme`,
 `--server` and `--no-try-it` customise it; `kagger --help` lists everything. From a checkout, run it as
 `node bin/kagger.mjs`.
+
+### Running a collection
+
+Saved requests can be run in order, in the page ("Run all" in the Requests dialog) or in CI:
+
+```sh
+kagger run openapi.yaml requests.json --server https://staging.acme.dev --auth bearerAuth=$TOKEN
+```
+
+`requests.json` is the file the Requests dialog exports. Each request passes when its checks hold.
+A request saved while a response is on screen keeps that response's status as a check, along with
+"matches the spec"; other requests are only checked against the spec. Values captured as variables
+are passed on to the requests that follow, so a "create" can feed the "read" after it. The command
+exits with status 1 when any request fails; `--var name=value` sets starting variables and `--bail`
+stops at the first failure.
 
 ### Linting
 

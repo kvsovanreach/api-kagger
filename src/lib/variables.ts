@@ -31,6 +31,9 @@ function read(scope: string): Variables {
   return cache.get(scope)!;
 }
 
+/** The current variables of a scope, outside React. */
+export const readVariables = (scope: string): Variables => read(scope);
+
 export function setVariables(scope: string, next: Variables): void {
   const cleaned = Object.fromEntries(Object.entries(next).filter(([name]) => name.trim()));
   cache.set(scope, Object.keys(cleaned).length ? cleaned : EMPTY);

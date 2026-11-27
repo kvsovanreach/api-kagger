@@ -282,6 +282,9 @@ await page.click('[data-testid="history"]');
 await page.click('.dialog [aria-label="Delete Lakeshore for six"]');
 await page.click('[data-testid="confirm-ok"]');
 check('deleting a saved request asks first, then removes it', (await page.textContent('[data-testid="requests-tab-saved"]')) === 'Saved (1)');
+await page.click('[data-testid="run-all"]');
+await page.waitForFunction(() => /passed/.test(document.querySelector('[data-testid="run-report"] .run-summary')?.textContent ?? ''));
+check('"Run all" sends the saved requests and checks them against the spec', (await page.textContent('[data-testid="run-report"] .run-summary')) === '1 passed, 0 failed' && (await page.textContent('[data-testid="run-report"] .run-meta')).startsWith('200'), await page.textContent('[data-testid="run-report"]'));
 await page.keyboard.press('Escape');
 
 // Critical actions ask first, in Kagger's own prompt.

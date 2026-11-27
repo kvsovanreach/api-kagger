@@ -268,7 +268,8 @@ function filenameFrom(disposition: string | null, url: string): string | undefin
   }
   const plain = /filename="?([^";]+)"?/i.exec(disposition ?? '');
   if (plain) return plain[1].trim();
-  const last = new URL(url, location.href).pathname.split('/').filter(Boolean).pop();
+  // `location` does not exist when this runs under Node (the command line).
+  const last = new URL(url, typeof location === 'undefined' ? 'http://localhost/' : location.href).pathname.split('/').filter(Boolean).pop();
   return last || undefined;
 }
 

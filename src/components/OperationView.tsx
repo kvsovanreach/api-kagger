@@ -18,6 +18,7 @@ import {
 import { setLanguage, useLanguage } from '../lib/prefs';
 import { LANGS, renderSnippet } from '../lib/snippets';
 import { useT } from '../lib/i18n';
+import { checksFrom, type Check } from '../lib/runner';
 import { validateResponse, type Validation } from '../lib/validate';
 import { applyVariables, loadCaptureRules, readPath, saveCaptureRules, setVariable, useVariables, type CaptureRule } from '../lib/variables';
 import {
@@ -195,7 +196,7 @@ interface Props {
    */
   restore: HistoryEntry | null;
   /** Called to add the console's current inputs to the collection under a name. */
-  onSaveRequest: (opId: string, name: string, values: SavedValues) => void;
+  onSaveRequest: (opId: string, name: string, values: SavedValues, extras: { checks?: Check[]; captures?: CaptureRule[] }) => void;
 }
 
 export interface RequestGuard {
@@ -742,7 +743,9 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                         input: { label: t('Name'), initial: op.summary ?? `${op.method.toUpperCase()} ${op.path}` },
                         confirmLabel: t('Save request'),
                       });
-                      if (name) onSaveRequest(op.id, name, toSaved(values));
+                      // A response that is on screen becomes the request's checks; its capture rules go along.
+                      const checks = live.kind === 'done' && !live.fromHistory ? checksFrom(live.res) : undefined;
+                      if (name) onSaveRequest(op.id, name, toSaved(values), { checks, captures: captureRules });
                     }}
                   >
                     {t('Save…')}
