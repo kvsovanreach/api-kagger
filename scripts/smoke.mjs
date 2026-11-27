@@ -2,7 +2,7 @@
 // Usage: start `npm run dev`, then `npm run smoke [baseUrl] [screenshotDir]`.
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, openSync } from 'node:fs';
+import { mkdirSync, openSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const base = process.argv[2] ?? 'http://localhost:5173/';
@@ -250,6 +250,36 @@ await page.click('[data-testid="history"]');
 check('history survives a reload', (await page.locator('.history-item').count()) >= 6);
 await page.keyboard.press('Escape');
 
+// Collections: save a request by name, import a cURL command, load one back, export.
+await page.click('[data-testid="try-createreservation"]');
+await page.fill('#createreservation-body', '{\n  "campsite_id": "cs_lakeshore",\n  "check_in": "2026-09-01",\n  "check_out": "2026-09-03",\n  "guests": 6\n}');
+await page.click('[data-testid="save-createreservation"]');
+await page.fill('[data-testid="confirm-input"]', 'Lakeshore for six');
+await page.keyboard.press('Enter');
+await page.click('[data-testid="history"]');
+check('a saved request is listed by name', (await page.textContent('.dialog .history-name')) === 'Lakeshore for six' && (await page.textContent('[data-testid="requests-tab-saved"]')) === 'Saved (1)');
+await page.click('[data-testid="import-open"]');
+await page.fill('#import-text', "curl 'https://api.trailhead.example/v1/campsites?region=east&limit=3' -H 'Authorization: Bearer nope'\ncurl -X POST https://api.trailhead.example/v1/unknown");
+await page.click('[data-testid="import-run"]');
+const importMessage = await page.textContent('.import-result');
+check('cURL commands are imported, and unmatched ones reported', importMessage.includes('1 request imported, 1 skipped') && importMessage.includes('POST https://api.trailhead.example/v1/unknown'), importMessage);
+const [exported] = await Promise.all([page.waitForEvent('download'), page.locator('.dialog button', { hasText: 'Export' }).click()]);
+const exportedFile = JSON.parse(readFileSync(await exported.path(), 'utf8'));
+check('the collection exports to a file', exported.suggestedFilename() === 'trailhead-api-requests.json' && exportedFile.kagger === 1 && exportedFile.requests.length === 2 && exportedFile.requests[0].path === '/campsites');
+await page.locator('.dialog .history-item', { hasText: 'List campsites (imported)' }).click();
+await page.waitForFunction(() => location.hash === '#op-listcampsites');
+await page.waitForSelector('#listcampsites-query\\:limit');
+check('an imported request loads into the console', (await page.inputValue('#listcampsites-query\\:limit')) === '3' && (await page.textContent('#listcampsites-query\\:region')).trim() === 'east' && (await page.textContent('#op-listcampsites .code-card .code-body')).includes('region=east&limit=3'));
+await page.click('[data-testid="history"]');
+await page.locator('.dialog .history-item', { hasText: 'Lakeshore for six' }).click();
+await page.waitForFunction(() => location.hash === '#op-createreservation');
+check('a saved request loads its body back', (await page.inputValue('#createreservation-body')).includes('"guests": 6'));
+await page.click('[data-testid="history"]');
+await page.click('.dialog [aria-label="Delete Lakeshore for six"]');
+await page.click('[data-testid="confirm-ok"]');
+check('deleting a saved request asks first, then removes it', (await page.textContent('[data-testid="requests-tab-saved"]')) === 'Saved (1)');
+await page.keyboard.press('Escape');
+
 // Critical actions ask first, in Kagger's own prompt.
 let deletes = 0;
 page.on('request', (r) => r.method() === 'DELETE' && deletes++);
@@ -273,6 +303,7 @@ await page.click('[data-testid="send-cancelreservation"]');
 await page.waitForTimeout(400);
 check('"Don\'t ask again" skips the prompt for the rest of the tab', deletes === 2 && (await page.locator('.confirm').count()) === 0);
 await page.click('[data-testid="history"]');
+await page.click('[data-testid="requests-tab-history"]');
 await page.locator('.dialog button', { hasText: 'Clear history' }).click();
 await page.keyboard.press('Escape');
 check('Escape cancels the prompt but keeps the dialog under it', (await page.locator('.confirm').count()) === 0 && (await page.locator('.history-item').count()) > 0);

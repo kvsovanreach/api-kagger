@@ -163,9 +163,17 @@ export function JsonEditor({ id, value, onChange, schema }: Props) {
       backdrop.current.scrollTop = textarea.current.scrollTop;
       backdrop.current.scrollLeft = textarea.current.scrollLeft;
     }
-    setPopup(null);
   };
   useEffect(syncScroll, [value]);
+  // Suggestions are placed for one scroll position; a real scroll puts them out of place.
+  const lastScroll = useRef({ top: 0, left: 0 });
+  const onScroll = () => {
+    syncScroll();
+    const el = textarea.current;
+    if (!el) return;
+    if (el.scrollTop !== lastScroll.current.top || el.scrollLeft !== lastScroll.current.left) setPopup(null);
+    lastScroll.current = { top: el.scrollTop, left: el.scrollLeft };
+  };
 
   const rows = Math.min(16, Math.max(5, value.split('\n').length + 1));
   return (
@@ -196,7 +204,7 @@ export function JsonEditor({ id, value, onChange, schema }: Props) {
             refreshSuggestions(e.target.value, e.target.selectionStart);
           }}
           onKeyDown={onKeyDown}
-          onScroll={syncScroll}
+          onScroll={onScroll}
           onBlur={() => setPopup(null)}
         />
         {popup && (

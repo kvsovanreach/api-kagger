@@ -1736,6 +1736,15 @@ html.kagger-page body {
   color: var(--text-2);
   font-size: 14px;
 }
+.confirm-input {
+  margin-top: 12px;
+}
+.kagger .confirm-input label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
 .confirm-subject {
   display: block;
   margin-top: 10px;
@@ -2331,6 +2340,60 @@ html.kagger-page body {
   margin-top: 4px;
 }
 
+.requests-tabs {
+  display: flex;
+  gap: 4px;
+  margin: -6px 0 -4px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.requests-tab {
+  margin-bottom: -1px;
+  padding: 7px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.requests-tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+.history-row {
+  display: flex;
+  align-items: center;
+}
+.history-row .history-item {
+  flex: 1;
+  min-width: 0;
+}
+.history-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-path {
+  max-width: 45%;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-result {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.import-result ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font: 12px var(--mono);
+}
 .history {
   list-style: none;
   margin: 0;

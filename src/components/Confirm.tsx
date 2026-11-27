@@ -25,10 +25,13 @@ export interface ConfirmOptions {
    * The answer is kept in sessionStorage under this key.
    */
   rememberAs?: string;
+  /** Turns the prompt into a question with a one-line answer (see `promptAction`). */
+  input?: { label: string; initial?: string; placeholder?: string };
 }
 
 interface Pending extends ConfirmOptions {
-  resolve: (confirmed: boolean) => void;
+  /** `false` when cancelled; `true`, or the typed text for a prompt with `input`. */
+  resolve: (result: boolean | string) => void;
 }
 
 let pending: Pending | null = null;
@@ -51,12 +54,21 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
   // One prompt at a time: a new question cancels one that was still open.
   pending?.resolve(false);
   return new Promise((resolve) => {
-    pending = { ...options, resolve };
+    pending = { ...options, resolve: (result) => resolve(result !== false) };
     notify();
   });
 }
 
-function settle(confirmed: boolean, remember: boolean) {
+/** Asks for a short piece of text, such as a name. Resolves `null` when cancelled. */
+export function promptAction(options: ConfirmOptions & { input: NonNullable<ConfirmOptions['input']> }): Promise<string | null> {
+  pending?.resolve(false);
+  return new Promise((resolve) => {
+    pending = { ...options, resolve: (result) => resolve(typeof result === 'string' ? result : null) };
+    notify();
+  });
+}
+
+function settle(confirmed: boolean, remember: boolean, text?: string) {
   const current = pending;
   if (!current) return;
   pending = null;
@@ -67,7 +79,7 @@ function settle(confirmed: boolean, remember: boolean) {
       /* storage unavailable: just ask again next time */
     }
   }
-  current.resolve(confirmed);
+  current.resolve(confirmed && text !== undefined ? text : confirmed);
   notify();
 }
 
@@ -88,6 +100,10 @@ export function ConfirmHost() {
 function ConfirmDialog({ prompt }: { prompt: Pending }) {
   const ref = useRef<HTMLDivElement>(null);
   const [remember, setRemember] = useState(false);
+  const [text, setText] = useState(prompt.input?.initial ?? '');
+  const inputId = useId();
+  const answer = prompt.input ? text.trim() : undefined;
+  const canConfirm = !prompt.input || Boolean(answer);
   const titleId = useId();
   const bodyId = useId();
   const danger = prompt.tone === 'danger';
@@ -117,6 +133,14 @@ function ConfirmDialog({ prompt }: { prompt: Pending }) {
         ref={ref}
         onMouseDown={(e) => e.stopPropagation()}
       >
+        {/* A form inside the dialog, so Enter in the text field and the submit button both confirm. */}
+        <form
+          className="confirm-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canConfirm) settle(true, remember, answer);
+          }}
+        >
         <div className="confirm-body">
           <span className="confirm-mark" aria-hidden="true">
             {danger ? '!' : '?'}
@@ -127,6 +151,23 @@ function ConfirmDialog({ prompt }: { prompt: Pending }) {
               <p>{prompt.message}</p>
               {prompt.subject && <code className="confirm-subject">{prompt.subject}</code>}
             </div>
+            {prompt.input && (
+              <div className="confirm-input">
+                <label htmlFor={inputId}>{prompt.input.label}</label>
+                <input
+                  id={inputId}
+                  type="text"
+                  autoFocus
+                  data-autofocus
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={prompt.input.placeholder}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  data-testid="confirm-input"
+                />
+              </div>
+            )}
           </div>
         </div>
         <div className="confirm-foot">
@@ -141,16 +182,17 @@ function ConfirmDialog({ prompt }: { prompt: Pending }) {
             {prompt.cancelLabel ?? 'Cancel'}
           </button>
           <button
-            type="button"
+            type="submit"
             className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
-            autoFocus={!danger}
-            data-autofocus={!danger || undefined}
-            onClick={() => settle(true, remember)}
+            autoFocus={!danger && !prompt.input}
+            data-autofocus={(!danger && !prompt.input) || undefined}
+            disabled={!canConfirm}
             data-testid="confirm-ok"
           >
             {prompt.confirmLabel}
           </button>
         </div>
+        </form>
       </div>
     </div>
   );

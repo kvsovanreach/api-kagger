@@ -3,7 +3,8 @@ import { CopyLinkButton } from './components/CodeBlock';
 import { ConfirmHost, confirmAction } from './components/Confirm';
 import { Select } from './components/Controls';
 import { CommandPalette } from './components/CommandPalette';
-import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, VariablesDialog, type SpecSource } from './components/Dialogs';
+import { AuthDialog, EnvironmentsDialog, OpenSpecDialog, RequestsDialog, VariablesDialog, type SpecSource } from './components/Dialogs';
+import { asRestore, exportCollection, importFromText, loadCollection, newRequest, saveCollection, type SavedRequest } from './lib/collection';
 import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
 import { LazyOperation } from './components/LazyOperation';
@@ -359,7 +360,24 @@ export default function App({ options }: { options: KaggerOptions }) {
   const auth = (env && authByEnv[env.id]) || NO_AUTH;
   const [sent, setSent] = useState<HistoryEntry[]>([]);
   const [restore, setRestore] = useState<HistoryEntry | null>(null);
+  const [collection, setCollection] = useState<SavedRequest[]>([]);
+  const updateCollection = useCallback(
+    (change: (list: SavedRequest[]) => SavedRequest[]) => {
+      if (!storageKey) return;
+      setCollection((list) => {
+        const next = change(list);
+        saveCollection(storageKey, next);
+        return next;
+      });
+    },
+    [storageKey],
+  );
+  const saveRequest = useCallback(
+    (opId: string, name: string, values: SavedRequest['values']) => updateCollection((list) => [newRequest(name, opId, values), ...list]),
+    [updateCollection],
+  );
   useEffect(() => {
+    setCollection(storageKey ? loadCollection(storageKey) : []);
     setSent(storageKey ? loadHistory(storageKey) : []);
     setRestore(null);
   }, [storageKey]);
@@ -378,6 +396,35 @@ export default function App({ options }: { options: KaggerOptions }) {
     // A copy, so picking the same entry twice still counts as a new request to restore.
     setRestore({ ...entry });
     navigate(`op-${entry.opId}`);
+  };
+  const pickSaved = (request: SavedRequest) => {
+    const op = model?.operations.find((o) => o.id === request.opId);
+    if (!op) return;
+    setRestore(asRestore(request, op));
+    navigate(`op-${op.id}`);
+  };
+  const deleteSaved = async (request: SavedRequest) => {
+    const confirmed = await confirmAction({
+      title: `Delete “${request.name}”?`,
+      message: 'The saved request is removed from this browser. It cannot be undone.',
+      confirmLabel: 'Delete request',
+      tone: 'danger',
+    });
+    if (confirmed) updateCollection((list) => list.filter((r) => r.id !== request.id));
+  };
+  const importRequests = (text: string) => {
+    const { added, skipped } = importFromText(text, model?.operations ?? []);
+    if (added.length) updateCollection((list) => [...added, ...list]);
+    return { added: added.length, skipped };
+  };
+  const exportRequests = () => {
+    if (!model) return;
+    const file = new Blob([JSON.stringify(exportCollection(model.title, collection, model.operations), null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = `${model.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'api'}-requests.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   const clearHistory = async () => {
     const confirmed = await confirmAction({
@@ -505,8 +552,8 @@ export default function App({ options }: { options: KaggerOptions }) {
               type="button"
               className="icon-btn"
               onClick={() => setDialog('history')}
-              aria-label={`Request history (${sent.length})`}
-              title="Request history"
+              aria-label={`Saved requests and history (${collection.length} saved, ${sent.length} sent)`}
+              title="Saved requests and history"
               data-testid="history"
             >
               <ClockIcon />
@@ -593,6 +640,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     storageKey={storageKey}
                     onSent={recordSent}
                     restore={restore?.opId === op.id ? restore : null}
+                    onSaveRequest={saveRequest}
                   />
                 ))}
               </div>
@@ -649,7 +697,13 @@ export default function App({ options }: { options: KaggerOptions }) {
       )}
       {dialog === 'vars' && env && <VariablesDialog scope={`${specKey}.${env.id}`} environment={env.name} onClose={closeDialog} />}
       {dialog === 'history' && (
-        <HistoryDialog
+        <RequestsDialog
+          saved={collection}
+          operations={model?.operations ?? []}
+          onPickSaved={pickSaved}
+          onDeleteSaved={(request) => void deleteSaved(request)}
+          onImport={importRequests}
+          onExport={exportRequests}
           entries={sent.filter((e) => model?.operations.some((op) => op.id === e.opId))}
           onPick={pickHistory}
           onClear={() => void clearHistory()}

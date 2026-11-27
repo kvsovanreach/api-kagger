@@ -31,7 +31,7 @@ import {
 import { CodeCard, CopyLinkButton, CopyTextButton, Tabs } from './CodeBlock';
 import { CaptureForm } from './Capture';
 import { JsonEditor } from './JsonEditor';
-import { confirmAction } from './Confirm';
+import { confirmAction, promptAction } from './Confirm';
 import { DatePicker, FilePicker, Select } from './Controls';
 import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
 import { Markdown } from './Markdown';
@@ -185,8 +185,13 @@ interface Props {
   storageKey: string | null;
   /** Called after each request that got a response, to record it in the history. */
   onSent: (entry: HistoryEntry) => void;
-  /** A history entry to load into this console. A new object each time it is picked. */
+  /**
+   * A history entry or saved request to load into this console. A new object
+   * each time one is picked; a `status` of 0 means there is no response to show.
+   */
   restore: HistoryEntry | null;
+  /** Called to add the console's current inputs to the collection under a name. */
+  onSaveRequest: (opId: string, name: string, values: SavedValues) => void;
 }
 
 export interface RequestGuard {
@@ -216,14 +221,14 @@ function startingValues(op: Operation, saved: SavedValues | null): TryValues {
   };
 }
 
-export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, varScope, storageKey, onSent, restore }: Props) {
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, varScope, storageKey, onSent, restore, onSaveRequest }: Props) {
   const [values, setValues] = useState<TryValues>(() =>
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
   );
   const [consoleOpen, setConsoleOpen] = useState(Boolean(restore));
   const lang = useLanguage();
   const [live, setLive] = useState<Live>(() =>
-    restore ? { kind: 'done', res: responseFromHistory(restore), fromHistory: restore.time } : { kind: 'idle' },
+    restore?.status ? { kind: 'done', res: responseFromHistory(restore), fromHistory: restore.time } : { kind: 'idle' },
   );
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -233,7 +238,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     if (!restore || applied.current === restore) return;
     applied.current = restore;
     setValues(startingValues(op, restore.values));
-    setLive({ kind: 'done', res: responseFromHistory(restore), fromHistory: restore.time });
+    setLive(restore.status ? { kind: 'done', res: responseFromHistory(restore), fromHistory: restore.time } : { kind: 'idle' });
     setProblem(null);
     setConsoleOpen(true);
   }, [restore, op]);
@@ -719,6 +724,24 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reset()}>
                   Reset
                 </button>
+                {storageKey && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    data-testid={`save-${op.id}`}
+                    onClick={async () => {
+                      const name = await promptAction({
+                        title: 'Save this request',
+                        message: 'It is added to your saved requests for this API, with everything entered here except files and credentials.',
+                        input: { label: 'Name', initial: op.summary ?? `${op.method.toUpperCase()} ${op.path}` },
+                        confirmLabel: 'Save request',
+                      });
+                      if (name) onSaveRequest(op.id, name, toSaved(values));
+                    }}
+                  >
+                    Save…
+                  </button>
+                )}
                 <button
                   type="submit"
                   className="btn btn-primary btn-sm"

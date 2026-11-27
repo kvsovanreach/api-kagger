@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useModalFocus } from '../lib/a11y';
+import { onTabListKeyDown, useModalFocus } from '../lib/a11y';
 import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
-import { serverUrl, type SecurityScheme, type Server } from '../lib/openapi';
+import type { SavedRequest } from '../lib/collection';
+import { serverUrl, type Operation, type SecurityScheme, type Server } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
 import { isVariableName, setVariables, useVariables } from '../lib/variables';
@@ -538,49 +539,168 @@ export function VariablesDialog({ scope, environment, onClose }: { scope: string
   );
 }
 
-export function HistoryDialog({
+/** The visitor's requests for this API: the ones saved by name, and the recent history. */
+export function RequestsDialog({
+  saved,
   entries,
+  operations,
+  onPickSaved,
+  onDeleteSaved,
+  onImport,
+  onExport,
   onPick,
   onClear,
   onClose,
 }: {
+  saved: SavedRequest[];
   entries: HistoryEntry[];
+  operations: Operation[];
+  onPickSaved: (request: SavedRequest) => void;
+  onDeleteSaved: (request: SavedRequest) => void;
+  /** Imports from pasted or loaded text; returns what happened, or throws with a readable reason. */
+  onImport: (text: string) => { added: number; skipped: string[] };
+  onExport: () => void;
   onPick: (entry: HistoryEntry) => void;
   onClear: () => void;
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState<'saved' | 'history'>(saved.length || !entries.length ? 'saved' : 'history');
+  const [importing, setImporting] = useState(false);
+  const [text, setText] = useState('');
+  const [result, setResult] = useState<{ ok: boolean; message: string; skipped?: string[] } | null>(null);
+  const tabs = [
+    { id: 'saved' as const, label: `Saved (${saved.length})` },
+    { id: 'history' as const, label: `History (${entries.length})` },
+  ];
+  const runImport = (source: string) => {
+    try {
+      const { added, skipped } = onImport(source);
+      setResult({
+        ok: added > 0,
+        message: `${added} ${added === 1 ? 'request' : 'requests'} imported${skipped.length ? `, ${skipped.length} skipped because this API has no matching endpoint:` : '.'}`,
+        skipped,
+      });
+      if (added) setText('');
+    } catch (err) {
+      setResult({ ok: false, message: (err as Error).message });
+    }
+  };
+
   return (
-    <Dialog title="Request history" onClose={onClose}>
+    <Dialog title="Requests" onClose={onClose}>
       <div className="dialog-body">
-        {entries.length ? (
+        <div
+          className="requests-tabs"
+          role="tablist"
+          aria-label="Requests"
+          onKeyDown={(e) => onTabListKeyDown(e, 2, tab === 'saved' ? 0 : 1, (i) => setTab(tabs[i].id))}
+        >
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" className="requests-tab" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1} onClick={() => setTab(t.id)} data-testid={`requests-tab-${t.id}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'saved' && (
           <>
-            <p className="dialog-lead">
-              Requests you sent from this page, newest first. Pick one to load its inputs and response back into the
-              console. Kept in this browser only.
-            </p>
-            <ul className="history">
-              {entries.map((entry) => (
-                <li key={entry.id}>
-                  <button type="button" className="history-item" onClick={() => onPick(entry)}>
-                    <span className={`method m-${entry.method}`}>{entry.method}</span>
-                    <code className="history-url" title={entry.url}>
-                      {entry.url.replace(/^https?:\/\/[^/]+/, '')}
-                    </code>
-                    <span className={`status ${statusClass(entry.status)}`}>{entry.status}</span>
-                    <span className="history-time">{timeAgo(entry.time)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {saved.length ? (
+              <ul className="history">
+                {saved.map((request) => {
+                  const op = operations.find((o) => o.id === request.opId);
+                  return (
+                    <li key={request.id} className="history-row">
+                      <button type="button" className="history-item" onClick={() => onPickSaved(request)} disabled={!op}>
+                        <span className={`method m-${op?.method ?? ''}`}>{op?.method ?? '—'}</span>
+                        <span className="history-name">{request.name}</span>
+                        <code className="history-path">{op?.path ?? 'endpoint no longer in the spec'}</code>
+                      </button>
+                      <button type="button" className="icon-btn" aria-label={`Delete ${request.name}`} onClick={() => onDeleteSaved(request)}>
+                        <CloseIcon />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="dialog-lead">
+                Nothing saved yet. Use “Save…” in an endpoint's console to keep a request by name, or import some below.
+              </p>
+            )}
+            {importing && (
+              <form
+                className="open-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  runImport(text);
+                }}
+              >
+                <label htmlFor="import-text">Paste a cURL command, a Postman collection or a Kagger export</label>
+                <textarea id="import-text" rows={5} spellCheck={false} autoFocus placeholder={"curl -X POST 'https://api.example.com/things' -d '{…}'"} value={text} onChange={(e) => setText(e.target.value)} />
+                <FilePicker id="import-file" name="the collection to import" accept=".json,application/json" files={[]} onChange={async (files) => files[0] && runImport(await files[0].text())}>
+                  …or choose a file
+                </FilePicker>
+              </form>
+            )}
+            {result && (
+              <div className={`import-result ${result.ok ? '' : 'form-error'}`} role={result.ok ? 'status' : 'alert'}>
+                {result.message}
+                {result.skipped && result.skipped.length > 0 && (
+                  <ul>
+                    {result.skipped.slice(0, 8).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <div className="dialog-actions">
-              <button type="button" className="btn btn-ghost" onClick={onClear}>
-                Clear history
+              <button type="button" className="btn btn-ghost" onClick={onExport} disabled={!saved.length}>
+                Export
               </button>
+              {importing ? (
+                <button type="button" className="btn btn-primary" onClick={() => runImport(text)} disabled={!text.trim()} data-testid="import-run">
+                  Import
+                </button>
+              ) : (
+                <button type="button" className="btn btn-outline" onClick={() => setImporting(true)} data-testid="import-open">
+                  Import…
+                </button>
+              )}
             </div>
           </>
-        ) : (
-          <p className="dialog-lead">Nothing yet. Requests you send with “Try it” will be listed here.</p>
         )}
+
+        {tab === 'history' &&
+          (entries.length ? (
+            <>
+              <p className="dialog-lead">
+                Requests you sent from this page, newest first. Pick one to load its inputs and response back into the
+                console. Kept in this browser only.
+              </p>
+              <ul className="history">
+                {entries.map((entry) => (
+                  <li key={entry.id}>
+                    <button type="button" className="history-item" onClick={() => onPick(entry)}>
+                      <span className={`method m-${entry.method}`}>{entry.method}</span>
+                      <code className="history-url" title={entry.url}>
+                        {entry.url.replace(/^https?:\/\/[^/]+/, '')}
+                      </code>
+                      <span className={`status ${statusClass(entry.status)}`}>{entry.status}</span>
+                      <span className="history-time">{timeAgo(entry.time)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="dialog-actions">
+                <button type="button" className="btn btn-ghost" onClick={onClear}>
+                  Clear history
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="dialog-lead">Nothing yet. Requests you send with “Try it” will be listed here.</p>
+          ))}
       </div>
     </Dialog>
   );

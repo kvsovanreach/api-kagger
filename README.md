@@ -95,6 +95,8 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
 - Request chaining: save a value from a response as a variable and write `{{name}}` in any later
   request or credential. A variable can be kept up to date from every response of an endpoint.
 - Remembers what you typed and keeps a history of sent requests, in your browser only.
+- Collections: save requests by name, export them to a file, and import from a Kagger export, a
+  Postman collection (v2) or pasted cURL commands. Imports are matched to endpoints by method and path.
 - Code samples in cURL, JavaScript, Python, Go, Java, PHP, Ruby and C#, plus "Copy as cURL" for the
   request that was actually sent.
 
@@ -230,7 +232,7 @@ visitor's browser, per spec:
 
 | What                                              | Where            | Lifetime                         |
 | ------------------------------------------------- | ---------------- | -------------------------------- |
-| Console inputs, request history, environments     | `localStorage`   | Until cleared. Off with `persist: false`. |
+| Console inputs, saved requests, history, environments | `localStorage`   | Until cleared. Off with `persist: false`. |
 | Theme and code-sample language                    | `localStorage`   | Until cleared.                   |
 | OAuth client ID (never the secret)                | `localStorage`   | Until cleared.                   |
 | Credentials and variables, per environment        | `sessionStorage` | Until the tab closes.            |
