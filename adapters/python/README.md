@@ -78,6 +78,11 @@ Every option:
 | `confirm_requests`| DELETE asks    | `False`, or `{"methods": [...], "servers": [...]}`; see the main README. |
 | `oauth`           |                | Sign-in defaults, e.g. `{"clientId": "...", "scopes": ["read"]}`.   |
 | `allow_open_spec` | `False`        | Show an "Open spec" button for loading other documents.             |
+| `locale`, `messages` | `"en"`      | Interface language (`"km"` for Khmer) and translation overrides.    |
+| `specs`           |                | Several APIs with a switcher: `[{"name": ..., "url": ...}, ...]`.   |
+| `pages`           |                | Markdown guide pages: `[{"title": ..., "content": ...}, ...]`.      |
+| `previous`        |                | URL of the previous spec version, to show what changed.             |
+| `lint`            | `False`        | Show the spec health report in the page.                            |
 
 Unknown arguments raise `TypeError` when `setup_kagger` is called, not on the first request.
 Behind a proxy that strips a prefix, set the app's `root_path`; the page's links follow it.
