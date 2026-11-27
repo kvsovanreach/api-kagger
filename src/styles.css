@@ -1236,6 +1236,49 @@ html.kagger-page body {
   font: 12px var(--mono);
   color: var(--code-dim);
 }
+.validation {
+  --v: var(--neutral);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--code-border);
+  font-size: 12.5px;
+  color: var(--code-text);
+}
+.validation.is-match {
+  --v: var(--ok);
+}
+.validation.is-mismatch {
+  --v: var(--warn);
+}
+.validation.is-undocumented {
+  --v: var(--info);
+}
+.validation summary {
+  cursor: pointer;
+}
+.validation-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--v) 22%, transparent);
+  color: var(--v);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.validation ul {
+  margin: 8px 0 2px;
+  padding-left: 24px;
+  display: grid;
+  gap: 4px;
+  color: var(--code-dim);
+}
+.validation li code {
+  margin-right: 4px;
+  color: var(--tk-key);
+}
+
 .live-binary {
   display: flex;
   flex-direction: column;

@@ -68,10 +68,12 @@ interface CodeCardProps {
   empty?: string;
   /** Shown instead of the code, e.g. an image preview. */
   body?: ReactNode;
+  /** A strip between the header and the content. */
+  notice?: ReactNode;
 }
 
 /** The dark code panel used for request samples and responses. */
-export function CodeCard({ header, code, json, footer, empty, body }: CodeCardProps) {
+export function CodeCard({ header, code, json, footer, empty, body, notice }: CodeCardProps) {
   const highlight = json && code.length < 200_000;
   return (
     <div className="code-card">
@@ -79,6 +81,7 @@ export function CodeCard({ header, code, json, footer, empty, body }: CodeCardPr
         <div className="code-head-main">{header}</div>
         {code && !body && <CopyButton text={code} />}
       </div>
+      {notice}
       {body ? (
         body
       ) : code ? (

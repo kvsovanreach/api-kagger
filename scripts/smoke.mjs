@@ -20,8 +20,8 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-// The browser logs every non-2xx response as an error; the 401 and 400 here are deliberate.
-page.on('console', (m) => m.type() === 'error' && !/status of 40[01]/.test(m.text()) && errors.push(m.text()));
+// The browser logs every non-2xx response as an error; the 401, 400 and 404 here are deliberate.
+page.on('console', (m) => m.type() === 'error' && !/status of 40[014]/.test(m.text()) && errors.push(m.text()));
 
 await page.goto(base);
 await page.waitForSelector('.intro h1');
@@ -46,6 +46,25 @@ await page.click('[data-testid="send-getcampsite"]');
 await page.waitForSelector('[data-testid="live-getcampsite"]');
 const campsite = await page.textContent('#op-getcampsite .code-card:last-child .code-body');
 check('path parameter reaches the server', campsite.includes('"Lakeshore"'));
+check('a conforming response is confirmed against the spec', (await page.textContent('#op-getcampsite .validation')).includes('Matches the documented 200 response'));
+
+// Response validation: a body that drifts from the spec is called out.
+await page.route('**/mock/v1/campsites/cs_drift', (route) =>
+  route.fulfill({ json: { id: 42, name: 'Drift', region: 'north', kind: 'yurt', capacity: 4 } }),
+);
+await page.fill('#getcampsite-path\\:campsiteId', 'cs_drift');
+await page.click('[data-testid="send-getcampsite"]');
+await page.waitForSelector('#op-getcampsite .validation.is-mismatch');
+const drift = await page.textContent('#op-getcampsite .validation');
+check('differences from the documented schema are listed', drift.includes('3 differences') && drift.includes('price_per_night is required but missing') && drift.includes('id expected string, got integer') && drift.includes('"yurt" is not one of the allowed values'), drift);
+await shot(page, '3c-validation');
+await page.fill('#getcampsite-path\\:campsiteId', 'cs_missing');
+await page.click('[data-testid="send-getcampsite"]');
+await page.waitForSelector('#op-getcampsite .validation.is-match');
+check('documented error responses validate too', (await page.textContent('#op-getcampsite .validation')).includes('documented 404'));
+await page.fill('#getcampsite-path\\:campsiteId', 'cs_lakeshore');
+await page.click('[data-testid="send-getcampsite"]');
+await page.waitForSelector('#op-getcampsite .validation.is-match:has-text("200")');
 
 // Protected endpoint: 401 first, then 201 once authorized.
 await page.click('[data-testid="try-createreservation"]');

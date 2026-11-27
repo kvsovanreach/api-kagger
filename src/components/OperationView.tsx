@@ -15,6 +15,7 @@ import {
   type TryValues,
 } from '../lib/request';
 import { LANGS, renderSnippet, type Lang } from '../lib/snippets';
+import { validateResponse, type Validation } from '../lib/validate';
 import {
   historyEntry,
   loadValues,
@@ -123,6 +124,34 @@ function CallbackItem({ callback }: { callback: Callback }) {
         </div>
       )}
     </div>
+  );
+}
+
+const VALIDATION_MARK: Record<Validation['result'], string> = { match: '✓', mismatch: '!', undocumented: '?', unchecked: '–' };
+
+/** Says whether a live response fits what the spec documents, listing any differences. */
+function ValidationNotice({ validation }: { validation: Validation }) {
+  const label = (
+    <>
+      <span className="validation-mark" aria-hidden="true">
+        {VALIDATION_MARK[validation.result]}
+      </span>
+      {validation.summary}
+    </>
+  );
+  if (!validation.issues.length) return <div className={`validation is-${validation.result}`}>{label}</div>;
+  return (
+    <details className={`validation is-${validation.result}`} open>
+      <summary>{label}</summary>
+      <ul>
+        {validation.issues.map((issue, i) => (
+          <li key={i}>
+            <code>{issue.path || 'body'}</code> {issue.message}
+          </li>
+        ))}
+        {validation.truncated && <li>…and more. Only the first {validation.issues.length} are listed.</li>}
+      </ul>
+    </details>
   );
 }
 
@@ -245,6 +274,11 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
   const bodyMedia = body?.content.find((m) => m.contentType === values.contentType) ?? body?.content[0];
 
   const mode = bodyMode(op, values.contentType);
+  // A response loaded from history may have a truncated body, so it is not checked.
+  const validation = useMemo(
+    () => (live.kind === 'done' && !live.fromHistory ? validateResponse(op, live.res) : null),
+    [live, op],
+  );
 
   // Binary responses are held as object URLs; release them when replaced or unmounted.
   const blobUrl = live.kind === 'done' ? live.res.blobUrl : undefined;
@@ -657,6 +691,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 }
                 code={text}
                 json={json}
+                notice={validation && <ValidationNotice validation={validation} />}
                 empty="The response has no body."
                 body={
                   live.res.kind === 'text' ? undefined : (

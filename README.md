@@ -9,6 +9,8 @@ samples, endpoint search and light and dark themes.
 - Three-pane reference: endpoints grouped by tag, documentation, and a sticky request/response panel.
 - **Try it** console with parameter and body forms, file uploads, and previews or downloads for
   image and binary responses.
+- Response validation: each live response is checked against the documented status, content type
+  and schema, and any differences are listed.
 - Live code samples that follow what you type.
 - Authorize dialog for API keys, bearer and basic auth, and OAuth 2 sign-in flows.
 - Environments: the spec's servers plus your own base URLs, each with its own credentials.
