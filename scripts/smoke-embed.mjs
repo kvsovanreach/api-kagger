@@ -151,6 +151,54 @@ await page.waitForSelector('[data-testid="live-get-orders"]');
 check('requests are signed with AWS Signature V4 for the host\'s region and service', /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/eu-west-1\/execute-api\/aws4_request, SignedHeaders=host;x-amz-date, Signature=[0-9a-f]{64}$/.test(seen[0]?.authorization ?? '') && /^\d{8}T\d{6}Z$/.test(seen[0]?.['x-amz-date'] ?? ''), seen[0]?.authorization);
 check('the onRequest hook can add to the request', seen[0]?.['x-request-id'] === 'from-hook');
 
+// Feedback, edit links, events, role filtering and theming.
+const events = [];
+await page.exposeFunction('recordEvent', (name, detail) => events.push({ name, ...detail }));
+let feedbackBody = null;
+await page.route('**/feedback-endpoint', (route) => {
+  feedbackBody = JSON.parse(route.request().postData());
+  route.fulfill({ status: 204, body: '' });
+});
+await page.evaluate(() => window.instance.update({
+  persist: false,
+  mock: true,
+  defaultServer: 'mock',
+  feedback: '/feedback-endpoint',
+  editUrl: 'https://github.com/acme/api/search?q={operationId}&path={path}',
+  onEvent: (name, detail) => window.recordEvent(name, detail),
+  roles: ['support'],
+  font: 'Georgia, serif',
+  radius: 0,
+  density: 'compact',
+  links: [{ label: 'Status', href: 'https://status.acme.example' }],
+  footer: 'Questions? Write to **support**.',
+  spec: { openapi: '3.0.3', info: { title: 'Team API', version: '3' }, paths: {
+    '/tickets': { get: { operationId: 'listTickets', summary: 'List tickets', responses: { 200: { description: 'ok' } } } },
+    '/refunds': { post: { operationId: 'refund', summary: 'Refund', 'x-kagger-roles': ['support', 'admin'], 'x-kagger-try-it': false, responses: { 200: { description: 'ok' } } } },
+    '/users': { delete: { operationId: 'purge', summary: 'Purge', 'x-kagger-roles': ['admin'], responses: { 204: { description: 'ok' } } } },
+    '/debug': { get: { operationId: 'debug', summary: 'Debug', 'x-internal': true, responses: { 200: { description: 'ok' } } } },
+  } },
+}));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Team API');
+check('endpoints are shown by role, and internal ones are hidden', (await page.locator('.op-title').allTextContents()).map((t) => t.trim()).join(',') === 'List tickets,Refund');
+check('x-kagger-try-it: false removes the console for that endpoint', (await page.locator('#op-refund .console').count()) === 0 && (await page.locator('#op-listtickets .console').count()) === 1);
+const look = await page.evaluate(() => ({ font: getComputedStyle(document.querySelector('.intro h1')).fontFamily, radius: getComputedStyle(document.querySelector('.code-card')).borderRadius, compact: document.querySelector('.kagger').classList.contains('density-compact'), link: document.querySelector('.topbar-link')?.textContent, footer: document.querySelector('.page-footer')?.textContent }));
+check('font, radius, density, links and footer options apply', look.font.startsWith('Georgia') && look.radius === '0px' && look.compact && look.link === 'Status' && look.footer.includes('Write to support.'), JSON.stringify(look));
+check('edit links are built from the template', (await page.getAttribute('#op-listtickets .edit-link', 'href')) === 'https://github.com/acme/api/search?q=listTickets&path=%2Ftickets');
+await page.locator('[data-testid="feedback-listtickets"] button', { hasText: 'No' }).click();
+await page.fill('#feedback-listtickets', 'The pagination is not explained.');
+await page.locator('[data-testid="feedback-listtickets"] button[type="submit"]').click();
+await page.waitForFunction(() => document.querySelector('[data-testid="feedback-listtickets"]')?.textContent.includes('Thanks'));
+check('feedback is posted with the endpoint and the comment', feedbackBody?.helpful === false && feedbackBody.operationId === 'listTickets' && feedbackBody.comment === 'The pagination is not explained.' && feedbackBody.api === 'Team API' && feedbackBody.version === '3');
+await page.click('[data-testid="try-listtickets"]');
+await page.click('[data-testid="send-listtickets"]');
+await page.waitForSelector('[data-testid="live-listtickets"]');
+const eventNames = events.map((e) => e.name);
+const requestEvent = events.find((e) => e.name === 'request');
+check('events are reported without bodies or credentials', ['spec-loaded', 'feedback', 'console-open', 'request'].every((n) => eventNames.includes(n)) && requestEvent.operationId === 'listTickets' && requestEvent.status === 200 && requestEvent.mock === true && !JSON.stringify(events).includes('pagination'), eventNames.join(','));
+await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Plain', version: '1' }, paths: {} } }));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Plain');
+
 // Server variables can be changed from the Environments dialog.
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Regions');

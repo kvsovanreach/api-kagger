@@ -2966,6 +2966,102 @@ html.kagger-page body {
   }
 }
 
+.endpoint-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.feedback-answers {
+  display: inline-flex;
+  gap: 6px;
+}
+.feedback-form {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+.feedback-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.kagger .edit-link {
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.kagger .topbar-link {
+  padding: 0 6px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.kagger .topbar-link:hover {
+  color: var(--text);
+}
+.page-footer {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-strong);
+  font-size: 13.5px;
+}
+
+/* Compact density: the same layout with less air, for long references. */
+.kagger.density-compact {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.density-compact .op {
+  gap: 40px;
+  padding: 24px 0 28px;
+}
+.density-compact .intro {
+  padding: 32px 0 24px;
+}
+.density-compact .intro h1 {
+  font-size: 32px;
+}
+.density-compact .block {
+  margin-top: 22px;
+}
+.density-compact .field {
+  padding: 8px 0;
+}
+.density-compact .nav-link {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+.density-compact .nav-group {
+  margin-top: 16px;
+}
+.density-compact .op-title {
+  font-size: 19px;
+}
+
+@media (max-width: 1240px) {
+  .topbar-link {
+    display: none;
+  }
+}
+
 /* ───────── Print and PDF ─────────
    The reference as a document: no chrome, no console, one column, light colours. */
 @media print {
@@ -3009,6 +3105,8 @@ html.kagger-page body {
   .copy-link,
   .icon-btn,
   .print-button,
+  .endpoint-footer,
+  .topbar-link,
   .badge-button,
   .live-error,
   .tabs .tab:not(.is-active),

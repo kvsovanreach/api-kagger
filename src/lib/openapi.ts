@@ -99,6 +99,12 @@ export interface Operation {
   requestBody?: RequestBody;
   responses: ResponseDef[];
   callbacks: Callback[];
+  /** From `x-internal: true`: hidden unless the page is told to show internal endpoints. */
+  internal: boolean;
+  /** From `x-kagger-roles`: shown only to pages configured with one of these roles. Empty = everyone. */
+  roles: string[];
+  /** From `x-kagger-try-it: false`: documented, but not sendable from the console. */
+  tryIt: boolean;
   /** Alternative requirements; each lists the scheme keys that must all be present. Empty = public. */
   security: string[][];
 }
@@ -400,6 +406,9 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
         requestBody: toRequestBody(op.requestBody),
         responses: toResponses(op.responses),
         callbacks: toCallbacks(op.callbacks),
+        internal: op['x-internal'] === true || item['x-internal'] === true,
+        roles: (Array.isArray(op['x-kagger-roles']) ? op['x-kagger-roles'] : Array.isArray(item['x-kagger-roles']) ? item['x-kagger-roles'] : []).map(String),
+        tryIt: op['x-kagger-try-it'] !== false,
         // Webhooks are sent by the API, so the caller's credentials do not apply.
         security: kind === 'webhook' ? [] : toSecurity(Array.isArray(op.security) ? op.security : defaultSecurity),
       });
@@ -519,6 +528,20 @@ export async function loadModel(
   fetchText: (url: string) => Promise<string> = fetchSpec,
 ): Promise<ApiModel> {
   return (await loadDocument(text, baseUrl, fetchText)).model;
+}
+
+/**
+ * Leaves out the endpoints a page should not show: internal ones, and ones
+ * restricted to roles the page was not given. Presentation only.
+ */
+export function restrictModel(model: ApiModel, access: { roles?: string[]; showInternal?: boolean }): ApiModel {
+  const visible = (op: Operation) => (access.showInternal || !op.internal) && (!op.roles.length || op.roles.some((role) => access.roles?.includes(role)));
+  if (model.operations.every(visible)) return model;
+  return {
+    ...model,
+    operations: model.operations.filter(visible),
+    groups: model.groups.map((g) => ({ ...g, operations: g.operations.filter(visible) })).filter((g) => g.operations.length),
+  };
 }
 
 /** Like `loadModel`, but also returns the parsed document it was built from. */

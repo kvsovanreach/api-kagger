@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { HostContext } from '../lib/host';
 import { exampleFromSchema } from '../lib/example';
 import type { Callback, Operation, Param, SecurityScheme } from '../lib/openapi';
 import {
@@ -167,6 +168,72 @@ function ValidationNotice({ validation }: { validation: Validation }) {
   );
 }
 
+/** The edit link and the "Was this helpful?" prompt under an endpoint, when the page asked for them. */
+function EndpointFooter({ op }: { op: Operation }) {
+  const host = useContext(HostContext);
+  const [helpful, setHelpful] = useState<boolean | null>(null);
+  const [comment, setComment] = useState('');
+  const [state, setState] = useState<'asking' | 'sending' | 'sent' | 'failed'>('asking');
+  const editHref = host.editLink?.({ operationId: op.operationId, method: op.method, path: op.path, tag: op.tags[0] });
+  if (!host.sendFeedback && !editHref) return null;
+
+  const submit = async (answer: boolean, text: string) => {
+    setState('sending');
+    try {
+      await host.sendFeedback!({ operationId: op.operationId, method: op.method, path: op.path, helpful: answer, comment: text.trim() });
+      setState('sent');
+    } catch {
+      setState('failed');
+    }
+  };
+
+  return (
+    <div className="endpoint-footer">
+      {host.sendFeedback && (
+        <div className="feedback" data-testid={`feedback-${op.id}`}>
+          {state === 'sent' ? (
+            <span role="status">Thanks for the feedback.</span>
+          ) : helpful === null ? (
+            <>
+              <span id={`feedback-q-${op.id}`}>Was this helpful?</span>
+              <span role="group" aria-labelledby={`feedback-q-${op.id}`} className="feedback-answers">
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setHelpful(true)}>
+                  Yes
+                </button>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setHelpful(false)}>
+                  No
+                </button>
+              </span>
+            </>
+          ) : (
+            <form
+              className="feedback-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit(helpful, comment);
+              }}
+            >
+              <label htmlFor={`feedback-${op.id}`}>{helpful ? 'Glad to hear it. Anything to add?' : 'Sorry about that. What was missing or wrong?'}</label>
+              <textarea id={`feedback-${op.id}`} rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+              <span className="feedback-actions">
+                {state === 'failed' && <span className="form-error">It could not be sent. Try again?</span>}
+                <button type="submit" className="btn btn-primary btn-sm" disabled={state === 'sending'}>
+                  Send feedback
+                </button>
+              </span>
+            </form>
+          )}
+        </div>
+      )}
+      {editHref && (
+        <a className="edit-link" href={editHref} target="_blank" rel="noopener noreferrer">
+          Edit this endpoint
+        </a>
+      )}
+    </div>
+  );
+}
+
 type Live =
   | { kind: 'idle' }
   | { kind: 'loading'; partial?: LiveResponse }
@@ -232,6 +299,7 @@ function startingValues(op: Operation, saved: SavedValues | null): TryValues {
 
 export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, freshAuth, prepare, mockSend, varScope, storageKey, onSent, restore, onSaveRequest }: Props) {
   const t = useT();
+  const host = useContext(HostContext);
   const [values, setValues] = useState<TryValues>(() =>
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
   );
@@ -375,6 +443,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         ? await mockSend(request)
         : await sendRequest(request, { signal: abort.current.signal, onStream: (partial) => setLive({ kind: 'loading', partial }) });
       setLive({ kind: 'done', res, request });
+      host.emit('request', { operationId: op.operationId ?? op.id, method: op.method, path: op.path, status: res.status, ms: res.ms, mock: Boolean(mockSend) });
       // Refresh the variables this endpoint is set to keep updated.
       if (captureRules.length && res.kind === 'text') {
         try {
@@ -517,6 +586,8 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             </div>
           </div>
         )}
+        <EndpointFooter op={op} />
+
         {op.callbacks.length > 0 && (
           <div className="block">
             <h4 className="block-title">{t('Callbacks')}</h4>
@@ -531,7 +602,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
       </div>
 
       <aside className="op-aside">
-        {tryIt && !isWebhook && (
+        {tryIt && !isWebhook && op.tryIt && (
         <div className={`console ${consoleOpen ? 'is-open' : ''}`}>
           <div className="console-bar">
             <span className={`method m-${op.method}`}>{op.verb ?? op.method}</span>
@@ -541,7 +612,10 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             <button
               type="button"
               className={consoleOpen ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}
-              onClick={() => setConsoleOpen((v) => !v)}
+              onClick={() => {
+                if (!consoleOpen) host.emit('console-open', { operationId: op.operationId ?? op.id, method: op.method, path: op.path });
+                setConsoleOpen((v) => !v);
+              }}
               aria-expanded={consoleOpen}
               data-testid={`try-${op.id}`}
             >

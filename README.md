@@ -191,6 +191,16 @@ behind it, so the console works straight away.
 | `previous`      | `string \| object`            |          | The previous version of the spec (URL or document), to show what changed. |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
+| `feedback`      | `string \| function`          |          | Ask "Was this helpful?" on each endpoint; a URL to POST to, or a handler. |
+| `editUrl`       | `string`                      |          | Template for an "Edit this endpoint" link: `{operationId}`, `{method}`, `{path}`, `{tag}`. |
+| `onEvent`       | `(name, detail) => void`      |          | Receive usage events; see [Events](#events).                     |
+| `roles`         | `string[]`                    |          | Show endpoints restricted with `x-kagger-roles` to these roles.  |
+| `showInternal`  | `boolean`                     | `false`  | Show endpoints marked `x-internal: true`.                        |
+| `font`, `monoFont` | `string`                   |          | CSS `font-family` for the interface and for code.                |
+| `radius`        | `number`                      | `4`      | Corner radius in pixels.                                         |
+| `density`       | `'comfortable' \| 'compact'`  | `'comfortable'` | `compact` tightens spacing for long references.           |
+| `links`         | `{ label, href }[]`           |          | Links in the top bar.                                            |
+| `footer`        | `string`                      |          | Markdown shown at the bottom of the page.                        |
 | `onRequest`     | `(request) => request`        |          | Adjust or sign each request just before it is sent. May be async. |
 | `confirmRequests` | `false \| { methods?, servers? }` | DELETE asks | Which requests ask before sending; see [Confirmation prompts](#confirmation-prompts). |
 | `allowOpenSpec` | `boolean`                     | `false`  | Show an "Open spec" button so visitors can load other documents. |
@@ -322,6 +332,34 @@ text response (nothing for images and other binary responses).
 | <kbd>↑</kbd> <kbd>↓</kbd>, typing       | Move in a select; typing jumps to a matching option.      |
 | Arrows, <kbd>PageUp</kbd> <kbd>PageDown</kbd> | Move by day, week and month in the calendar.        |
 | <kbd>Esc</kbd>                          | Close the topmost menu, prompt or dialog.                 |
+
+### Events
+
+`onEvent(name, detail)` is called as visitors use the page, and the same events are dispatched on
+`window` as `kagger:event` (with `event.detail.name`), which suits script-tag embeds. Send them to
+whatever analytics you use.
+
+| Event          | Detail                                                  |
+| -------------- | ------------------------------------------------------- |
+| `spec-loaded`  | `title`, `version`, `operations` (a count)              |
+| `navigate`     | `section`                                               |
+| `search`       | `query`, `section` (the result that was chosen)         |
+| `console-open` | `operationId`, `method`, `path`                         |
+| `request`      | `operationId`, `method`, `path`, `status`, `ms`, `mock` |
+| `auth-saved`   | `schemes` (their names only)                            |
+| `feedback`     | `operationId`, `method`, `path`, `helpful`              |
+
+Details never contain credentials, request bodies, response bodies or feedback comments.
+
+### Hiding endpoints
+
+- `x-internal: true` on an operation hides it unless `showInternal` is set.
+- `x-kagger-roles: [support, admin]` shows an operation only to pages whose `roles` option shares a
+  role with it. An operation without the field is shown to everyone.
+- `x-kagger-try-it: false` keeps an operation documented but removes its console.
+
+This only decides what the page shows. Anyone who can download the spec can still read it, so it is
+not a substitute for serving different specs to different audiences.
 
 ### Request signing
 

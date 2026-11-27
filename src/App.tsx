@@ -14,7 +14,8 @@ import { Sidebar } from './components/Sidebar';
 import { CHANGE_HEADINGS, diffModels, summarizeDiff, type DiffReport } from './lib/diff';
 import { INTROSPECTION_QUERY } from './lib/formats';
 import { lintSpec, summarize, type LintReport } from './lib/lint';
-import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
+import { HostContext, type Host } from './lib/host';
+import { fetchSpec, loadDocument, plainServer, restrictModel, serverUrl, type ApiModel } from './lib/openapi';
 import { LOCALES, saveLocale, savedLocale, setLocale, translate, useT } from './lib/i18n';
 import type { KaggerOptions } from './lib/options';
 import { mockResponse } from './lib/mock';
@@ -271,7 +272,9 @@ export default function App({ options }: { options: KaggerOptions }) {
         }
         const text = source.kind === 'graphql' ? await introspect(source.url) : source.kind === 'url' ? await fetchSpec(source.url) : source.text;
         const base = source.kind !== 'text' ? new URL(source.url, location.href).href : location.href;
-        const { model, doc } = await loadDocument(text, base);
+        const loaded = await loadDocument(text, base);
+        const doc = loaded.doc;
+        const model = restrictModel(loaded.model, { roles: optionsRef.current.roles, showInternal: optionsRef.current.showInternal });
         const report = optionsRef.current.lint ? lintSpec(doc, model) : null;
         if (cancelled) return;
         const preferred = optionsRef.current.defaultServer;
@@ -342,7 +345,9 @@ export default function App({ options }: { options: KaggerOptions }) {
     setActiveId(id);
     setNavOpen(false);
     setDialog(null);
+    hostRef.current?.emit('navigate', { section: id });
   }, []);
+  const hostRef = useRef<Host | null>(null);
 
   // Jump to the section named in the URL once the spec is on screen.
   useEffect(() => {
@@ -433,6 +438,7 @@ export default function App({ options }: { options: KaggerOptions }) {
       /* storage unavailable */
     }
     setDialog(null);
+    host.emit('auth-saved', { schemes: Object.keys(next).filter((key) => next[key]?.trim()) });
   };
 
   const selectEnv = (id: string) => {
@@ -748,6 +754,55 @@ export default function App({ options }: { options: KaggerOptions }) {
     window.dispatchEvent(new Event('beforeprint'));
     setTimeout(() => window.print(), 400);
   };
+  // Fonts and corner radius, when the page asked for its own.
+  const themeVars = useMemo(
+    () =>
+      ({
+        ...(accent ? { '--accent': accent } : {}),
+        ...(options.font ? { '--sans': options.font } : {}),
+        ...(options.monoFont ? { '--mono': options.monoFont } : {}),
+        ...(typeof options.radius === 'number' ? { '--radius': `${options.radius}px`, '--radius-sm': `${Math.max(0, options.radius - 1)}px`, '--radius-lg': `${options.radius + 2}px` } : {}),
+      }) as React.CSSProperties,
+    [accent, options.font, options.monoFont, options.radius],
+  );
+
+  // What sections need from the embedding page: feedback, edit links and event reporting.
+  const host = useMemo<Host>(() => {
+    const emit: Host['emit'] = (name, detail = {}) => {
+      try {
+        optionsRef.current.onEvent?.(name, detail);
+      } catch {
+        /* a failing listener must not break the page */
+      }
+      window.dispatchEvent(new CustomEvent('kagger:event', { detail: { name, ...detail } }));
+    };
+    const { feedback, editUrl } = options;
+    return {
+      emit,
+      sendFeedback: feedback
+        ? async (answer) => {
+            const payload = { ...answer, api: modelRef.current?.title ?? '', version: modelRef.current?.version ?? '', page: location.href };
+            emit('feedback', { operationId: answer.operationId, method: answer.method, path: answer.path, helpful: answer.helpful });
+            if (typeof feedback === 'function') await feedback(payload);
+            else {
+              const res = await fetch(feedback, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), keepalive: true });
+              if (!res.ok) throw new Error(String(res.status));
+            }
+          }
+        : undefined,
+      editLink: editUrl
+        ? (endpoint) => editUrl.replace(/\{(operationId|method|path|tag)\}/g, (_m, key: 'operationId' | 'method' | 'path' | 'tag') => encodeURIComponent(endpoint[key] ?? ''))
+        : undefined,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options.feedback, options.editUrl]);
+  const modelRef = useRef(model);
+  modelRef.current = model;
+  hostRef.current = host;
+  useEffect(() => {
+    if (model) host.emit('spec-loaded', { title: model.title, version: model.version, operations: model.operations.length });
+  }, [model, host]);
+
   /** `@try operationId` in a guide page: a card that opens that endpoint's console. */
   const guideDirective = useCallback(
     (name: string, argument: string) => {
@@ -800,10 +855,10 @@ export default function App({ options }: { options: KaggerOptions }) {
 
   return (
     <div
-      className={`kagger app ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''}`}
+      className={`kagger app ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''} ${options.density === 'compact' ? 'density-compact' : ''}`}
       data-theme={theme}
       lang={activeLocale}
-      style={accent ? ({ '--accent': accent } as React.CSSProperties) : undefined}
+      style={themeVars}
     >
       <a
         className="skip-link"
@@ -906,6 +961,11 @@ export default function App({ options }: { options: KaggerOptions }) {
               <span className="btn-label">{t('Open spec')}</span>
             </button>
           )}
+          {(options.links ?? []).map((link) => (
+            <a key={link.href} className="topbar-link" href={link.href} target="_blank" rel="noopener noreferrer">
+              {link.label}
+            </a>
+          ))}
           {options.languageSwitcher && (
             <Select
               variant="bare"
@@ -934,6 +994,7 @@ export default function App({ options }: { options: KaggerOptions }) {
       {model && <Sidebar model={model} pages={pages} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} />}
       {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
 
+      <HostContext.Provider value={host}>
       <SchemaLinks.Provider value={schemaLinks}>
       <main className={`main ${model ? '' : 'main-center'}`} id="kagger-main" tabIndex={-1}>
         {state.status === 'loading' && <p className="state">{t('Loading spec…')}</p>}
@@ -1093,11 +1154,24 @@ export default function App({ options }: { options: KaggerOptions }) {
             )}
           </>
         )}
+        {model && options.footer && (
+          <footer className="page-footer">
+            <Markdown source={options.footer} headingLevel={4} />
+          </footer>
+        )}
       </main>
       </SchemaLinks.Provider>
+      </HostContext.Provider>
 
       {dialog === 'search' && model && (
-        <CommandPalette index={searchItems} onSelect={navigate} onClose={closeDialog} />
+        <CommandPalette
+          index={searchItems}
+          onSelect={(id, query) => {
+            host.emit('search', { query, section: id });
+            navigate(id);
+          }}
+          onClose={closeDialog}
+        />
       )}
       {dialog === 'auth' && model && (
         <AuthDialog

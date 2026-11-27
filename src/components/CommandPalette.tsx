@@ -7,7 +7,8 @@ import { PathText } from './OperationView';
 
 interface Props {
   index: SearchItem[];
-  onSelect: (sectionId: string) => void;
+  /** Called with the chosen section and the words that found it. */
+  onSelect: (sectionId: string, query: string) => void;
   onClose: () => void;
 }
 
@@ -43,7 +44,7 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
       setActive((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Enter' && results[active]) {
       e.preventDefault();
-      onSelect(results[active].item.sectionId);
+      onSelect(results[active].item.sectionId, query);
     }
   };
 
@@ -89,7 +90,7 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
               aria-selected={i === active}
               className={`palette-item ${i === active ? 'is-active' : ''}`}
               onMouseMove={() => setActive(i)}
-              onClick={() => onSelect(item.sectionId)}
+              onClick={() => onSelect(item.sectionId, query)}
             >
               {item.kind === 'operation' ? (
                 <span className={`method m-${item.method}`}>{item.verb ?? item.method}</span>

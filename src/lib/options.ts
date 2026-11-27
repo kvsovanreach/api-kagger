@@ -106,6 +106,47 @@ export interface KaggerOptions {
         servers?: string[];
       };
   /**
+   * Ask "Was this helpful?" under each endpoint. Give a URL to receive the
+   * answers as a JSON POST, or a function to handle them yourself.
+   */
+  feedback?:
+    | string
+    | ((feedback: { operationId?: string; method: string; path: string; helpful: boolean; comment: string; api: string; version: string; page: string }) => void | Promise<void>);
+  /**
+   * Template for an "Edit" link on each endpoint, e.g. to its source file:
+   * `https://github.com/acme/api/search?q={operationId}`. `{operationId}`,
+   * `{method}`, `{path}` and `{tag}` are filled in.
+   */
+  editUrl?: string;
+  /**
+   * Called when something happens in the page: `spec-loaded`, `navigate`,
+   * `search`, `console-open`, `request`, `auth-saved`, `feedback`. The same
+   * events are dispatched on `window` as `kagger:event`. Details never include
+   * credentials or request and response bodies.
+   */
+  onEvent?: (name: string, detail: Record<string, unknown>) => void;
+  /**
+   * Which role-restricted endpoints to show. An endpoint marked
+   * `x-kagger-roles: [admin]` in the spec appears only when this list shares
+   * a role with it. This tidies the page; it does not protect anything, since
+   * the spec itself is still downloaded.
+   */
+  roles?: string[];
+  /** Show endpoints marked `x-internal: true`. They are hidden by default. */
+  showInternal?: boolean;
+  /** Font for the interface, as a CSS `font-family` value. The font itself is yours to load. */
+  font?: string;
+  /** Font for code, as a CSS `font-family` value. */
+  monoFont?: string;
+  /** Corner radius in pixels for panels and controls. Default 4. */
+  radius?: number;
+  /** `compact` tightens spacing and type for dense references. Default `comfortable`. */
+  density?: 'comfortable' | 'compact';
+  /** Links shown in the top bar, e.g. to a status page or support. */
+  links?: { label: string; href: string }[];
+  /** Text shown at the bottom of the page, in Markdown. */
+  footer?: string;
+  /**
    * Called with each request just before it is sent, to adjust or sign it
    * (HMAC signatures, custom headers, request ids). Return the request to
    * send; returning nothing sends it unchanged. May be async.
