@@ -95,9 +95,42 @@ export interface TagGroup {
   operations: Operation[];
 }
 
+export interface ServerVariable {
+  name: string;
+  default: string;
+  /** Allowed values, when the spec restricts them. */
+  options?: string[];
+  description?: string;
+}
+
 export interface Server {
+  /** The URL with every variable at its default. Also identifies the server. */
   url: string;
   description?: string;
+  /** The URL as written in the spec, with `{variables}` in place. */
+  template: string;
+  variables: ServerVariable[];
+  /** What a relative `template` is resolved against. */
+  baseUrl: string;
+}
+
+/** A server's URL with the given variable values (defaults for the rest). */
+export function serverUrl(server: Server, values: Record<string, string> = {}): string {
+  const raw = server.template.replace(/\{([^}]+)\}/g, (match, name) => {
+    const variable = server.variables.find((v) => v.name === name);
+    const value = values[name]?.trim() || variable?.default;
+    return value ?? match;
+  });
+  try {
+    return new URL(raw, server.baseUrl).toString().replace(/\/+$/, '');
+  } catch {
+    return raw.replace(/\/+$/, '');
+  }
+}
+
+/** A server that is just a URL, with nothing to fill in. */
+export function plainServer(url: string, description?: string): Server {
+  return { url, description, template: url, variables: [], baseUrl: url };
 }
 
 /** A named schema from `components.schemas`. */
@@ -288,14 +321,21 @@ function toParams(list: any): Param[] {
 function resolveServers(doc: any, baseUrl: string): Server[] {
   const list: any[] = Array.isArray(doc.servers) && doc.servers.length ? doc.servers : [{ url: '/' }];
   return list.map((s) => {
-    const raw = String(s?.url ?? '/').replace(/\{([^}]+)\}/g, (m, key) => s?.variables?.[key]?.default ?? m);
-    let url = raw;
-    try {
-      url = new URL(raw, baseUrl).toString();
-    } catch {
-      /* keep the raw value */
-    }
-    return { url: url.replace(/\/+$/, ''), description: s?.description };
+    const template = String(s?.url ?? '/');
+    const declared: Record<string, any> = s?.variables && typeof s.variables === 'object' ? s.variables : {};
+    // Only variables that actually appear in the URL are worth asking for.
+    const variables: ServerVariable[] = [...template.matchAll(/\{([^}]+)\}/g)]
+      .map((m) => m[1])
+      .filter((name, i, all) => all.indexOf(name) === i && declared[name])
+      .map((name) => ({
+        name,
+        default: String(declared[name].default ?? ''),
+        options: Array.isArray(declared[name].enum) ? declared[name].enum.map(String) : undefined,
+        description: declared[name].description,
+      }));
+    const server: Server = { url: '', description: s?.description, template, variables, baseUrl };
+    server.url = serverUrl(server);
+    return server;
   });
 }
 

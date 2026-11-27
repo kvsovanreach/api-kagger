@@ -72,6 +72,19 @@ check('accentColor option sets the accent', (await page.evaluate(() => getComput
 check('defaultServer adds and selects an unlisted URL', (await page.textContent('.code-body')).includes('https://staging.example/v2/ping'));
 check('tryIt: false hides the console and Authorize', (await page.locator('.console, [data-testid="authorize"]').count()) === 0);
 
+// Server variables can be changed from the Environments dialog.
+await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Regions');
+check('server variables start at their defaults', (await page.textContent('.code-body')).includes('https://eu.api.example/v1/ping'));
+await page.click('[data-testid="environment"]');
+await page.click('.select-menu [data-value="__manage"]');
+await page.click('[id="server-var-https://eu.api.example/v1-region"]');
+await page.click('.select-menu [data-value="us"]');
+await page.fill('[id="server-var-https://eu.api.example/v1-version"]', 'v2');
+check('the dialog previews the resolved URL', (await page.textContent('.env-list li code')) === 'https://us.api.example/v2');
+await page.click('.dialog button[type="submit"]');
+check('changed server variables apply to requests', (await page.textContent('.code-body')).includes('https://us.api.example/v2/ping'));
+
 // confirmRequests: guarded servers ask for anything that changes data; false never asks.
 const guardedSpec = { openapi: '3.0.3', info: { title: 'Guarded', version: '1' }, servers: [{ url: 'https://prod.invalid', description: 'Production' }], paths: { '/things': { post: { summary: 'Create', responses: { 201: { description: 'ok' } } }, get: { summary: 'List', responses: { 200: { description: 'ok' } } }, delete: { summary: 'Wipe', responses: { 204: { description: 'ok' } } } } } };
 await page.evaluate((spec) => window.instance.update({ spec, confirmRequests: { servers: ['production'] }, persist: false }), guardedSpec);

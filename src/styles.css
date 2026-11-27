@@ -2116,6 +2116,35 @@ html.kagger-page body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.env-list li.has-variables {
+  flex-wrap: wrap;
+}
+.env-variables {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+.env-variable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kagger .env-variable label {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.kagger .env-variable input {
+  width: 130px;
+  padding: 3px 8px;
+  font-size: 12.5px;
+}
 .env-row {
   display: grid;
   grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr) auto;

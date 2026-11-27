@@ -10,7 +10,7 @@ import { LazyOperation } from './components/LazyOperation';
 import { SchemaSection } from './components/SchemaSection';
 import { SchemaLinks } from './components/SchemaView';
 import { Sidebar } from './components/Sidebar';
-import { fetchSpec, loadModel, type ApiModel } from './lib/openapi';
+import { fetchSpec, loadModel, plainServer, serverUrl, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
 import { buildSearchIndex } from './lib/search';
@@ -130,6 +130,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [authByEnv, setAuthByEnv] = useState<AuthByEnvironment>({});
   const [customEnvs, setCustomEnvs] = useState<CustomEnvironment[]>([]);
   const [envId, setEnvId] = useState<string | null>(null);
+  const [serverVars, setServerVars] = useState<Record<string, Record<string, string>>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
@@ -182,7 +183,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           const url = new URL(preferred, base).toString().replace(/\/+$/, '');
           index = model.servers.findIndex((s) => s.url === url);
           if (index < 0) {
-            model.servers.unshift({ url, description: 'Default' });
+            model.servers.unshift(plainServer(url, 'Default'));
             index = 0;
           }
         }
@@ -299,9 +300,10 @@ export default function App({ options }: { options: KaggerOptions }) {
 
   const selectEnv = (id: string) => {
     setEnvId(id);
-    if (storageKey) saveEnvironments(storageKey, { custom: customEnvs, selected: id });
+    if (storageKey) saveEnvironments(storageKey, { custom: customEnvs, selected: id, variables: serverVars });
   };
-  const saveCustomEnvs = (next: CustomEnvironment[]) => {
+  const saveCustomEnvs = (next: CustomEnvironment[], variables: Record<string, Record<string, string>>) => {
+    setServerVars(variables);
     // Credentials of removed environments go with them.
     const removed = customEnvs.filter((e) => !next.some((n) => n.id === e.id));
     if (removed.length && specKey) {
@@ -317,7 +319,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     // If the environment in use was removed, fall back to the spec's default.
     const selected = envId && (envId.startsWith('server:') || next.some((e) => e.id === envId)) ? envId : null;
     setEnvId(selected);
-    if (storageKey) saveEnvironments(storageKey, { custom: next, selected });
+    if (storageKey) saveEnvironments(storageKey, { custom: next, selected, variables });
     setDialog(null);
   };
 
@@ -333,18 +335,23 @@ export default function App({ options }: { options: KaggerOptions }) {
   const storageKey = options.persist === false ? null : specKey;
   useEffect(() => {
     setAuthByEnv(specKey ? loadAuth(specKey) : {});
-    const saved = storageKey ? loadEnvironments(storageKey) : { custom: [], selected: null };
+    const saved = storageKey ? loadEnvironments(storageKey) : { custom: [], selected: null, variables: {} };
     setCustomEnvs(saved.custom);
     setEnvId(saved.selected);
+    setServerVars(saved.variables ?? {});
   }, [specKey, storageKey]);
 
   // The spec's servers are the built-in environments; visitors can add their own.
   const environments = useMemo<Environment[]>(
     () => [
-      ...(model?.servers ?? []).map((s) => ({ id: `server:${s.url}`, name: s.description || s.url, url: s.url, builtIn: true })),
+      ...(model?.servers ?? []).map((s) => {
+        // The id stays tied to the default URL, so changing a variable keeps the credentials.
+        const url = serverUrl(s, serverVars[s.url]);
+        return { id: `server:${s.url}`, name: s.description || url, url, builtIn: true };
+      }),
       ...customEnvs.map((e) => ({ ...e, builtIn: false })),
     ],
-    [model, customEnvs],
+    [model, customEnvs, serverVars],
   );
   const env: Environment | undefined =
     environments.find((e) => e.id === envId) ?? environments[Math.min(serverIndex, environments.length - 1)];
@@ -626,7 +633,8 @@ export default function App({ options }: { options: KaggerOptions }) {
       )}
       {dialog === 'envs' && (
         <EnvironmentsDialog
-          builtIn={environments.filter((e) => e.builtIn)}
+          servers={model?.servers ?? []}
+          variables={serverVars}
           custom={customEnvs}
           onSave={saveCustomEnvs}
           onClose={closeDialog}

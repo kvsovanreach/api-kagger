@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useModalFocus } from '../lib/a11y';
 import { FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
-import type { SecurityScheme } from '../lib/openapi';
+import { serverUrl, type SecurityScheme, type Server } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
 import type { CustomEnvironment, HistoryEntry } from '../lib/storage';
@@ -293,17 +293,23 @@ export function AuthDialog({
 }
 
 export function EnvironmentsDialog({
-  builtIn,
+  servers,
+  variables,
   custom,
   onSave,
   onClose,
 }: {
-  builtIn: { name: string; url: string }[];
+  servers: Server[];
+  /** Values chosen for server variables, by the server's default URL. */
+  variables: Record<string, Record<string, string>>;
   custom: CustomEnvironment[];
-  onSave: (custom: CustomEnvironment[]) => void;
+  onSave: (custom: CustomEnvironment[], variables: Record<string, Record<string, string>>) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<CustomEnvironment[]>(custom);
+  const [vars, setVars] = useState(variables);
+  const setVar = (server: string, name: string, value: string) =>
+    setVars((all) => ({ ...all, [server]: { ...all[server], [name]: value } }));
   const [problem, setProblem] = useState<string | null>(null);
   const update = (id: string, patch: Partial<CustomEnvironment>) =>
     setDraft((list) => list.map((e) => (e.id === id ? { ...e, ...patch } : e)));
@@ -326,7 +332,7 @@ export function EnvironmentsDialog({
       if (!raw || !/^https?:$/.test(url.protocol)) return setProblem(`"${name}" needs an http or https base URL.`);
       cleaned.push({ id: env.id, name, url: url.toString().replace(/\/+$/, '') });
     }
-    onSave(cleaned);
+    onSave(cleaned, vars);
   };
 
   return (
@@ -345,10 +351,30 @@ export function EnvironmentsDialog({
         <div>
           <div className="open-label">From the spec</div>
           <ul className="env-list">
-            {builtIn.map((env) => (
-              <li key={env.url}>
-                <span>{env.name}</span>
-                <code>{env.url}</code>
+            {servers.map((server) => (
+              <li key={server.url} className={server.variables.length ? 'has-variables' : ''}>
+                <span>{server.description || 'Server'}</span>
+                <code>{serverUrl(server, vars[server.url])}</code>
+                {server.variables.length > 0 && (
+                  <div className="env-variables">
+                    {server.variables.map((v) => {
+                      const id = `server-var-${server.url}-${v.name}`;
+                      const value = vars[server.url]?.[v.name] ?? v.default;
+                      return (
+                        <div className="env-variable" key={v.name} title={v.description}>
+                          <label htmlFor={id}>
+                            <code>{v.name}</code>
+                          </label>
+                          {v.options ? (
+                            <Select id={id} size="sm" value={value} options={v.options.map((o) => ({ value: o, label: o }))} onChange={(next) => setVar(server.url, v.name, next)} />
+                          ) : (
+                            <input id={id} type="text" spellCheck={false} placeholder={v.default} value={value} onChange={(e) => setVar(server.url, v.name, e.target.value)} />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

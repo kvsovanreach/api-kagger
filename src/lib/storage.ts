@@ -115,6 +115,8 @@ export interface EnvironmentState {
   custom: CustomEnvironment[];
   /** Id of the environment in use; `null` means the spec's default server. */
   selected: string | null;
+  /** Values chosen for server variables, by the server's default URL. */
+  variables?: Record<string, Record<string, string>>;
 }
 
 export function loadEnvironments(spec: string): EnvironmentState {
@@ -122,11 +124,13 @@ export function loadEnvironments(spec: string): EnvironmentState {
   const custom = Array.isArray(saved?.custom)
     ? saved.custom.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string' && typeof e.url === 'string')
     : [];
-  return { custom, selected: typeof saved?.selected === 'string' ? saved.selected : null };
+  const variables = saved?.variables && typeof saved.variables === 'object' ? saved.variables : {};
+  return { custom, selected: typeof saved?.selected === 'string' ? saved.selected : null, variables };
 }
 
 export function saveEnvironments(spec: string, state: EnvironmentState): void {
-  write(`kagger.envs.${spec}`, state.custom.length || state.selected ? state : null);
+  const hasVariables = Object.values(state.variables ?? {}).some((v) => Object.keys(v).length);
+  write(`kagger.envs.${spec}`, state.custom.length || state.selected || hasVariables ? state : null);
 }
 
 /** Rebuilds the response panel's data from a history entry. */
