@@ -1,2 +1,6 @@
 node_modules
 dist
+.DS_Store
+*.tgz
+__pycache__
+*.egg-info
