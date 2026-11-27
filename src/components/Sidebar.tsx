@@ -48,7 +48,7 @@ export function Sidebar({ model, activeId, onNavigate, showSchemas }: Props) {
   });
 
   return (
-    <nav className="sidebar" ref={navRef} aria-label="API reference">
+    <nav className="sidebar" id="kagger-nav" ref={navRef} aria-label="API reference">
       <div className="sidebar-filter">
         <input
           type="search"

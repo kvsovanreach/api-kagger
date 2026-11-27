@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useModalFocus } from '../lib/a11y';
 import { searchIndex, type SearchItem } from '../lib/search';
 import { SearchIcon } from './Icons';
 import { PathText } from './OperationView';
@@ -20,6 +21,8 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef);
   const results = useMemo(() => searchIndex(index, query), [index, query]);
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
 
@@ -49,6 +52,8 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label="Search the reference"
+        tabIndex={-1}
+        ref={dialogRef}
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
@@ -59,18 +64,26 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
             type="text"
             placeholder="Search endpoints, parameters, fields and schemas"
             aria-label="Search the reference"
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls="kagger-search-results"
+            aria-autocomplete="list"
+            aria-activedescendant={results[active] ? `kagger-search-${active}` : undefined}
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <kbd>Esc</kbd>
         </div>
-        <div className="palette-list" ref={listRef} role="listbox">
+        <div className="palette-list" id="kagger-search-results" ref={listRef} role="listbox" aria-label="Results">
           {results.map(({ item, context }, i) => (
             <button
               key={item.sectionId}
               type="button"
               role="option"
+              id={`kagger-search-${i}`}
+              // Focus stays in the input; the arrow keys move the highlight.
+              tabIndex={-1}
               aria-selected={i === active}
               className={`palette-item ${i === active ? 'is-active' : ''}`}
               onMouseMove={() => setActive(i)}
@@ -97,8 +110,12 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
               <span className="palette-tag">{item.group}</span>
             </button>
           ))}
-          {!results.length && <p className="palette-empty">Nothing matches “{query}”.</p>}
         </div>
+        {!results.length && (
+          <p className="palette-empty" role="status">
+            Nothing matches “{query}”.
+          </p>
+        )}
       </div>
     </div>
   );

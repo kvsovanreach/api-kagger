@@ -1,4 +1,5 @@
 import { createContext, memo, useContext, useState } from 'react';
+import { onTabListKeyDown } from '../lib/a11y';
 import { CIRCULAR, REF_NAME, type Schema } from '../lib/openapi';
 import { ChevronIcon } from './Icons';
 import { Markdown } from './Markdown';
@@ -167,13 +168,19 @@ function Variants({ variants, depth }: { variants: Schema[]; depth: number }) {
   const current = variants[Math.min(index, variants.length - 1)];
   return (
     <div className="variants">
-      <div className="variant-tabs" role="tablist" aria-label="Variants">
+      <div
+        className="variant-tabs"
+        role="tablist"
+        aria-label="Variants"
+        onKeyDown={(e) => onTabListKeyDown(e, variants.length, index, setIndex)}
+      >
         {variants.map((v, i) => (
           <button
             key={i}
             type="button"
             role="tab"
             aria-selected={i === index}
+            tabIndex={i === index ? 0 : -1}
             className={`variant-tab ${i === index ? 'is-active' : ''}`}
             onClick={() => setIndex(i)}
           >

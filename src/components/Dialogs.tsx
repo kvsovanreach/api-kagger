@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useModalFocus } from '../lib/a11y';
 import { FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
 import type { SecurityScheme } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
@@ -10,6 +11,8 @@ import { CloseIcon, FileIcon } from './Icons';
 export type SpecSource = { kind: 'url'; url: string } | { kind: 'text'; text: string; name: string };
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useModalFocus(ref);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -18,7 +21,15 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 
   return (
     <div className="overlay" onMouseDown={onClose}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        ref={ref}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="dialog-head">
           <h2>{title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">

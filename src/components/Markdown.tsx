@@ -35,8 +35,11 @@ const ORDERED = /^\s*\d+[.)]\s+/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const FENCE = /^\s*```/;
 
-function blocks(source: string): ReactNode[] {
+function blocks(source: string, baseLevel: number): ReactNode[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  // The author's shallowest heading becomes `baseLevel`, so levels never skip under the page's own headings.
+  const levels = lines.map((l) => HEADING.exec(l)?.[1].length ?? 0).filter(Boolean);
+  const shallowest = levels.length ? Math.min(...levels) : 1;
   const out: ReactNode[] = [];
   let i = 0;
   let key = 0;
@@ -53,7 +56,7 @@ function blocks(source: string): ReactNode[] {
       while (i < lines.length && !FENCE.test(lines[i])) code.push(lines[i++]);
       i++;
       out.push(
-        <pre key={key++} className="md-pre">
+        <pre key={key++} className="md-pre" tabIndex={0}>
           <code>{code.join('\n')}</code>
         </pre>,
       );
@@ -61,8 +64,8 @@ function blocks(source: string): ReactNode[] {
     }
     const heading = HEADING.exec(line);
     if (heading) {
-      const level = Math.min(heading[1].length + 2, 6);
-      const Tag = `h${level}` as 'h3' | 'h4' | 'h5' | 'h6';
+      const level = Math.min(baseLevel + heading[1].length - shallowest, 6);
+      const Tag = `h${level}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
       out.push(<Tag key={key++}>{inline(heading[2])}</Tag>);
       i++;
       continue;
@@ -103,7 +106,14 @@ function blocks(source: string): ReactNode[] {
   return out;
 }
 
-export const Markdown = memo(function Markdown({ source, className }: { source?: string; className?: string }) {
+interface Props {
+  source?: string;
+  className?: string;
+  /** Heading level for the text's top-level headings, one below the heading it sits under. Default 5. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+}
+
+export const Markdown = memo(function Markdown({ source, className, headingLevel = 5 }: Props) {
   if (!source?.trim()) return null;
-  return <div className={`md ${className ?? ''}`}>{blocks(source)}</div>;
+  return <div className={`md ${className ?? ''}`}>{blocks(source, headingLevel)}</div>;
 });

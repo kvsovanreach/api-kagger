@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { onTabListKeyDown } from '../lib/a11y';
 import { CheckIcon, CopyIcon, LinkIcon } from './Icons';
 
 const JSON_TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
@@ -112,7 +113,7 @@ export function CodeCard({ header, code, json, footer, empty, body, notice }: Co
       {body ? (
         body
       ) : code ? (
-        <pre className="code-body">
+        <pre className="code-body" tabIndex={0} aria-label="Code">
           <code>{highlight ? highlightJson(code) : code}</code>
         </pre>
       ) : (
@@ -134,15 +135,22 @@ export function Tabs<T extends string>({
   onChange: (id: T) => void;
   label: string;
 }) {
+  const current = Math.max(0, items.findIndex((item) => item.id === value));
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
-      {items.map((item) => (
+    <div
+      className="tabs"
+      role="tablist"
+      aria-label={label}
+      onKeyDown={(e) => onTabListKeyDown(e, items.length, current, (i) => onChange(items[i].id))}
+    >
+      {items.map((item, i) => (
         <button
           key={item.id}
           type="button"
           role="tab"
-          aria-selected={item.id === value}
-          className={`tab ${item.id === value ? 'is-active' : ''}`}
+          aria-selected={i === current}
+          tabIndex={i === current ? 0 : -1}
+          className={`tab ${i === current ? 'is-active' : ''}`}
           onClick={() => onChange(item.id)}
         >
           {item.label}

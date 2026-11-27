@@ -344,7 +344,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             <span className="badge">Public</span>
           )}
         </div>
-        <Markdown source={op.description} className="op-desc" />
+        <Markdown source={op.description} className="op-desc" headingLevel={4} />
 
         {PARAM_GROUPS.map((group) => {
           const params = op.parameters.filter((p) => p.in === group.in);
@@ -682,7 +682,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             return (
               <CodeCard
                 header={
-                  <div className="live-head" data-testid={`live-${op.id}`}>
+                  <div className="live-head" data-testid={`live-${op.id}`} role="status">
                     <span className={`status ${statusClass(live.res.status)}`}>
                       {live.res.status} {live.res.statusText}
                     </span>

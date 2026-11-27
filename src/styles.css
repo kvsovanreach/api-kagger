@@ -15,24 +15,25 @@
   --border-strong: #d5d5dd;
   --text: #16161d;
   --text-2: #55556a;
-  --text-3: #85859a;
+  --text-3: #68687d;
   --accent: #5746d9;
   --accent-hover: #4a3ac4;
   --accent-soft: #efedff;
   --accent-text: #4a3ac4;
   --on-accent: #ffffff;
 
-  --get: #0b8a5c;
-  --post: #2563d9;
-  --put: #b26a00;
-  --patch: #8046d1;
-  --delete: #cf3341;
-  --neutral: #6b6b80;
+  /* Chosen to keep 4.5:1 contrast on white, on the subtle background and on their own tint. */
+  --get: #07704a;
+  --post: #1d55c2;
+  --put: #8f5600;
+  --patch: #7038c4;
+  --delete: #bd2836;
+  --neutral: #62627a;
 
-  --ok: #0b8a5c;
-  --warn: #b26a00;
-  --danger: #cf3341;
-  --info: #2563d9;
+  --ok: #07704a;
+  --warn: #8f5600;
+  --danger: #bd2836;
+  --info: #1d55c2;
 
   --code-bg: #15151c;
   --code-head: #1c1c25;
@@ -57,7 +58,7 @@
   --border-strong: #353543;
   --text: #ececf3;
   --text-2: #a6a6b9;
-  --text-3: #74748a;
+  --text-3: #9090a6;
   --accent: #8876ff;
   --accent-hover: #9a8bff;
   --accent-soft: #211e3d;
@@ -426,6 +427,31 @@ html.kagger-page body {
   background: rgb(255 255 255 / 0.07);
 }
 
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.kagger .skip-link:focus {
+  transform: none;
+  color: var(--on-accent);
+  text-decoration: none;
+}
+.main:focus {
+  outline: none;
+}
+.dialog:focus,
+.palette:focus {
+  outline: none;
+}
+
 /* ───────── Top bar ───────── */
 .topbar {
   position: sticky;
@@ -594,7 +620,6 @@ html.kagger-page body {
 }
 .nav-link.is-deprecated .nav-label {
   text-decoration: line-through;
-  opacity: 0.7;
 }
 .nav-label {
   overflow: hidden;
@@ -690,6 +715,7 @@ html.kagger-page body {
 .md > * + * {
   margin-top: 0.75em;
 }
+.md h2,
 .md h3,
 .md h4,
 .md h5,
@@ -838,7 +864,7 @@ html.kagger-page body {
   color: var(--text-3);
 }
 .field-format {
-  opacity: 0.85;
+  font-style: normal;
 }
 .field-note {
   font-size: 12px;
@@ -1864,10 +1890,19 @@ html.kagger-page body {
   .brand {
     width: auto;
   }
-  .brand span,
-  .search-trigger span,
   .search-trigger kbd {
     display: none;
+  }
+  /* Labels collapse to icons here, but stay available to screen readers. */
+  .brand span,
+  .search-trigger span,
+  .topbar-actions .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .search-trigger {
     width: 34px;
@@ -1878,21 +1913,22 @@ html.kagger-page body {
     gap: 8px;
     padding: 0 12px;
   }
+  /* Hidden, not just moved off-screen, so its links are not Tab stops while closed. */
   .sidebar {
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s 0.2s;
   }
   .nav-open .sidebar {
     transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease;
     box-shadow: var(--shadow-lg);
   }
   .topbar-actions .btn {
     width: 34px;
     padding: 0;
     justify-content: center;
-  }
-  .topbar-actions .btn-label {
-    display: none;
   }
   .nav-open .nav-scrim {
     display: block;

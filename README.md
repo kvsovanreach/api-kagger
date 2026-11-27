@@ -16,7 +16,9 @@ samples, endpoint search and light and dark themes.
 - Environments: the spec's servers plus your own base URLs, each with its own credentials.
 - Remembers what you typed and keeps a history of sent requests, in your browser only.
 - Schemas with nested fields, `oneOf`/`anyOf` variants, named examples, callbacks and webhooks.
-- Full-text search (⌘K) across endpoints, parameters, fields and schemas; copyable deep links, light and dark themes, and lazy rendering for large specs.
+- Full-text search (⌘K) across endpoints, parameters, fields and schemas; copyable deep links,
+  light and dark themes, and lazy rendering for large specs.
+- Accessible: keyboard operable throughout, screen-reader labels, and WCAG AA contrast in both themes.
 
 ## Embed it
 
@@ -153,6 +155,7 @@ npm run build        # dist/app (standalone), dist/lib (embeddable), dist/types
 npm test             # unit tests; also runs the generated code samples in every language installed
 npm run smoke        # browser test against the dev server (needs Chrome)
 npm run smoke:embed  # browser test of the embeddable bundle
+npm run a11y         # accessibility audit (axe plus keyboard checks) against the dev server
 npm run test:adapters  # Node adapter tests (after a build)
 npm run test:cli     # command-line tests (after a build, needs Chrome)
 ```

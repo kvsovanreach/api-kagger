@@ -384,8 +384,25 @@ export default function App({ options }: { options: KaggerOptions }) {
       data-theme={theme}
       style={accent ? ({ '--accent': accent } as React.CSSProperties) : undefined}
     >
+      <a
+        className="skip-link"
+        href="#kagger-main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('kagger-main')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <header className="topbar">
-        <button type="button" className="icon-btn nav-toggle" onClick={() => setNavOpen((v) => !v)} aria-label="Toggle navigation">
+        <button
+          type="button"
+          className="icon-btn nav-toggle"
+          onClick={() => setNavOpen((v) => !v)}
+          aria-label="Navigation"
+          aria-expanded={navOpen}
+          aria-controls="kagger-nav"
+        >
           <MenuIcon />
         </button>
         <a className="brand" href="#intro" onClick={(e) => (e.preventDefault(), navigate('intro'))}>
@@ -461,7 +478,7 @@ export default function App({ options }: { options: KaggerOptions }) {
       {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
 
       <SchemaLinks.Provider value={schemaLinks}>
-      <main className={`main ${model ? '' : 'main-center'}`}>
+      <main className={`main ${model ? '' : 'main-center'}`} id="kagger-main" tabIndex={-1}>
         {state.status === 'loading' && <p className="state">Loading spec…</p>}
 
         {state.status === 'error' && (
@@ -494,7 +511,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                 </span>
               </div>
               <h1>{model.title}</h1>
-              <Markdown source={model.description} className="intro-desc" />
+              <Markdown source={model.description} className="intro-desc" headingLevel={2} />
             </section>
 
             {model.groups.map((group) => (
@@ -504,7 +521,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     {group.name}
                     <CopyLinkButton sectionId={`tag-${group.slug}`} what="this group" />
                   </h2>
-                  <Markdown source={group.description} className="group-desc" />
+                  <Markdown source={group.description} className="group-desc" headingLevel={3} />
                 </header>
                 {group.operations.map((op) => (
                   <LazyOperation
