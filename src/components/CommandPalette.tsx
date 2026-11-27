@@ -92,7 +92,7 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
               onClick={() => onSelect(item.sectionId)}
             >
               {item.kind === 'operation' ? (
-                <span className={`method m-${item.method}`}>{item.method}</span>
+                <span className={`method m-${item.method}`}>{item.verb ?? item.method}</span>
               ) : (
                 <span className="method palette-kind">{item.kind === 'page' ? '¶' : '{ }'}</span>
               )}

@@ -5,6 +5,12 @@ export interface KaggerOptions {
   /** The OpenAPI document itself, as an object or as JSON/YAML text. Takes precedence over `url`. */
   spec?: string | object;
   /**
+   * URL of a GraphQL endpoint. Kagger asks it for its schema (an introspection
+   * query) and documents its queries and mutations, which can then be sent
+   * from the console.
+   */
+  graphql?: string;
+  /**
    * Several APIs, or several versions of one, in a single site. A switcher in
    * the top bar chooses between them, and the choice is kept in the page URL
    * (`?api=<name>`). When given, `url` and `spec` are ignored.

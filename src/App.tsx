@@ -12,6 +12,7 @@ import { SchemaSection } from './components/SchemaSection';
 import { SchemaLinks } from './components/SchemaView';
 import { Sidebar } from './components/Sidebar';
 import { CHANGE_HEADINGS, diffModels, summarizeDiff, type DiffReport } from './lib/diff';
+import { INTROSPECTION_QUERY } from './lib/formats';
 import { lintSpec, summarize, type LintReport } from './lib/lint';
 import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
 import { LOCALES, saveLocale, savedLocale, setLocale, useT } from './lib/i18n';
@@ -45,6 +46,21 @@ type LoadState =
 
 type Theme = 'light' | 'dark';
 
+/** Asks a GraphQL endpoint for its schema, and notes the endpoint so requests go back to it. */
+async function introspect(endpoint: string): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: INTROSPECTION_QUERY }) });
+  } catch {
+    throw new Error(`Could not reach the GraphQL endpoint ${endpoint}. It may be down, or it may not allow cross-origin requests from this page.`);
+  }
+  const result = await res.json().catch(() => null);
+  if (!res.ok || !result?.data?.__schema) {
+    throw new Error(`${endpoint} did not answer the introspection query${result?.errors?.[0]?.message ? `: ${result.errors[0].message}` : ' (introspection may be switched off)'}.`);
+  }
+  return JSON.stringify({ ...result, endpoint: new URL(endpoint, location.href).href });
+}
+
 /** Index of the API named in `?api=`, or the first one. */
 function initialApi(options: KaggerOptions): number {
   const wanted = new URLSearchParams(location.search).get('api');
@@ -57,6 +73,7 @@ function sourceFrom(options: KaggerOptions, api = 0): SpecSource {
     if (chosen.spec !== undefined) return { kind: 'text', text: typeof chosen.spec === 'string' ? chosen.spec : JSON.stringify(chosen.spec), name: chosen.name };
     return { kind: 'url', url: chosen.url ?? '' };
   }
+  if (options.graphql) return { kind: 'graphql', url: options.graphql };
   if (options.spec !== undefined) {
     const text = typeof options.spec === 'string' ? options.spec : JSON.stringify(options.spec);
     return { kind: 'text', text, name: 'Embedded spec' };
@@ -249,11 +266,11 @@ export default function App({ options }: { options: KaggerOptions }) {
     setState({ status: 'loading' });
     (async () => {
       try {
-        if (source.kind === 'url' && !source.url) {
+        if (source.kind !== 'text' && !source.url) {
           throw new Error('No spec was provided. Pass a `url` or a `spec` to Kagger.mount().');
         }
-        const text = source.kind === 'url' ? await fetchSpec(source.url) : source.text;
-        const base = source.kind === 'url' ? new URL(source.url, location.href).href : location.href;
+        const text = source.kind === 'graphql' ? await introspect(source.url) : source.kind === 'url' ? await fetchSpec(source.url) : source.text;
+        const base = source.kind !== 'text' ? new URL(source.url, location.href).href : location.href;
         const { model, doc } = await loadDocument(text, base);
         const report = optionsRef.current.lint ? lintSpec(doc, model) : null;
         if (cancelled) return;
@@ -441,7 +458,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         ? specStorageKey(
             options.specs?.[api]
               ? `api:${options.specs[api].name}`
-              : source.kind === 'url' ? new URL(source.url, location.href).href : `inline:${model.title}`,
+              : source.kind !== 'text' ? new URL(source.url, location.href).href : `inline:${model.title}`,
           )
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps

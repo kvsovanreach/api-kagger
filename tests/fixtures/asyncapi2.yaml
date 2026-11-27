@@ -1,0 +1,48 @@
+asyncapi: 2.6.0
+info:
+  title: Park events
+  version: 1.0.0
+  description: Events about campsites.
+servers:
+  production:
+    url: broker.trailhead.example:8883
+    protocol: mqtt
+    description: Production broker
+channels:
+  campsites/{campsiteId}/availability:
+    description: Availability of one campsite.
+    subscribe:
+      operationId: onAvailability
+      summary: Availability changed
+      message:
+        $ref: '#/components/messages/Availability'
+    publish:
+      operationId: reportAvailability
+      message:
+        oneOf:
+          - $ref: '#/components/messages/Availability'
+          - payload:
+              type: object
+              properties:
+                closed:
+                  type: boolean
+components:
+  messages:
+    Availability:
+      title: Availability
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/Availability'
+      examples:
+        - payload:
+            campsiteId: cs_1
+            free: 3
+  schemas:
+    Availability:
+      type: object
+      required: [campsiteId, free]
+      properties:
+        campsiteId:
+          type: string
+        free:
+          type: integer

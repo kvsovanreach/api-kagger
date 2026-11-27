@@ -248,6 +248,20 @@ function sampleApiMock() {
           return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: lifetime, refresh_token: refresh, scope: form.get('scope') ?? '' });
         }
 
+        // A tiny GraphQL endpoint: it answers introspection with a fixed schema, and any other query with data.
+        if (resource === 'graphql' && method === 'POST') {
+          const body = await readJson(req);
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          if (String(body?.query ?? '').includes('__schema')) {
+            res.setHeader('Content-Type', 'application/json');
+            return res.end(readFileSync(new URL('./tests/fixtures/graphql-introspection.json', import.meta.url)));
+          }
+          const field = /\{\s*(\w+)/.exec(String(body?.query ?? '').replace(/^[^{]*/, ''))?.[1] ?? 'unknown';
+          const site = (c: any) => ({ id: c.id, name: c.name, region: String(c.region).toUpperCase(), capacity: c.capacity, reservations: [] });
+          const data = field === 'campsites' ? campsites.map(site) : field === 'campsite' ? site(campsites.find((c) => c.id === body?.variables?.id) ?? campsites[0]) : null;
+          return send(res, 200, data === null ? { errors: [{ message: `Cannot query field "${field}".` }] } : { data: { [field]: data } });
+        }
+
         // A short Server-Sent Events stream, to try streaming responses.
         if (resource === 'events' && method === 'GET') {
           const count = Math.min(Number(url.searchParams.get('count') ?? 4), 50);

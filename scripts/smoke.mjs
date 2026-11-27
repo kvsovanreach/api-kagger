@@ -546,6 +546,23 @@ await page.click('[data-testid="copy-curl-me"]').catch(() => {});
 const sentToken = isChrome ? /Bearer (oauth_\w+)/.exec(await clipboard())?.[1] : 'skipped';
 check('an expired token is renewed before sending', refreshes === 1 && (await page.textContent('[data-testid="live-me"] .status')).startsWith('200') && sentToken !== expiring, `${refreshes} refresh call(s)`);
 
+// GraphQL: introspect an endpoint, document its queries, and send one.
+await page.goto(`${base}?graphql=/mock/v1/graphql`);
+await page.waitForSelector('.intro h1');
+check('a GraphQL endpoint is introspected and documented', (await page.locator('.nav-group-title').allTextContents()).join(',') === 'Queries,Mutations,Subscriptions,Schemas' && (await page.textContent('#op-query-campsites .op-path')) === 'campsites(region, limit)' && (await page.textContent('#op-query-campsites .op-endpoint .method')) === 'query' && (await page.locator('#op-subscription-availability .console').count()) === 0);
+await page.click('[data-testid="try-query-campsite"]');
+check('the console starts with a runnable query', (await page.inputValue('#query-campsite-body')).includes('query campsite($id: ID!)'));
+await page.fill('#query-campsite-body', JSON.stringify({ query: 'query campsite($id: ID!) { campsite(id: $id) { id name region } }', variables: { id: 'cs_lakeshore' } }, null, 2));
+await page.click('[data-testid="send-query-campsite"]');
+await page.waitForSelector('[data-testid="live-query-campsite"]');
+const gql = await page.textContent('#op-query-campsite .code-card:last-child .code-body');
+check('a GraphQL query is sent to the endpoint and validated', gql.includes('"name": "Lakeshore"') && (await page.textContent('#op-query-campsite .validation')).includes('Matches'), gql.replace(/\s+/g, ' ').slice(0, 90));
+
+// AsyncAPI: channels are documented with their message payloads.
+await page.goto(`${base}?spec=/tests/fixtures/asyncapi2.yaml`);
+await page.waitForSelector('.intro h1');
+check('an AsyncAPI document renders its channels', (await page.textContent('.intro-eyebrow')).includes('AsyncAPI 2.6.0') && (await page.locator('.sidebar .method').allTextContents()).join(',') === 'pub,sub' && (await page.locator('.console').count()) === 0 && (await page.textContent('#op-onavailability .code-title')) === 'Example payload');
+
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');

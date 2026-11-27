@@ -14,6 +14,8 @@ export interface SearchItem {
   /** Second line: the path for endpoints, the type for schemas. */
   subtitle: string;
   method?: string;
+  /** Shown instead of the method for non-HTTP formats. */
+  verb?: string;
   group: string;
   /** Lower-cased primary texts. */
   titleText: string;
@@ -88,6 +90,7 @@ export function buildSearchIndex(model: ApiModel, includeSchemas = true, pages: 
       title,
       subtitle: op.path,
       method: op.method,
+      verb: op.verb,
       group: op.kind === 'webhook' ? 'Webhooks' : op.tags[0],
       titleText: title.toLowerCase(),
       pathText: `${op.method} ${op.path} ${op.operationId ?? ''}`.toLowerCase(),

@@ -178,7 +178,7 @@ export function buildRequest(
   const headers: Record<string, string> = {};
   const query: [string, string][] = [];
 
-  let path = op.path;
+  let path = op.requestPath ?? op.path;
   for (const p of op.parameters) {
     const value = values.params[paramKey(p)]?.trim() ?? '';
     if (p.in === 'path') {

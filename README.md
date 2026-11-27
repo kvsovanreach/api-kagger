@@ -70,7 +70,7 @@ stack of cards, code samples that follow what you type, search that reaches into
 descriptions, and a console that remembers your work.
 
 It reads the specs you already have (OpenAPI 3.0, 3.1 and Swagger 2.0, including ones split across
-files) and mounts with a line or two in Express, Fastify, NestJS, FastAPI, Flask, Django, Spring
+files, plus GraphQL and AsyncAPI) and mounts with a line or two in Express, Fastify, NestJS, FastAPI, Flask, Django, Spring
 Boot, Go, Laravel and ASP.NET Core.
 
 ## Features
@@ -169,6 +169,7 @@ behind it, so the console works straight away.
 | Option          | Type                          | Default  | What it does                                                     |
 | --------------- | ----------------------------- | -------- | ---------------------------------------------------------------- |
 | `url`           | `string`                      |          | URL of an OpenAPI document (JSON or YAML).                       |
+| `graphql`       | `string`                      |          | URL of a GraphQL endpoint to introspect and document.            |
 | `spec`          | `object \| string`            |          | The document itself. Takes precedence over `url`.                |
 | `specs`         | `{ name, url? , spec? }[]`    |          | Several APIs or versions in one site, with a switcher. Replaces `url`/`spec`. |
 | `pages`         | `{ title, content?, url? }[]` |          | Markdown guide pages shown before the endpoints.                 |
@@ -521,6 +522,8 @@ publishes it, and is configured through `kagger.*` properties. See
 
 | Format        | Notes                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------- |
+| GraphQL       | From an endpoint (`graphql: '/graphql'`, by introspection) or a saved introspection result. Queries and mutations can be sent from the console; subscriptions are documented only. Schema language (SDL) files are not read. |
+| AsyncAPI 2 and 3 | Channels and their messages, as documentation: there is no console for message brokers. |
 | OpenAPI 3.1   | Including webhooks, type arrays, `const` and schema `examples`.                        |
 | OpenAPI 3.0   | Including callbacks, named examples, `oneOf`/`anyOf`/`allOf` and `nullable`.           |
 | Swagger 2.0   | Converted on load.                                                                     |

@@ -1,6 +1,7 @@
 import YAML from 'yaml';
 import { bundleExternalRefs } from '../../shared/external-refs.mjs';
 import type { OAuthFlow, OAuthFlowKind } from './oauth';
+import { convertAsyncApi, convertGraphQL } from './formats';
 import { convertSwagger2 } from './swagger2';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -83,6 +84,10 @@ export interface Operation {
   kind: 'operation' | 'webhook';
   method: HttpMethod;
   path: string;
+  /** Shown instead of the HTTP method for formats that have no methods (`query`, `pub`, …). */
+  verb?: string;
+  /** The path to call when it is not `path` (GraphQL operations all share one endpoint). */
+  requestPath?: string;
   operationId?: string;
   summary?: string;
   description?: string;
@@ -186,6 +191,9 @@ export function parseSpec(text: string): any {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
     throw new Error('This does not look like an OpenAPI document.');
   }
+  // Other formats are converted to the OpenAPI shape first.
+  if (typeof doc.asyncapi === 'string') return convertAsyncApi(doc);
+  if (doc.__schema || doc.data?.__schema) return convertGraphQL(doc, typeof doc.endpoint === 'string' ? doc.endpoint : undefined);
   if (doc.swagger) {
     if (!String(doc.swagger).startsWith('2')) {
       throw new Error(`Swagger ${doc.swagger} documents are not supported. Kagger reads Swagger 2.0 and OpenAPI 3.x.`);
@@ -193,7 +201,7 @@ export function parseSpec(text: string): any {
     return convertSwagger2(doc);
   }
   if (typeof doc.openapi !== 'string') {
-    throw new Error('Missing the "openapi" (or "swagger") version field, so this does not look like an OpenAPI document.');
+    throw new Error('This is not an OpenAPI, Swagger 2.0 or AsyncAPI document, nor a GraphQL introspection result.');
   }
   return doc;
 }
@@ -376,6 +384,8 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
         kind,
         method,
         path,
+        verb: typeof op['x-kagger-verb'] === 'string' ? op['x-kagger-verb'] : undefined,
+        requestPath: typeof op['x-kagger-request-path'] === 'string' ? op['x-kagger-request-path'] : undefined,
         operationId: op.operationId,
         summary: op.summary,
         description: op.description,
@@ -403,12 +413,13 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
   }
   // Webhooks get a group of their own, after the endpoints.
   for (const op of [...operations.filter((o) => o.kind === 'operation'), ...operations.filter((o) => o.kind === 'webhook')]) {
-    const tag = op.kind === 'webhook' ? 'Webhooks' : op.tags[0];
+    // Things that are not called over HTTP get a group named for what they are.
+    const tag = op.kind !== 'webhook' ? op.tags[0] : op.verb === 'pub' || op.verb === 'sub' ? 'Channels' : op.verb === 'subscription' ? 'Subscriptions' : 'Webhooks';
     if (!groups.has(tag)) {
       groups.set(tag, {
         name: tag,
         slug: slugify(tag),
-        description: op.kind === 'webhook' ? 'Requests this API sends to your server when something happens.' : undefined,
+        description: GROUP_NOTES[tag as keyof typeof GROUP_NOTES] && op.kind === 'webhook' ? GROUP_NOTES[tag as keyof typeof GROUP_NOTES] : undefined,
         operations: [],
       });
     }
@@ -459,6 +470,12 @@ function absoluteUrl(url: string, baseUrl: string): string {
     return url;
   }
 }
+
+const GROUP_NOTES = {
+  Webhooks: 'Requests this API sends to your server when something happens.',
+  Channels: 'Messages exchanged over this API\'s channels.',
+  Subscriptions: 'Live updates, delivered over a socket rather than as a response.',
+};
 
 const FLOW_KINDS: OAuthFlowKind[] = ['authorizationCode', 'clientCredentials', 'password', 'implicit', 'deviceCode'];
 /** The device flow is called `deviceAuthorization` in the spec (OpenAPI 3.2). */

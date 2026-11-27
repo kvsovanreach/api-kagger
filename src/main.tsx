@@ -17,6 +17,7 @@ mount('#root', {
   url: params.get('spec') || params.get('url') || sampleUrl,
   theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
   allowOpenSpec: true,
+  graphql: params.get('graphql') || undefined,
   languageSwitcher: true,
   // A built copy has no dev server behind it, so its console starts on the in-browser mock.
   mock: true,

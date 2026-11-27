@@ -1,0 +1,416 @@
+{
+ "data": {
+  "__schema": {
+   "queryType": {
+    "name": "Query"
+   },
+   "mutationType": {
+    "name": "Mutation"
+   },
+   "subscriptionType": {
+    "name": "Subscription"
+   },
+   "types": [
+    {
+     "kind": "OBJECT",
+     "name": "Query",
+     "fields": [
+      {
+       "name": "campsites",
+       "description": "Campsites, optionally by region.",
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [
+        {
+         "name": "region",
+         "description": "Only this region.",
+         "defaultValue": null,
+         "type": {
+          "kind": "ENUM",
+          "name": "Region",
+          "ofType": null
+         }
+        },
+        {
+         "name": "limit",
+         "description": null,
+         "defaultValue": null,
+         "type": {
+          "kind": "SCALAR",
+          "name": "Int",
+          "ofType": null
+         }
+        }
+       ],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "LIST",
+         "name": null,
+         "ofType": {
+          "kind": "NON_NULL",
+          "name": null,
+          "ofType": {
+           "kind": "OBJECT",
+           "name": "Campsite",
+           "ofType": null
+          }
+         }
+        }
+       }
+      },
+      {
+       "name": "campsite",
+       "description": "One campsite.",
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [
+        {
+         "name": "id",
+         "description": "The campsite id.",
+         "defaultValue": null,
+         "type": {
+          "kind": "NON_NULL",
+          "name": null,
+          "ofType": {
+           "kind": "SCALAR",
+           "name": "ID",
+           "ofType": null
+          }
+         }
+        }
+       ],
+       "type": {
+        "kind": "OBJECT",
+        "name": "Campsite",
+        "ofType": null
+       }
+      },
+      {
+       "name": "legacySearch",
+       "description": null,
+       "isDeprecated": true,
+       "deprecationReason": null,
+       "args": [
+        {
+         "name": "q",
+         "description": null,
+         "defaultValue": null,
+         "type": {
+          "kind": "NON_NULL",
+          "name": null,
+          "ofType": {
+           "kind": "SCALAR",
+           "name": "String",
+           "ofType": null
+          }
+         }
+        }
+       ],
+       "type": {
+        "kind": "LIST",
+        "name": null,
+        "ofType": {
+         "kind": "OBJECT",
+         "name": "Campsite",
+         "ofType": null
+        }
+       }
+      }
+     ]
+    },
+    {
+     "kind": "OBJECT",
+     "name": "Mutation",
+     "fields": [
+      {
+       "name": "book",
+       "description": "Book a campsite.",
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [
+        {
+         "name": "input",
+         "description": null,
+         "defaultValue": null,
+         "type": {
+          "kind": "NON_NULL",
+          "name": null,
+          "ofType": {
+           "kind": "INPUT_OBJECT",
+           "name": "BookInput",
+           "ofType": null
+          }
+         }
+        }
+       ],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "OBJECT",
+         "name": "Reservation",
+         "ofType": null
+        }
+       }
+      }
+     ]
+    },
+    {
+     "kind": "OBJECT",
+     "name": "Subscription",
+     "fields": [
+      {
+       "name": "availability",
+       "description": "Availability changes.",
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [
+        {
+         "name": "id",
+         "description": null,
+         "defaultValue": null,
+         "type": {
+          "kind": "NON_NULL",
+          "name": null,
+          "ofType": {
+           "kind": "SCALAR",
+           "name": "ID",
+           "ofType": null
+          }
+         }
+        }
+       ],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "OBJECT",
+         "name": "Campsite",
+         "ofType": null
+        }
+       }
+      }
+     ]
+    },
+    {
+     "kind": "OBJECT",
+     "name": "Campsite",
+     "description": "A place to stay.",
+     "fields": [
+      {
+       "name": "id",
+       "description": null,
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "SCALAR",
+         "name": "ID",
+         "ofType": null
+        }
+       }
+      },
+      {
+       "name": "name",
+       "description": "Display name.",
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "SCALAR",
+         "name": "String",
+         "ofType": null
+        }
+       }
+      },
+      {
+       "name": "region",
+       "description": null,
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "ENUM",
+        "name": "Region",
+        "ofType": null
+       }
+      },
+      {
+       "name": "capacity",
+       "description": null,
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "SCALAR",
+        "name": "Int",
+        "ofType": null
+       }
+      },
+      {
+       "name": "reservations",
+       "description": null,
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "LIST",
+        "name": null,
+        "ofType": {
+         "kind": "OBJECT",
+         "name": "Reservation",
+         "ofType": null
+        }
+       }
+      }
+     ]
+    },
+    {
+     "kind": "OBJECT",
+     "name": "Reservation",
+     "fields": [
+      {
+       "name": "id",
+       "description": null,
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "SCALAR",
+         "name": "ID",
+         "ofType": null
+        }
+       }
+      },
+      {
+       "name": "guests",
+       "description": null,
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "SCALAR",
+         "name": "Int",
+         "ofType": null
+        }
+       }
+      },
+      {
+       "name": "campsite",
+       "description": null,
+       "isDeprecated": false,
+       "deprecationReason": null,
+       "args": [],
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "OBJECT",
+         "name": "Campsite",
+         "ofType": null
+        }
+       }
+      }
+     ]
+    },
+    {
+     "kind": "INPUT_OBJECT",
+     "name": "BookInput",
+     "inputFields": [
+      {
+       "name": "campsiteId",
+       "description": null,
+       "defaultValue": null,
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "SCALAR",
+         "name": "ID",
+         "ofType": null
+        }
+       }
+      },
+      {
+       "name": "guests",
+       "description": null,
+       "defaultValue": null,
+       "type": {
+        "kind": "NON_NULL",
+        "name": null,
+        "ofType": {
+         "kind": "SCALAR",
+         "name": "Int",
+         "ofType": null
+        }
+       }
+      },
+      {
+       "name": "notes",
+       "description": null,
+       "defaultValue": null,
+       "type": {
+        "kind": "SCALAR",
+        "name": "String",
+        "ofType": null
+       }
+      }
+     ]
+    },
+    {
+     "kind": "ENUM",
+     "name": "Region",
+     "enumValues": [
+      {
+       "name": "NORTH"
+      },
+      {
+       "name": "SOUTH"
+      },
+      {
+       "name": "EAST"
+      },
+      {
+       "name": "WEST"
+      }
+     ]
+    },
+    {
+     "kind": "SCALAR",
+     "name": "String"
+    },
+    {
+     "kind": "SCALAR",
+     "name": "ID"
+    },
+    {
+     "kind": "SCALAR",
+     "name": "Int"
+    },
+    {
+     "kind": "SCALAR",
+     "name": "Boolean"
+    },
+    {
+     "kind": "OBJECT",
+     "name": "__Schema",
+     "fields": []
+    }
+   ]
+  }
+ }
+}

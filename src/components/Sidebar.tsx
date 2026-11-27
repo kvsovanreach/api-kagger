@@ -101,7 +101,7 @@ export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Pro
                 {...link(id)}
               >
                 <span className="nav-label">{op.summary || op.path}</span>
-                <span className={`method m-${op.method}`}>{op.method === 'delete' ? 'del' : op.method}</span>
+                <span className={`method m-${op.method}`}>{op.verb ?? (op.method === 'delete' ? 'del' : op.method)}</span>
               </a>
             );
           })}

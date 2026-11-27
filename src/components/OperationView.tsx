@@ -419,7 +419,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     <section className="op" id={`op-${op.id}`} data-section={`op-${op.id}`}>
       <div className="op-docs">
         <div className="op-endpoint">
-          <span className={`method pill m-${op.method}`}>{op.method}</span>
+          <span className={`method pill m-${op.method}`}>{op.verb ?? op.method}</span>
           <code className="op-path">
             <PathText path={op.path} />
           </code>
@@ -431,7 +431,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         <div className="op-meta">
           {op.deprecated && <span className="badge badge-warn">{t('Deprecated')}</span>}
           {isWebhook ? (
-            <span className="badge badge-accent">Webhook · sent to your server</span>
+            <span className="badge badge-accent">{op.verb === 'pub' ? 'You publish this message' : op.verb === 'sub' ? 'You receive this message' : op.verb === 'subscription' ? 'Subscription · delivered over a socket' : 'Webhook · sent to your server'}</span>
           ) : needsAuth ? (
             <span className="badge">
               <LockIcon />
@@ -532,7 +532,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         {tryIt && !isWebhook && (
         <div className={`console ${consoleOpen ? 'is-open' : ''}`}>
           <div className="console-bar">
-            <span className={`method m-${op.method}`}>{op.method}</span>
+            <span className={`method m-${op.method}`}>{op.verb ?? op.method}</span>
             <code className="console-url" title={preview.url}>
               <PathText path={op.path} />
             </code>

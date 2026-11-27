@@ -15,7 +15,7 @@ import { confirmAction } from './Confirm';
 import { FilePicker, Select } from './Controls';
 import { CloseIcon } from './Icons';
 
-export type SpecSource = { kind: 'url'; url: string } | { kind: 'text'; text: string; name: string };
+export type SpecSource = { kind: 'url'; url: string } | { kind: 'text'; text: string; name: string } | { kind: 'graphql'; url: string };
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const t = useT();

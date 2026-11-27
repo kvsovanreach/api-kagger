@@ -1,0 +1,34 @@
+asyncapi: 3.0.0
+info:
+  title: Park events
+  version: 2.0.0
+servers:
+  production:
+    host: broker.trailhead.example:9092
+    protocol: kafka
+channels:
+  availability:
+    address: campsites.availability
+    messages:
+      changed:
+        $ref: '#/components/messages/Availability'
+operations:
+  receiveAvailability:
+    action: receive
+    summary: Availability changed
+    channel:
+      $ref: '#/channels/availability'
+  sendAvailability:
+    action: send
+    channel:
+      $ref: '#/channels/availability'
+    messages:
+      - $ref: '#/channels/availability/messages/changed'
+components:
+  messages:
+    Availability:
+      payload:
+        type: object
+        properties:
+          free:
+            type: integer

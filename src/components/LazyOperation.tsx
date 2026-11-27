@@ -81,7 +81,7 @@ export function LazyOperation({ eager, ...props }: Props) {
     <section className="op op-placeholder" id={id} data-section={id} ref={placeholder} style={{ minHeight: PLACEHOLDER_HEIGHT }}>
       <div className="op-docs">
         <div className="op-endpoint">
-          <span className={`method pill m-${op.method}`}>{op.method}</span>
+          <span className={`method pill m-${op.method}`}>{op.verb ?? op.method}</span>
           <code className="op-path">
             <PathText path={op.path} />
           </code>
