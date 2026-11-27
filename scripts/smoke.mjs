@@ -150,6 +150,32 @@ check('date-time fields get an ISO timestamp', /^\d{4}-\d{2}-\d{2}T14:05:00Z$/.t
 await page.click('#op-uploadcampsitephoto .file-clear');
 check('a chosen file can be removed', (await page.locator('#op-uploadcampsitephoto .file-list').count()) === 0 && (await page.textContent('#op-uploadcampsitephoto .code-card .code-body')).includes('photo=@file'));
 
+// Request chaining: save a value from one response and use it in another request.
+await page.click('[data-testid="capture-open-createreservation"]');
+await pick('[data-testid="capture-path-createreservation"]', 'id');
+check('a variable name is suggested from the path', (await page.inputValue('[data-testid="capture-name-createreservation"]')) === 'id');
+await page.fill('[data-testid="capture-name-createreservation"]', 'reservation_id');
+await page.click('[data-testid="capture-save-createreservation"]');
+const savedId = (await page.textContent('#op-createreservation .code-card:last-child .code-body')).match(/"id": "(rs_\d+)"/)[1];
+await page.click('[data-testid="try-getreservation"]');
+await page.fill('#getreservation-path\\:reservationId', '{{reservation_id}}');
+check('a saved variable is filled into the code sample', (await page.textContent('#op-getreservation .code-card .code-body')).includes(`/reservations/${savedId}'`), savedId);
+await page.click('[data-testid="send-getreservation"]');
+await page.waitForSelector('[data-testid="live-getreservation"]');
+check('a saved variable is sent in the request', (await page.textContent('#op-getreservation .code-card:last-child .code-body')).includes(`"id": "${savedId}"`));
+await page.click('[data-testid="send-createreservation"]');
+// While the request is in flight the panel shows the example again, so wait for a live response with a new id.
+await page.waitForFunction((old) => {
+  const body = document.querySelector('#op-createreservation .code-card:last-child .code-body')?.textContent ?? '';
+  return document.querySelector('[data-testid="live-createreservation"]') && /"id": "rs_\d+"/.test(body) && !body.includes(`"id": "${old}"`);
+}, savedId);
+const nextId = (await page.textContent('#op-createreservation .code-card:last-child .code-body')).match(/"id": "(rs_\d+)"/)[1];
+check('a kept-updated variable follows the next response', nextId !== savedId && (await page.textContent('#op-getreservation .code-card .code-body')).includes(`/reservations/${nextId}'`), `${savedId} → ${nextId}`);
+await pick('[data-testid="environment"]', '__variables');
+check('variables can be reviewed in a dialog', (await page.inputValue('.dialog .env-row input[aria-label="Name"]')) === 'reservation_id' && (await page.inputValue('.dialog .env-row input[aria-label="Value"]')) === nextId);
+await page.keyboard.press('Escape');
+await page.fill('#getreservation-path\\:reservationId', 'rs_1001');
+
 // Copying: the request as sent (with the real token), and links to sections.
 await page.click('[data-testid="copy-curl-createreservation"]');
 const copiedCurl = await clipboard();
@@ -182,7 +208,7 @@ await page.click('.dialog button[type="submit"]');
 // History: a past request can be loaded back, and typed values survive a reload.
 await page.click('[data-testid="history"]');
 const historyRows = await page.locator('.history-item').allTextContents();
-check('history lists sent requests, newest first', historyRows.length >= 6 && historyRows[0].includes('/receipt'), `${historyRows.length} entries`);
+check('history lists sent requests, newest first', historyRows.length >= 6 && historyRows[0].includes('/reservations') && historyRows.some((row) => row.includes('/receipt')), `${historyRows.length} entries`);
 await page.locator('.history-item', { hasText: 'cs_lakeshore' }).first().click();
 await page.waitForFunction(() => location.hash === '#op-getcampsite');
 await page.waitForSelector('[data-testid="live-getcampsite"] .live-meta:has-text("just now")');

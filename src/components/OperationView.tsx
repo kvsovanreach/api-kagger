@@ -18,6 +18,7 @@ import {
 import { setLanguage, useLanguage } from '../lib/prefs';
 import { LANGS, renderSnippet } from '../lib/snippets';
 import { validateResponse, type Validation } from '../lib/validate';
+import { applyVariables, loadCaptureRules, readPath, saveCaptureRules, setVariable, useVariables, type CaptureRule } from '../lib/variables';
 import {
   historyEntry,
   loadValues,
@@ -28,6 +29,7 @@ import {
   type SavedValues,
 } from '../lib/storage';
 import { CodeCard, CopyLinkButton, CopyTextButton, Tabs } from './CodeBlock';
+import { CaptureForm } from './Capture';
 import { confirmAction } from './Confirm';
 import { DatePicker, FilePicker, Select } from './Controls';
 import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
@@ -174,6 +176,8 @@ interface Props {
   auth: AuthValues;
   onAuthorize: () => void;
   tryIt: boolean;
+  /** Which set of saved variables applies: one per spec and environment. */
+  varScope: string;
   /** When and why sending needs a confirmation; see `confirmRequests`. */
   guard: RequestGuard;
   /** Storage namespace for this spec; `null` turns remembering off. */
@@ -211,7 +215,7 @@ function startingValues(op: Operation, saved: SavedValues | null): TryValues {
   };
 }
 
-export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, storageKey, onSent, restore }: Props) {
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, varScope, storageKey, onSent, restore }: Props) {
   const [values, setValues] = useState<TryValues>(() =>
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
   );
@@ -279,10 +283,18 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
   const [payloadName, setPayloadName] = useState('');
   const payloadVariant = payload?.find((v) => v.name === payloadName) ?? payload?.[0];
 
+  // `{{variables}}` saved from earlier responses are filled in before a request is built.
+  const vars = useVariables(varScope);
+  const filled = useMemo(() => applyVariables(values, auth, vars), [values, auth, vars]);
   const preview = useMemo(
-    () => buildRequest(op, serverUrl, values, schemes, auth, true),
-    [op, serverUrl, values, schemes, auth],
+    () => buildRequest(op, serverUrl, filled.values, schemes, filled.auth, true),
+    [op, serverUrl, filled, schemes],
   );
+  const [captureRules, setCaptureRules] = useState<CaptureRule[]>(() => (storageKey ? loadCaptureRules(storageKey, op.id) : []));
+  const updateRules = (next: CaptureRule[]) => {
+    setCaptureRules(next);
+    if (storageKey) saveCaptureRules(storageKey, op.id, next);
+  };
   const snippet = useMemo(() => renderSnippet(lang, preview), [lang, preview]);
 
   const needsAuth = op.security.length > 0;
@@ -311,7 +323,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
       return;
     }
     setProblem(null);
-    const request = buildRequest(op, serverUrl, values, schemes, auth, false);
+    const request = buildRequest(op, serverUrl, filled.values, schemes, filled.auth, false);
     const verb = op.method.toUpperCase();
     const onGuardedServer = guard.guardedServer !== null && !READ_ONLY.has(op.method);
     if (guard.methods.has(op.method) || onGuardedServer) {
@@ -333,6 +345,18 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     try {
       const res = await sendRequest(request);
       setLive({ kind: 'done', res, request });
+      // Refresh the variables this endpoint is set to keep updated.
+      if (captureRules.length && res.kind === 'text') {
+        try {
+          const json = JSON.parse(res.body);
+          for (const rule of captureRules) {
+            const value = readPath(json, rule.path);
+            if (value !== undefined && value !== null && typeof value !== 'object') setVariable(varScope, rule.name, String(value));
+          }
+        } catch {
+          /* not JSON this time: leave the variables as they are */
+        }
+      }
       if (storageKey) {
         saveValues(storageKey, op.id, toSaved(values));
         onSent(historyEntry(op, request.url, values, res));
@@ -668,6 +692,15 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 </div>
               )}
 
+              {Object.keys(vars).length > 0 && (
+                <p className="vars-hint">
+                  Saved variables:{' '}
+                  {Object.keys(vars).map((name) => (
+                    <code key={name} className="chip" title={vars[name]}>{`{{${name}}}`}</code>
+                  ))}
+                </p>
+              )}
+
               {problem && (
                 <p className="form-error" role="alert">
                   {problem}
@@ -765,6 +798,19 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 footer={
                   live.fromHistory ? undefined : (
                   <>
+                  {json && (
+                    <CaptureForm
+                      opId={op.id}
+                      json={JSON.parse(live.res.body)}
+                      rules={captureRules}
+                      onSave={(rule, value, keep) => {
+                        setVariable(varScope, rule.name, value);
+                        const others = captureRules.filter((r) => r.name !== rule.name);
+                        updateRules(keep ? [...others, rule] : others);
+                      }}
+                      onForget={(rule) => updateRules(captureRules.filter((r) => r !== rule))}
+                    />
+                  )}
                   {live.request && (
                     <div className="live-actions">
                       {/* The request exactly as it was sent, credentials included. */}

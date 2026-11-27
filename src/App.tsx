@@ -3,7 +3,7 @@ import { CopyLinkButton } from './components/CodeBlock';
 import { ConfirmHost, confirmAction } from './components/Confirm';
 import { Select } from './components/Controls';
 import { CommandPalette } from './components/CommandPalette';
-import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
+import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, VariablesDialog, type SpecSource } from './components/Dialogs';
 import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
 import { LazyOperation } from './components/LazyOperation';
@@ -59,6 +59,7 @@ const OPEN_SCHEMAS_LIMIT = 30;
 
 /** Value of the picker entry that opens the environments dialog instead of selecting one. */
 const MANAGE = '__manage';
+const VARIABLES = '__variables';
 
 /** Specs with more endpoints than this render sections as they are scrolled near. */
 const LAZY_THRESHOLD = 40;
@@ -132,7 +133,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [envId, setEnvId] = useState<string | null>(null);
   const [serverVars, setServerVars] = useState<Record<string, Record<string, string>>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | null>(null);
+  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | 'vars' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   /** The section last navigated to; collapsed sections open when they are the target. */
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -479,9 +480,14 @@ export default function App({ options }: { options: KaggerOptions }) {
                   value={env.id}
                   options={[
                     ...environments.map((e) => ({ value: e.id, label: e.name, hint: e.name === e.url ? undefined : e.url })),
-                    ...(tryIt ? [{ value: MANAGE, label: 'Manage environments…', separated: true }] : []),
+                    ...(tryIt
+                      ? [
+                          { value: MANAGE, label: 'Manage environments…', separated: true },
+                          { value: VARIABLES, label: 'Variables…' },
+                        ]
+                      : []),
                   ]}
-                  onChange={(id) => (id === MANAGE ? setDialog('envs') : selectEnv(id))}
+                  onChange={(id) => (id === MANAGE ? setDialog('envs') : id === VARIABLES ? setDialog('vars') : selectEnv(id))}
                 />
               ) : (
                 <code>{env.url}</code>
@@ -583,6 +589,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     onAuthorize={openAuth}
                     tryIt={tryIt}
                     guard={guard}
+                    varScope={`${specKey}.${env.id}`}
                     storageKey={storageKey}
                     onSent={recordSent}
                     restore={restore?.opId === op.id ? restore : null}
@@ -640,6 +647,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           onClose={closeDialog}
         />
       )}
+      {dialog === 'vars' && env && <VariablesDialog scope={`${specKey}.${env.id}`} environment={env.name} onClose={closeDialog} />}
       {dialog === 'history' && (
         <HistoryDialog
           entries={sent.filter((e) => model?.operations.some((op) => op.id === e.opId))}

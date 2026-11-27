@@ -4,6 +4,7 @@ import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow 
 import { serverUrl, type SecurityScheme, type Server } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
+import { isVariableName, setVariables, useVariables } from '../lib/variables';
 import type { CustomEnvironment, HistoryEntry } from '../lib/storage';
 import { statusClass, timeAgo } from './OperationView';
 import { confirmAction } from './Confirm';
@@ -473,6 +474,63 @@ export function EnvironmentsDialog({
           </button>
           <button type="submit" className="btn btn-primary">
             Save environments
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** View, edit and remove the variables saved for an environment. */
+export function VariablesDialog({ scope, environment, onClose }: { scope: string; environment: string; onClose: () => void }) {
+  const saved = useVariables(scope);
+  const [rows, setRows] = useState(() => Object.entries(saved).map(([name, value], i) => ({ id: i, name, value })));
+  const [problem, setProblem] = useState<string | null>(null);
+  const update = (id: number, patch: { name?: string; value?: string }) => setRows((list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+
+  return (
+    <Dialog title={`Variables · ${environment}`} onClose={onClose}>
+      <form
+        className="dialog-body"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const filled = rows.filter((r) => r.name.trim() || r.value);
+          const bad = filled.find((r) => !isVariableName(r.name.trim()));
+          if (bad) return setProblem(`"${bad.name}" is not a usable name. Use letters, digits, "_", "-" and ".", starting with a letter.`);
+          setVariables(scope, Object.fromEntries(filled.map((r) => [r.name.trim(), r.value])));
+          onClose();
+        }}
+      >
+        <p className="dialog-lead">
+          Write <code className="chip">{'{{name}}'}</code> in any console field or credential to insert a variable. Save
+          one from a response with “Save a value as a variable”, or add it here. Kept for this browser tab only.
+        </p>
+        <div>
+          {rows.length === 0 && <p className="auth-hint">No variables yet.</p>}
+          {rows.map((row, i) => (
+            <div className="env-row" key={row.id}>
+              <input type="text" aria-label="Name" placeholder="name" spellCheck={false} autoFocus={i === rows.length - 1 && !row.name} value={row.name} onChange={(e) => update(row.id, { name: e.target.value })} />
+              <input type="text" aria-label="Value" placeholder="value" spellCheck={false} value={row.value} onChange={(e) => update(row.id, { value: e.target.value })} />
+              <button type="button" className="icon-btn" aria-label={`Remove ${row.name || 'variable'}`} onClick={() => setRows((list) => list.filter((r) => r.id !== row.id))}>
+                <CloseIcon />
+              </button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-outline btn-sm env-add" onClick={() => setRows((list) => [...list, { id: Date.now(), name: '', value: '' }])}>
+            Add variable
+          </button>
+        </div>
+        {problem && (
+          <p className="form-error" role="alert">
+            {problem}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary">
+            Save variables
           </button>
         </div>
       </form>

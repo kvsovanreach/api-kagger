@@ -466,6 +466,64 @@ html.kagger-page body {
   margin: 0 10px 0 0;
 }
 
+.capture {
+  padding: 10px 12px;
+  border-top: 1px solid var(--code-border);
+  font-size: 12.5px;
+  color: var(--code-text);
+}
+.capture-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.kagger .capture-form input[type='text'] {
+  width: 140px;
+  padding: 3px 8px;
+  border-color: var(--code-border);
+  background: var(--code-bg);
+  color: var(--code-text);
+  font: 12px var(--mono);
+}
+.capture-as {
+  color: var(--code-dim);
+}
+.capture-keep {
+  flex-basis: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--code-dim);
+}
+.capture-saved {
+  flex-basis: 100%;
+  color: var(--ok);
+}
+.capture-rules {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: var(--code-dim);
+}
+.capture-rules code,
+.capture-saved code {
+  color: var(--code-text);
+}
+.capture-rules .link {
+  margin-left: 8px;
+}
+.copy-text:disabled {
+  opacity: 0.5;
+}
+.vars-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
 .live-actions {
   display: flex;
   justify-content: flex-end;

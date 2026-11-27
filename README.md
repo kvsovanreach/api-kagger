@@ -88,7 +88,10 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
   and schema, and the differences are listed.
 - Authorize with API keys, bearer and basic auth, or OAuth 2 (authorization code with PKCE,
   implicit, client credentials and password flows).
-- Environments: the spec's servers plus your own base URLs, each with its own credentials.
+- Environments: the spec's servers (with editable server variables) plus your own base URLs, each
+  with its own credentials.
+- Request chaining: save a value from a response as a variable and write `{{name}}` in any later
+  request or credential. A variable can be kept up to date from every response of an endpoint.
 - Remembers what you typed and keeps a history of sent requests, in your browser only.
 - Code samples in cURL, JavaScript, Python, Go, Java, PHP, Ruby and C#, plus "Copy as cURL" for the
   request that was actually sent.
@@ -228,7 +231,7 @@ visitor's browser, per spec:
 | Console inputs, request history, environments     | `localStorage`   | Until cleared. Off with `persist: false`. |
 | Theme and code-sample language                    | `localStorage`   | Until cleared.                   |
 | OAuth client ID (never the secret)                | `localStorage`   | Until cleared.                   |
-| Credentials, per environment                      | `sessionStorage` | Until the tab closes.            |
+| Credentials and variables, per environment        | `sessionStorage` | Until the tab closes.            |
 | "Don't ask again" answers                         | `sessionStorage` | Until the tab closes.            |
 
 Files chosen for upload are never stored, and a history entry keeps at most the first 20 kB of a
