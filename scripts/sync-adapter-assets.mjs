@@ -1,0 +1,14 @@
+// Copies the built bundle into the adapters that ship their own copy.
+import { cpSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const targets = ['adapters/python/kagger/static'];
+
+for (const target of targets) {
+  mkdirSync(`${root}${target}`, { recursive: true });
+  for (const file of ['kagger.js', 'kagger.css']) {
+    cpSync(`${root}dist/lib/${file}`, `${root}${target}/${file}`);
+  }
+  console.log(`copied bundle → ${target}`);
+}

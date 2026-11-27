@@ -33,7 +33,7 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && npm run build:app && npm run build:lib && npm run build:types",
+    "build": "npm run typecheck && npm run build:app && npm run build:lib && npm run build:types && npm run build:adapters",
     "build:app": "vite build",
     "build:lib": "vite build --config vite.lib.config.ts",
     "build:types": "tsc -p tsconfig.types.json",
@@ -41,7 +41,8 @@
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
     "smoke:embed": "node scripts/smoke-embed.mjs",
-    "test:adapters": "node scripts/test-node-adapters.mjs"
+    "test:adapters": "node scripts/test-node-adapters.mjs",
+    "build:adapters": "node scripts/sync-adapter-assets.mjs"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",

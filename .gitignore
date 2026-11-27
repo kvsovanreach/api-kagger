@@ -4,3 +4,6 @@ dist
 *.tgz
 __pycache__
 *.egg-info
+adapters/python/kagger/static/
+.pytest_cache
+build/

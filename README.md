@@ -74,6 +74,19 @@ It accepts every option above, plus:
 
 CommonJS works as well: `const { kagger } = require('api-kagger/express')`.
 
+### FastAPI and Starlette
+
+```python
+from fastapi import FastAPI
+from kagger import setup_kagger
+
+app = FastAPI(title="Acme API")
+setup_kagger(app)  # replaces the built-in Swagger UI at /docs
+```
+
+Options are keyword arguments in snake case (`accent_color="#e11d48"`, `try_it=False`, …). See
+[adapters/python](adapters/python/README.md) for installation and the full list.
+
 ## Develop
 
 ```sh
