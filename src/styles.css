@@ -923,6 +923,50 @@ html.kagger-page body {
   background: var(--bg-subtle);
 }
 
+.block-note {
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.callback-name {
+  margin-right: 10px;
+  color: var(--text);
+  font-weight: 600;
+}
+.callback-url {
+  font-size: 12.5px;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.callback-body {
+  padding-bottom: 12px;
+}
+.callback-body > .field-desc {
+  padding-top: 10px;
+}
+.callback-label {
+  margin-top: 14px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.callback-responses {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.callback-responses li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
 /* ───────── Aside: console & code ───────── */
 .op-aside {
   position: sticky;
@@ -1100,6 +1144,25 @@ html.kagger-page body {
 }
 .tk-lit {
   color: var(--tk-lit);
+}
+
+.kagger .code-select {
+  width: auto;
+  max-width: 180px;
+  margin-left: auto;
+  padding: 3px 8px;
+  border-color: var(--code-border);
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.kagger .example-select {
+  width: auto;
+  max-width: 170px;
+  margin-left: auto;
+  padding: 3px 8px;
+  font-size: 12px;
 }
 
 .tabs {

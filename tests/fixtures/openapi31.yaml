@@ -1,0 +1,94 @@
+openapi: 3.1.0
+info:
+  title: Events API
+  version: 3.0.0
+paths:
+  /subscriptions:
+    post:
+      operationId: subscribe
+      summary: Subscribe to events
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: [string, 'null']
+                  format: uri
+            examples:
+              basic:
+                summary: Everything
+                value: { url: 'https://example.com/hook' }
+              filtered:
+                value: { url: 'https://example.com/hook', events: [order.paid] }
+              remote:
+                externalValue: https://example.com/big.json
+      callbacks:
+        onEvent:
+          '{$request.body#/url}':
+            post:
+              summary: An event occurred.
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      $ref: '#/components/schemas/Event'
+              responses:
+                '200':
+                  description: Received.
+            put:
+              responses:
+                '204':
+                  description: Replaced.
+      responses:
+        '201':
+          description: Subscribed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+              examples:
+                paid:
+                  summary: Order paid
+                  value: { type: order.paid, id: evt_1 }
+                refunded:
+                  value: { type: order.refunded, id: evt_2 }
+webhooks:
+  orderPaid:
+    post:
+      operationId: orderPaidWebhook
+      summary: Order paid
+      description: Sent when an order is paid.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+      responses:
+        '200':
+          description: Return 200 to acknowledge.
+  orderRefunded:
+    post:
+      tags: [Orders]
+      summary: Order refunded
+      responses:
+        '200':
+          description: Acknowledge.
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+  schemas:
+    Event:
+      type: object
+      properties:
+        type:
+          type: string
+          examples: [order.paid]
+        id:
+          type: string
+          const: evt_1
+security:
+  - token: []

@@ -124,6 +124,50 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReservationCreate'
+            examples:
+              card:
+                summary: Pay by card
+                value:
+                  campsite_id: cs_pine_ridge
+                  check_in: '2026-07-03'
+                  check_out: '2026-07-06'
+                  guests: 3
+                  notes: Arriving late, around 9pm.
+                  payment:
+                    type: card
+                    token: tok_4f9a21
+              invoice:
+                summary: Pay by invoice
+                value:
+                  campsite_id: cs_lakeshore
+                  check_in: '2026-08-10'
+                  check_out: '2026-08-12'
+                  guests: 5
+                  callback_url: https://example.com/hooks/trailhead
+                  payment:
+                    type: invoice
+                    billing_email: accounts@example.com
+                    purchase_order: PO-7731
+      callbacks:
+        reservationConfirmed:
+          '{$request.body#/callback_url}':
+            post:
+              summary: Sent once payment settles and the reservation is confirmed.
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [event, reservation]
+                      properties:
+                        event:
+                          type: string
+                          enum: [reservation.confirmed]
+                        reservation:
+                          $ref: '#/components/schemas/Reservation'
+              responses:
+                '204':
+                  description: Acknowledge the event. Anything else is retried for up to 24 hours.
       responses:
         '201':
           description: The reservation was created.
@@ -400,6 +444,10 @@ components:
           maxLength: 500
           description: Anything the park staff should know.
           example: Arriving late, around 9pm.
+        callback_url:
+          type: string
+          format: uri
+          description: Where to send the `reservationConfirmed` callback.
         payment:
           $ref: '#/components/schemas/PaymentMethod'
     ReservationUpdate:

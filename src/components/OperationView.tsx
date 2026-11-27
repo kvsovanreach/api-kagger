@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { exampleFromSchema } from '../lib/example';
-import type { Operation, Param, SecurityScheme } from '../lib/openapi';
+import type { Callback, Operation, Param, SecurityScheme } from '../lib/openapi';
 import {
   bodyExample,
   buildRequest,
@@ -58,6 +58,55 @@ function prettyBody(res: LiveResponse): { text: string; json: boolean } {
   }
 }
 
+const toCode = (value: unknown) => ({
+  code: typeof value === 'string' ? value : JSON.stringify(value, null, 2),
+  json: typeof value !== 'string',
+});
+
+/** A request the API sends back to a URL the caller supplied. */
+function CallbackItem({ callback }: { callback: Callback }) {
+  const [open, setOpen] = useState(false);
+  const media = callback.requestBody?.content[0];
+  return (
+    <div className={`response ${open ? 'is-open' : ''}`}>
+      <button type="button" className="response-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className={`method m-${callback.method}`}>{callback.method}</span>
+        <span className="response-desc">
+          <strong className="callback-name">{callback.name}</strong>
+          <code className="callback-url">{callback.expression}</code>
+        </span>
+        <span className="response-chevron">
+          <ChevronIcon />
+        </span>
+      </button>
+      {open && (
+        <div className="response-body callback-body">
+          <Markdown source={callback.description ?? callback.summary} className="field-desc" />
+          {media?.schema && (
+            <>
+              <p className="callback-label">Payload · {media.contentType}</p>
+              <SchemaView schema={media.schema} />
+            </>
+          )}
+          {callback.responses.length > 0 && (
+            <>
+              <p className="callback-label">Expected responses</p>
+              <ul className="callback-responses">
+                {callback.responses.map((r) => (
+                  <li key={r.status}>
+                    <span className={`status ${statusClass(r.status)}`}>{r.status}</span>
+                    <span>{r.description}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type Live =
   | { kind: 'idle' }
   | { kind: 'loading' }
@@ -89,15 +138,30 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         .map((r) => {
           const media = r.content.find((m) => /json/i.test(m.contentType)) ?? r.content[0];
           if (!media) return null;
-          const value = media.example ?? exampleFromSchema(media.schema, 'response');
-          const code = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-          return { status: r.status, code, json: typeof value !== 'string' };
+          const variants = media.examples.length
+            ? media.examples.map((e) => ({ name: e.name, label: e.summary || e.name, ...toCode(e.value) }))
+            : [{ name: '', label: '', ...toCode(media.example ?? exampleFromSchema(media.schema, 'response')) }];
+          return { status: r.status, variants };
         })
-        .filter((x): x is { status: string; code: string; json: boolean } => x !== null),
+        .filter((x): x is NonNullable<typeof x> => x !== null),
     [op],
   );
   const [exampleStatus, setExampleStatus] = useState(examples[0]?.status);
+  const [exampleName, setExampleName] = useState('');
   const example = examples.find((e) => e.status === exampleStatus) ?? examples[0];
+  const variant = example?.variants.find((v) => v.name === exampleName) ?? example?.variants[0];
+
+  const isWebhook = op.kind === 'webhook';
+  const payload = useMemo(() => {
+    if (!isWebhook) return null;
+    const media = op.requestBody?.content[0];
+    if (!media) return null;
+    return media.examples.length
+      ? media.examples.map((e) => ({ name: e.name, label: e.summary || e.name, ...toCode(e.value) }))
+      : [{ name: '', label: '', ...toCode(media.example ?? exampleFromSchema(media.schema, 'request')) }];
+  }, [op, isWebhook]);
+  const [payloadName, setPayloadName] = useState('');
+  const payloadVariant = payload?.find((v) => v.name === payloadName) ?? payload?.[0];
 
   const preview = useMemo(
     () => buildRequest(op, serverUrl, values, schemes, auth, true),
@@ -149,7 +213,9 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         </h3>
         <div className="op-meta">
           {op.deprecated && <span className="badge badge-warn">Deprecated</span>}
-          {needsAuth ? (
+          {isWebhook ? (
+            <span className="badge badge-accent">Webhook · sent to your server</span>
+          ) : needsAuth ? (
             <span className="badge">
               <LockIcon />
               {op.security.map((keys) => keys.join(' + ')).join(' or ')}
@@ -188,7 +254,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         {body && bodyMedia && (
           <div className="block">
             <h4 className="block-title">
-              Request body
+              {isWebhook ? 'Payload' : 'Request body'}
               {body.required && <span className="flag flag-required">required</span>}
               <span className="block-aside">{bodyMedia.contentType}</span>
             </h4>
@@ -199,7 +265,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
 
         {op.responses.length > 0 && (
           <div className="block">
-            <h4 className="block-title">Responses</h4>
+            <h4 className="block-title">{isWebhook ? 'Respond with' : 'Responses'}</h4>
             <div className="responses">
               {op.responses.map((r) => {
                 const media = r.content[0];
@@ -232,10 +298,21 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             </div>
           </div>
         )}
+        {op.callbacks.length > 0 && (
+          <div className="block">
+            <h4 className="block-title">Callbacks</h4>
+            <p className="block-note">Requests this API sends to a URL you provide in the request.</p>
+            <div className="responses">
+              {op.callbacks.map((cb) => (
+                <CallbackItem key={`${cb.name} ${cb.method} ${cb.expression}`} callback={cb} />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <aside className="op-aside">
-        {tryIt && (
+        {tryIt && !isWebhook && (
         <div className={`console ${consoleOpen ? 'is-open' : ''}`}>
           <div className="console-bar">
             <span className={`method m-${op.method}`}>{op.method}</span>
@@ -319,6 +396,26 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 <div className="input-body">
                   <div className="input-body-head">
                     <label htmlFor={`${op.id}-body`}>Body</label>
+                    {bodyMedia && bodyMedia.examples.length > 1 && (
+                      <select
+                        aria-label="Example"
+                        className="example-select"
+                        defaultValue=""
+                        onChange={(e) => {
+                          const picked = bodyMedia.examples.find((x) => x.name === e.target.value);
+                          if (picked) setValues((v) => ({ ...v, body: toCode(picked.value).code }));
+                        }}
+                      >
+                        <option value="" disabled>
+                          Load an example…
+                        </option>
+                        {bodyMedia.examples.map((x) => (
+                          <option key={x.name} value={x.name}>
+                            {x.summary || x.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     {body.content.length > 1 ? (
                       <select
                         aria-label="Content type"
@@ -369,7 +466,30 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         </div>
         )}
 
-        <CodeCard header={<Tabs items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={lang} onChange={setLang} label="Language" />} code={snippet} />
+        {isWebhook ? (
+          payloadVariant && (
+            <CodeCard
+              header={
+                <>
+                  <span className="code-title">Example payload</span>
+                  {payload && payload.length > 1 && (
+                    <select className="code-select" aria-label="Example" value={payloadVariant.name} onChange={(e) => setPayloadName(e.target.value)}>
+                      {payload.map((v) => (
+                        <option key={v.name} value={v.name}>
+                          {v.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </>
+              }
+              code={payloadVariant.code}
+              json={payloadVariant.json}
+            />
+          )
+        ) : (
+          <CodeCard header={<Tabs items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={lang} onChange={setLang} label="Language" />} code={snippet} />
+        )}
 
         {live.kind === 'error' && (
           <div className="live-error" role="alert">
@@ -412,11 +532,20 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               />
             );
           })()
-        ) : example ? (
+        ) : example && variant ? (
           <CodeCard
             header={
               <>
                 <span className="code-title">Example response</span>
+                {example.variants.length > 1 && (
+                  <select className="code-select" aria-label="Example" value={variant.name} onChange={(e) => setExampleName(e.target.value)}>
+                    {example.variants.map((v) => (
+                      <option key={v.name} value={v.name}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <Tabs
                   items={examples.map((e) => ({
                     id: e.status,
@@ -428,8 +557,8 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 />
               </>
             }
-            code={example.code}
-            json={example.json}
+            code={variant.code}
+            json={variant.json}
           />
         ) : null}
       </aside>

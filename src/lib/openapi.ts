@@ -18,10 +18,31 @@ export interface Param {
   example?: unknown;
 }
 
+export interface NamedExample {
+  name: string;
+  summary?: string;
+  description?: string;
+  value: unknown;
+}
+
 export interface Media {
   contentType: string;
   schema?: Schema;
+  /** The single example, or the first named one. */
   example?: unknown;
+  /** Named examples (`examples` in the spec); empty when there are none. */
+  examples: NamedExample[];
+}
+
+export interface Callback {
+  name: string;
+  /** Runtime expression for the URL the API calls, e.g. `{$request.body#/callbackUrl}`. */
+  expression: string;
+  method: HttpMethod;
+  summary?: string;
+  description?: string;
+  requestBody?: RequestBody;
+  responses: ResponseDef[];
 }
 
 export interface ResponseDef {
@@ -47,6 +68,8 @@ export interface SecurityScheme {
 
 export interface Operation {
   id: string;
+  /** A `webhook` is a request the API sends to you; it is documented but cannot be tried. */
+  kind: 'operation' | 'webhook';
   method: HttpMethod;
   path: string;
   operationId?: string;
@@ -57,6 +80,7 @@ export interface Operation {
   parameters: Param[];
   requestBody?: RequestBody;
   responses: ResponseDef[];
+  callbacks: Callback[];
   /** Alternative requirements; each lists the scheme keys that must all be present. Empty = public. */
   security: string[][];
 }
@@ -184,13 +208,55 @@ function dereference(doc: any): any {
 function toMedia(content: any): Media[] {
   if (!content || typeof content !== 'object') return [];
   return Object.entries<any>(content).map(([contentType, media]) => {
-    let example = media?.example;
-    if (example === undefined && media?.examples && typeof media.examples === 'object') {
-      const first: any = Object.values(media.examples)[0];
-      example = first?.value;
+    const examples: NamedExample[] = [];
+    if (media?.examples && typeof media.examples === 'object' && !Array.isArray(media.examples)) {
+      for (const [name, ex] of Object.entries<any>(media.examples)) {
+        // `externalValue` examples live at another URL and are not fetched.
+        if (ex && typeof ex === 'object' && 'value' in ex) {
+          examples.push({ name, summary: ex.summary, description: ex.description, value: ex.value });
+        }
+      }
     }
-    return { contentType, schema: media?.schema, example };
+    return { contentType, schema: media?.schema, example: media?.example ?? examples[0]?.value, examples };
   });
+}
+
+function toRequestBody(body: any): RequestBody | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  return { required: Boolean(body.required), description: body.description, content: toMedia(body.content) };
+}
+
+function toResponses(responses: any): ResponseDef[] {
+  return Object.entries<any>(responses ?? {}).map(([status, r]) => ({
+    status,
+    description: r?.description,
+    content: toMedia(r?.content),
+  }));
+}
+
+/** Callbacks are requests the API sends back to a URL the caller supplied. */
+function toCallbacks(callbacks: any): Callback[] {
+  const out: Callback[] = [];
+  for (const [name, expressions] of Object.entries<any>(callbacks ?? {})) {
+    if (!expressions || typeof expressions !== 'object') continue;
+    for (const [expression, item] of Object.entries<any>(expressions)) {
+      if (!item || typeof item !== 'object') continue;
+      for (const method of METHODS) {
+        const op = item[method];
+        if (!op || typeof op !== 'object') continue;
+        out.push({
+          name,
+          expression,
+          method,
+          summary: op.summary,
+          description: op.description,
+          requestBody: toRequestBody(op.requestBody),
+          responses: toResponses(op.responses),
+        });
+      }
+    }
+  }
+  return out;
 }
 
 function toParams(list: any): Param[] {
@@ -230,50 +296,44 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
 
   const operations: Operation[] = [];
   const usedIds = new Set<string>();
+  const uniqueId = (wanted: string) => {
+    let id = slugify(wanted);
+    while (usedIds.has(id)) id += '-2';
+    usedIds.add(id);
+    return id;
+  };
 
-  for (const [path, item] of Object.entries<any>(doc.paths ?? {})) {
-    if (!item || typeof item !== 'object') continue;
+  const readItem = (path: string, item: any, kind: Operation['kind']) => {
+    if (!item || typeof item !== 'object') return;
     const shared = toParams(item.parameters);
     for (const method of METHODS) {
       const op = item[method];
       if (!op || typeof op !== 'object') continue;
-
       const own = toParams(op.parameters);
-      const parameters = [
-        ...shared.filter((s) => !own.some((o) => o.name === s.name && o.in === s.in)),
-        ...own,
-      ];
-
-      let id = slugify(op.operationId ?? `${method}-${path}`);
-      while (usedIds.has(id)) id += '-2';
-      usedIds.add(id);
-
+      const parameters = [...shared.filter((s) => !own.some((o) => o.name === s.name && o.in === s.in)), ...own];
+      const fallbackTag = kind === 'webhook' ? 'Webhooks' : 'General';
       operations.push({
-        id,
+        id: uniqueId(op.operationId ?? `${kind === 'webhook' ? 'webhook-' : ''}${method}-${path}`),
+        kind,
         method,
         path,
         operationId: op.operationId,
         summary: op.summary,
         description: op.description,
-        tags: Array.isArray(op.tags) && op.tags.length ? op.tags.map(String) : ['General'],
+        tags: Array.isArray(op.tags) && op.tags.length ? op.tags.map(String) : [fallbackTag],
         deprecated: Boolean(op.deprecated),
         parameters,
-        requestBody: op.requestBody
-          ? {
-              required: Boolean(op.requestBody.required),
-              description: op.requestBody.description,
-              content: toMedia(op.requestBody.content),
-            }
-          : undefined,
-        responses: Object.entries<any>(op.responses ?? {}).map(([status, r]) => ({
-          status,
-          description: r?.description,
-          content: toMedia(r?.content),
-        })),
-        security: toSecurity(Array.isArray(op.security) ? op.security : defaultSecurity),
+        requestBody: toRequestBody(op.requestBody),
+        responses: toResponses(op.responses),
+        callbacks: toCallbacks(op.callbacks),
+        // Webhooks are sent by the API, so the caller's credentials do not apply.
+        security: kind === 'webhook' ? [] : toSecurity(Array.isArray(op.security) ? op.security : defaultSecurity),
       });
     }
-  }
+  };
+
+  for (const [path, item] of Object.entries<any>(doc.paths ?? {})) readItem(path, item, 'operation');
+  for (const [name, item] of Object.entries<any>(doc.webhooks ?? {})) readItem(name, item, 'webhook');
 
   // Declared tags keep their order; undeclared ones follow in order of first use.
   const groups = new Map<string, TagGroup>();
@@ -282,9 +342,17 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
       groups.set(tag.name, { name: tag.name, slug: slugify(tag.name), description: tag.description, operations: [] });
     }
   }
-  for (const op of operations) {
-    const tag = op.tags[0];
-    if (!groups.has(tag)) groups.set(tag, { name: tag, slug: slugify(tag), operations: [] });
+  // Webhooks get a group of their own, after the endpoints.
+  for (const op of [...operations.filter((o) => o.kind === 'operation'), ...operations.filter((o) => o.kind === 'webhook')]) {
+    const tag = op.kind === 'webhook' ? 'Webhooks' : op.tags[0];
+    if (!groups.has(tag)) {
+      groups.set(tag, {
+        name: tag,
+        slug: slugify(tag),
+        description: op.kind === 'webhook' ? 'Requests this API sends to your server when something happens.' : undefined,
+        operations: [],
+      });
+    }
     groups.get(tag)!.operations.push(op);
   }
 

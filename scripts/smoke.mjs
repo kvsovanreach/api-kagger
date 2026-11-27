@@ -78,6 +78,21 @@ check('search jumps to the endpoint', true);
 await page.locator('#op-createreservation .expander').first().click();
 check('nested schema shows variants', (await page.locator('#op-createreservation .variant-tab').count()) === 2);
 
+// Named examples and callbacks.
+await page.selectOption('#op-createreservation .example-select', 'invoice');
+check('picking a named example fills the body', (await page.inputValue('#createreservation-body')).includes('"purchase_order": "PO-7731"'));
+await page.locator('#op-createreservation .response-head', { hasText: 'reservationConfirmed' }).click();
+check('callbacks show their payload', (await page.locator('#op-createreservation .callback-body .field-name').allTextContents()).join(',') === 'event,reservation');
+
+// Webhooks (OpenAPI 3.1) are documented but cannot be tried.
+await page.goto(`${base}?spec=/tests/fixtures/openapi31.yaml`);
+await page.waitForSelector('.intro h1');
+check('webhooks get their own group', (await page.locator('.nav-group-title').allTextContents()).join(',') === 'General,Webhooks');
+check('webhooks have no console but show a payload', (await page.locator('#op-orderpaidwebhook .console').count()) === 0 && (await page.textContent('#op-orderpaidwebhook .code-title')) === 'Example payload');
+await page.selectOption('#op-subscribe .code-select', 'refunded');
+check('response examples can be switched', (await page.textContent('#op-subscribe .code-card:last-child .code-body')).includes('order.refunded'));
+await shot(page, '8-webhooks');
+
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');
