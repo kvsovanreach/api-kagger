@@ -81,6 +81,10 @@ function kagger(config = {}) {
       if (typeof next === 'function') return next();
       send(req, res, 404, 'text/plain; charset=utf-8', 'Not found');
     };
+    const fail = (err) => {
+      if (typeof next === 'function') return next(err);
+      send(req, res, 500, 'text/plain; charset=utf-8', err?.message ?? 'Internal error');
+    };
     if (req.method !== 'GET' && req.method !== 'HEAD') return pass();
 
     // Express and Connect strip the mount path and expose it as `baseUrl`;
@@ -108,13 +112,17 @@ function kagger(config = {}) {
         return send(req, res, 200, ASSET_TYPES[pathname], readAsset(pathname.slice(1)));
       }
       if (pathname === '/openapi.json' && spec !== undefined) {
-        const document = typeof spec === 'function' ? spec(req) : spec;
-        const body = typeof document === 'string' ? document : JSON.stringify(document);
-        return send(req, res, 200, 'application/json; charset=utf-8', body);
+        // The spec may be a value, a function, or a function returning a promise.
+        return Promise.resolve()
+          .then(() => (typeof spec === 'function' ? spec(req) : spec))
+          .then((document) => {
+            const body = typeof document === 'string' ? document : JSON.stringify(document);
+            send(req, res, 200, 'application/json; charset=utf-8', body);
+          })
+          .catch(fail);
       }
     } catch (err) {
-      if (typeof next === 'function') return next(err);
-      return send(req, res, 500, 'text/plain; charset=utf-8', err.message);
+      return fail(err);
     }
     return pass();
   };

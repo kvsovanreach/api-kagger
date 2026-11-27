@@ -1,0 +1,11 @@
+type: object
+properties:
+  id:
+    $ref: './pet.yaml#/Id'
+  name:
+    type: string
+    example: Sam
+  pets:
+    type: array
+    items:
+      $ref: './pet.yaml#/Pet'

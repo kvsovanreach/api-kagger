@@ -5,7 +5,7 @@ import { FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } fro
 import { Markdown } from './components/Markdown';
 import { OperationView } from './components/OperationView';
 import { Sidebar } from './components/Sidebar';
-import { buildModel, fetchSpec, parseSpec, type ApiModel } from './lib/openapi';
+import { fetchSpec, loadModel, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
 
@@ -98,7 +98,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         }
         const text = source.kind === 'url' ? await fetchSpec(source.url) : source.text;
         const base = source.kind === 'url' ? new URL(source.url, location.href).href : location.href;
-        const model = buildModel(parseSpec(text), base);
+        const model = await loadModel(text, base);
         if (cancelled) return;
         const preferred = optionsRef.current.defaultServer;
         let index = 0;

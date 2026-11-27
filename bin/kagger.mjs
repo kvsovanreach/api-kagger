@@ -3,8 +3,11 @@
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import YAML from 'yaml';
 import adapter from '../adapters/node/index.cjs';
+import { bundleExternalRefs } from '../shared/external-refs.mjs';
 
 const { kagger, renderHtml, readAsset } = adapter;
 
@@ -63,37 +66,47 @@ function parse(argv) {
   }
 }
 
-async function loadSpec(location) {
-  if (/^https?:\/\//i.test(location)) {
-    const res = await fetch(location).catch(() => {
-      throw new UsageError(`Could not reach ${location}.`);
-    });
-    if (!res.ok) throw new UsageError(`Loading ${location} failed with ${res.status} ${res.statusText}.`);
-    return res.text();
-  }
-  try {
-    return await readFile(resolve(location), 'utf8');
-  } catch {
-    throw new UsageError(`Could not read the spec file "${location}".`);
-  }
+const isUrl = (location) => /^https?:\/\//i.test(location);
+
+async function readText(url) {
+  if (url.startsWith('file:')) return readFile(fileURLToPath(url), 'utf8');
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return res.text();
 }
 
-/** A light sanity check so obviously wrong input fails here rather than in the browser. */
-function describeSpec(text) {
+function parseText(text) {
   const trimmed = text.trim();
-  if (!trimmed) throw new UsageError('The spec is empty.');
-  let json;
-  if (trimmed.startsWith('{')) {
-    try {
-      json = JSON.parse(trimmed);
-    } catch (err) {
-      throw new UsageError(`The spec is not valid JSON: ${err.message}`);
-    }
+  return trimmed.startsWith('{') || trimmed.startsWith('[') ? JSON.parse(trimmed) : YAML.parse(trimmed);
+}
+
+/**
+ * Reads the spec and pulls in every file or URL it references, so the result
+ * is one self-contained document.
+ */
+async function loadDocument(location) {
+  const base = isUrl(location) ? location : pathToFileURL(resolve(location)).href;
+  let text;
+  try {
+    text = await readText(base);
+  } catch (err) {
+    throw new UsageError(
+      isUrl(location) ? `Could not load ${location} (${err.message}).` : `Could not read the spec file "${location}".`,
+    );
   }
-  const title = json ? json.info?.title : /^\s{2,}title:\s*["']?(.+?)["']?\s*$/m.exec(trimmed)?.[1];
-  const looksRight = json ? Boolean(json.openapi || json.swagger) : /^(openapi|swagger)\s*:/m.test(trimmed);
-  if (!looksRight) throw new UsageError('That does not look like an OpenAPI document (no "openapi" field).');
-  return { title: title || 'API', document: json ?? text };
+  if (!text.trim()) throw new UsageError('The spec is empty.');
+  let document;
+  try {
+    document = parseText(text);
+  } catch (err) {
+    throw new UsageError(`The spec is not valid JSON or YAML: ${err.message}`);
+  }
+  if (!document || typeof document !== 'object' || !(document.openapi || document.swagger)) {
+    throw new UsageError('That does not look like an OpenAPI document (no "openapi" field).');
+  }
+  const { documents, problems } = await bundleExternalRefs(document, base, { fetchText: readText, parse: parseText });
+  for (const problem of problems) console.warn(`warning: ${problem}`);
+  return { title: document.info?.title || 'API', document, externalDocuments: documents.length };
 }
 
 function mountOptions(values) {
@@ -112,7 +125,7 @@ function mountOptions(values) {
 }
 
 async function build(specLocation, values) {
-  const { title, document } = describeSpec(await loadSpec(specLocation));
+  const { title, document, externalDocuments } = await loadDocument(specLocation);
   const out = resolve(values.out);
   const js = readAsset('kagger.js');
   const css = readAsset('kagger.css');
@@ -131,25 +144,20 @@ async function build(specLocation, values) {
     await writeFile(join(out, 'kagger.css'), css);
     written.push('kagger.js', 'kagger.css');
   }
-  console.log(`Built docs for "${title}" in ${out}\n  ${written.join('\n  ')}`);
+  const bundled = externalDocuments ? ` (bundled ${externalDocuments} referenced ${externalDocuments === 1 ? 'file' : 'files'})` : '';
+  console.log(`Built docs for "${title}"${bundled} in ${out}\n  ${written.join('\n  ')}`);
 }
 
 async function serve(specLocation, values) {
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be a number between 0 and 65535.');
-  const { title } = describeSpec(await loadSpec(specLocation));
+  const { title } = await loadDocument(specLocation);
   const handler = kagger({
     ...mountOptions(values),
     pageTitle: values['page-title'] ?? `${title} reference`,
-    // Re-read on every request so edits show up on refresh.
-    spec: () => loadSpecSync(specLocation),
+    // Re-read on every request so edits (to the spec or the files it references) show up on refresh.
+    spec: async () => (await loadDocument(specLocation)).document,
   });
-  const isUrl = /^https?:\/\//i.test(specLocation);
-  let latest = await loadSpec(specLocation);
-  function loadSpecSync() {
-    if (!isUrl) loadSpec(specLocation).then((text) => (latest = text), () => {});
-    return latest;
-  }
   const server = createServer(handler);
   server.on('error', (err) => {
     console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use. Pick another with --port.` : err.message);

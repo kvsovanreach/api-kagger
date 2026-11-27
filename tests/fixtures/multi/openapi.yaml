@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: Multi-file API
+  version: 1.0.0
+servers:
+  - url: https://multi.example
+paths:
+  /pets:
+    $ref: './paths/pets.yaml'
+  /owners/{ownerId}:
+    get:
+      operationId: getOwner
+      summary: Get an owner
+      parameters:
+        - $ref: './schemas/common.yaml#/parameters/OwnerId'
+      responses:
+        '200':
+          description: The owner.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/owner.yaml'
+        '404':
+          description: Missing.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/missing.yaml#/Nope'

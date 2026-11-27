@@ -3,10 +3,11 @@ import type { KaggerOptions } from '../../dist/types/kagger';
 
 export interface KaggerMiddlewareOptions extends Omit<KaggerOptions, 'spec'> {
   /**
-   * The OpenAPI document, or a function returning it (called per request, so
-   * it can be generated lazily). Served at `<mount>/openapi.json`.
+   * The OpenAPI document, or a function returning it or a promise for it
+   * (called per request, so it can be generated lazily). Served at
+   * `<mount>/openapi.json`.
    */
-  spec?: object | string | ((req: IncomingMessage) => object | string);
+  spec?: object | string | ((req: IncomingMessage) => object | string | Promise<object | string>);
   /** Where the docs live when used with plain `http` (Express and Connect set this themselves). */
   basePath?: string;
   /** Load `kagger.js` and `kagger.css` from this URL instead of serving the bundled copies. */

@@ -53,7 +53,8 @@ kagger build openapi.yaml --single-file  # everything in one index.html
 kagger serve openapi.yaml              # local preview; edits to the file show on refresh
 ```
 
-The spec is inlined into the page, so the output also works when opened straight from disk.
+The spec is inlined into the page, together with any files it references, so the output also works
+when opened straight from disk.
 `--title`, `--logo`, `--accent`, `--theme`, `--server` and `--no-try-it` customise it; run
 `kagger --help` for the full list. From a checkout, run it as `node bin/kagger.mjs`.
 
@@ -133,5 +134,6 @@ npm run test:cli     # command-line tests (after a build, needs Chrome)
 
 ## Status
 
-Kagger reads OpenAPI 3.x and Swagger 2.0 (converted on load). The package is not published to npm
+Kagger reads OpenAPI 3.x and Swagger 2.0 (converted on load), including specs split across files
+or URLs with external `$ref`s. The package is not published to npm
 yet; build it from this repository.

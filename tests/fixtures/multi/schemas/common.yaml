@@ -1,0 +1,7 @@
+parameters:
+  OwnerId:
+    name: ownerId
+    in: path
+    required: true
+    schema:
+      $ref: './pet.yaml#/Id'

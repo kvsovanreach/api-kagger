@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import { bundleExternalRefs } from '../../shared/external-refs.mjs';
 import { convertSwagger2 } from './swagger2';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -92,12 +93,17 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, '')
     .toLowerCase() || 'x';
 
-export function parseSpec(text: string): any {
+/** Parses JSON or YAML text without checking what kind of document it is. */
+export function parseText(text: string): any {
   const trimmed = text.trim();
-  if (!trimmed) throw new Error('The document is empty.');
+  return trimmed.startsWith('{') || trimmed.startsWith('[') ? JSON.parse(trimmed) : YAML.parse(trimmed);
+}
+
+export function parseSpec(text: string): any {
+  if (!text.trim()) throw new Error('The document is empty.');
   let doc: any;
   try {
-    doc = trimmed.startsWith('{') ? JSON.parse(trimmed) : YAML.parse(trimmed);
+    doc = parseText(text);
   } catch (err) {
     throw new Error(`Could not parse the document as JSON or YAML: ${(err as Error).message}`);
   }
@@ -300,6 +306,20 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
       description: s?.description,
     })),
   };
+}
+
+/**
+ * Parses a spec and loads any documents it references in other files or at
+ * other URLs, resolved relative to `baseUrl`.
+ */
+export async function loadModel(
+  text: string,
+  baseUrl: string,
+  fetchText: (url: string) => Promise<string> = fetchSpec,
+): Promise<ApiModel> {
+  const doc = parseSpec(text);
+  await bundleExternalRefs(doc, baseUrl, { fetchText, parse: parseText });
+  return buildModel(doc, baseUrl);
 }
 
 export async function fetchSpec(url: string): Promise<string> {

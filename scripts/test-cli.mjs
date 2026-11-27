@@ -55,6 +55,12 @@ res = await run('build', 'api.json', '-o', 'json-site');
 page = await renders(pathToFileURL(join(tmp, 'json-site/index.html')).href);
 check('JSON specs build and titles cannot break the page', res.code === 0 && page.title === 'JSON </script> API');
 
+// a spec split across files is bundled into the page
+res = await run('build', join(root, 'tests/fixtures/multi/openapi.yaml'), '-o', 'multi');
+check('build bundles referenced files and warns about missing ones', res.code === 0 && res.stdout.includes('bundled 4 referenced files') && res.stderr.includes('missing.yaml'));
+page = await renders(pathToFileURL(join(tmp, 'multi/index.html')).href);
+check('multi-file spec renders from file://', page.title === 'Multi-file API' && page.ops === 2 && page.errors.length === 0, JSON.stringify(page));
+
 // errors
 res = await run('build', 'missing.yaml');
 check('a missing file is a usage error', res.code === 2 && res.stderr.includes('Could not read'));

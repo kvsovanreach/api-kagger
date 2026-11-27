@@ -56,13 +56,13 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
 
 // ── Plain http with basePath ──
 {
-  const handler = kagger({ spec: () => document, basePath: '/api/docs' });
+  const handler = kagger({ spec: async () => document, basePath: '/api/docs' });
   const server = await listen(handler);
   let res = await fetch(`${server.url}/api/docs`);
   const html = await res.text();
   check('http: serves the page under basePath', res.status === 200 && html.includes('src="/api/docs/kagger.js"'));
   res = await fetch(`${server.url}/api/docs/openapi.json`);
-  check('http: spec can be a function', res.status === 200 && (await res.json()).openapi === '3.0.3');
+  check('http: spec can be an async function', res.status === 200 && (await res.json()).openapi === '3.0.3');
   res = await fetch(`${server.url}/elsewhere`);
   check('http: paths outside basePath return 404', res.status === 404);
   res = await fetch(`${server.url}/api/docs`, { method: 'HEAD' });
