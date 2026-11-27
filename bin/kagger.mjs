@@ -18,6 +18,7 @@ Usage
   kagger serve <spec> [options]    Preview the docs on a local server
   kagger lint <spec> [options]     Report gaps that make the docs worse
   kagger mock <spec> [options]     Serve example responses from the spec
+  kagger diff <old> <new> [options]  List what changed between two versions
 
 <spec> is a path or URL to an OpenAPI document (JSON or YAML).
 
@@ -37,6 +38,10 @@ Lint options
       --fail-on <level>  Exit with status 1 at this level or worse: error (default),
                          warning, info or never
       --format <name>    text (default) or json
+
+Diff options
+      --format <name>    text (default), markdown (a changelog entry) or json
+      --fail-on-breaking Exit with status 1 when a change would break clients
 
 Appearance (build and serve)
       --title <text>     Name shown in the top bar
@@ -73,6 +78,7 @@ function parse(argv) {
         'no-try-it': { type: 'boolean', default: false },
         'fail-on': { type: 'string', default: 'error' },
         mock: { type: 'boolean', default: false },
+        'fail-on-breaking': { type: 'boolean', default: false },
         delay: { type: 'string', default: '0' },
         format: { type: 'string', default: 'text' },
         help: { type: 'boolean', short: 'h', default: false },
@@ -277,7 +283,23 @@ async function lint(specLocation, values) {
   if (failing.some((level) => report.counts[level] > 0)) process.exitCode = 1;
 }
 
-const COMMANDS = { build, serve, lint, mock };
+async function diff(oldLocation, newLocation, values) {
+  if (!['text', 'markdown', 'json'].includes(values.format)) throw new UsageError('--format must be text, markdown or json.');
+  const core = await loadCore();
+  const model = async (location) => core.buildModel(core.parseSpec(JSON.stringify((await loadDocument(location)).document)), 'http://localhost/');
+  const report = core.diffModels(await model(oldLocation), await model(newLocation));
+
+  if (values.format === 'json') console.log(JSON.stringify(report, null, 2));
+  else if (values.format === 'markdown') process.stdout.write(core.renderChangelog(report));
+  else {
+    const mark = { breaking: 'BREAKING  ', deprecated: 'deprecated', changed: 'changed   ', added: 'added     ' };
+    for (const change of report.changes) console.log(`${mark[change.kind]}  ${change.where}\n            ${change.message}`);
+    console.log(`${report.changes.length ? '\n' : ''}${report.from || '?'} → ${report.to || '?'}: ${core.summarizeDiff(report.counts)}`);
+  }
+  if (values['fail-on-breaking'] && report.counts.breaking) process.exitCode = 1;
+}
+
+const COMMANDS = { build, serve, lint, mock, diff };
 
 async function main() {
   const { values, positionals } = parse(process.argv.slice(2));
@@ -289,6 +311,10 @@ async function main() {
   if (values.help || !command) return console.log(HELP);
   if (!COMMANDS[command]) throw new UsageError(`Unknown command "${command}".`);
   if (!spec) throw new UsageError(`Tell me which spec to ${command}: kagger ${command} openapi.yaml`);
+  if (command === 'diff') {
+    if (extra.length !== 1) throw new UsageError('diff needs two specs: kagger diff old.yaml new.yaml');
+    return diff(spec, extra[0], values);
+  }
   if (extra.length) throw new UsageError(`Unexpected argument "${extra[0]}".`);
   await COMMANDS[command](spec, values);
 }

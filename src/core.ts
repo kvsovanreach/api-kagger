@@ -4,6 +4,7 @@
  * the app. Built to dist/node/core.mjs.
  */
 export { bundleExternalRefs } from '../shared/external-refs.mjs';
+export { diffModels, renderChangelog, summarizeDiff, type Change, type DiffReport } from './lib/diff';
 export { exampleFromSchema } from './lib/example';
 export { lintSpec, summarize, type LintIssue, type LintReport, type Severity } from './lib/lint';
 export { mockResponse, type MockRequest, type MockResponse } from './lib/mock';

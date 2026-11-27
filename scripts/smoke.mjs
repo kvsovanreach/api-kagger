@@ -443,6 +443,15 @@ await page.locator('.lint-where', { hasText: 'schema InvoicePayment' }).click();
 await page.waitForTimeout(700);
 check('an issue links to its section', (await page.evaluate(() => location.hash)) === '#schema-invoicepayment' && (await page.locator('.dialog').count()) === 0);
 
+// What changed since the previous version.
+await page.goto(`${base}?previous=/tests/fixtures/sample-previous.yaml`);
+await page.waitForSelector('[data-testid="changes"]');
+const changesText = await page.textContent('[data-testid="changes"]');
+check('the page compares with a previous version', changesText.includes('What changed since 1.3.0') && changesText.includes('Endpoint removed') && changesText.includes('guests is now required') && (await page.getAttribute('[data-testid="changes"]', 'open')) !== null, changesText.slice(0, 120));
+await page.locator('[data-testid="changes"] a.lint-where', { hasText: 'POST /campsites/{campsiteId}/photo' }).click();
+await page.waitForTimeout(700);
+check('a change links to its endpoint', (await page.evaluate(() => location.hash)) === '#op-uploadcampsitephoto');
+
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');

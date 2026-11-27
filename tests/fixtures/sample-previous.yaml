@@ -1,0 +1,603 @@
+openapi: 3.0.3
+info:
+  title: Trailhead API
+  version: 1.3.0
+  description: |
+    Trailhead lets you browse campsites and manage reservations for a network of parks.
+
+    This is the sample spec bundled with **Kagger**. Use **Open spec** in the top bar to load your own
+    OpenAPI 3 document from a URL, a file, or pasted text.
+
+    ## Getting started
+
+    - Reading campsites is public and needs no credentials.
+    - Reservation endpoints need a bearer token. With the local mock server, any token works: click **Authorize** and enter something like `demo-token`.
+    - Lists are paginated with a `cursor` and return `next_cursor` when more results exist.
+servers:
+  - url: /mock/v1
+    description: Local mock (dev server only)
+  - url: https://api.trailhead.example/v1
+    description: Production
+tags:
+  - name: Campsites
+    description: Browse the places you can stay.
+  - name: Reservations
+    description: Create and manage bookings for the authenticated guest.
+  - name: Guests
+    description: Profile information for the current guest.
+security:
+  - bearerAuth: []
+paths:
+  /campsites:
+    get:
+      tags: [Campsites]
+      operationId: listCampsites
+      summary: List campsites
+      description: Returns campsites, optionally filtered by region and kind.
+      security: []
+      parameters:
+        - name: region
+          in: query
+          description: Only return campsites in this region.
+          schema:
+            $ref: '#/components/schemas/Region'
+        - name: kind
+          in: query
+          description: Only return campsites of this kind.
+          schema:
+            $ref: '#/components/schemas/CampsiteKind'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of campsites.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampsiteList'
+  /campsites/{campsiteId}:
+    get:
+      tags: [Campsites]
+      operationId: getCampsite
+      summary: Get a campsite
+      description: Returns a single campsite by its identifier.
+      security: []
+      parameters:
+        - name: campsiteId
+          in: path
+          required: true
+          description: Identifier of the campsite.
+          schema:
+            type: string
+          example: cs_pine_ridge
+      responses:
+        '200':
+          description: The campsite.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campsite'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /reservations:
+    get:
+      tags: [Reservations]
+      operationId: listReservations
+      summary: List reservations
+      description: Returns the authenticated guest's reservations, newest first.
+      parameters:
+        - name: status
+          in: query
+          description: Filter by reservation status.
+          schema:
+            $ref: '#/components/schemas/ReservationStatus'
+        - name: from
+          in: query
+          description: Only reservations that check in on or after this date.
+          schema:
+            type: string
+            format: date
+        - name: created_after
+          in: query
+          description: Only reservations created after this moment.
+          schema:
+            type: string
+            format: date-time
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of reservations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Reservations]
+      operationId: createReservation
+      summary: Create a reservation
+      description: |
+        Books a campsite for a date range. The reservation starts as `pending` and becomes
+        `confirmed` once payment settles.
+
+        Send an `Idempotency-Key` header to safely retry the request.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: A unique value used to de-duplicate retried requests.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationCreate'
+            examples:
+              card:
+                summary: Pay by card
+                value:
+                  campsite_id: cs_pine_ridge
+                  check_in: '2026-07-03'
+                  check_out: '2026-07-06'
+                  guests: 3
+                  notes: Arriving late, around 9pm.
+                  payment:
+                    type: card
+                    token: tok_4f9a21
+              invoice:
+                summary: Pay by invoice
+                value:
+                  campsite_id: cs_lakeshore
+                  check_in: '2026-08-10'
+                  check_out: '2026-08-12'
+                  guests: 5
+                  callback_url: https://example.com/hooks/trailhead
+                  payment:
+                    type: invoice
+                    billing_email: accounts@example.com
+                    purchase_order: PO-7731
+      callbacks:
+        reservationConfirmed:
+          '{$request.body#/callback_url}':
+            post:
+              summary: Sent once payment settles and the reservation is confirmed.
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [event, reservation]
+                      properties:
+                        event:
+                          type: string
+                          enum: [reservation.confirmed]
+                        reservation:
+                          $ref: '#/components/schemas/Reservation'
+              responses:
+                '204':
+                  description: Acknowledge the event. Anything else is retried for up to 24 hours.
+      responses:
+        '201':
+          description: The reservation was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: The request body failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: invalid_request
+                  message: campsite_id is required.
+  /reservations/{reservationId}:
+    parameters:
+      - name: reservationId
+        in: path
+        required: true
+        description: Identifier of the reservation.
+        schema:
+          type: string
+        example: rs_1001
+    get:
+      tags: [Reservations]
+      operationId: getReservation
+      summary: Get a reservation
+      responses:
+        '200':
+          description: The reservation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Reservations]
+      operationId: updateReservation
+      summary: Update a reservation
+      description: Changes the dates or party size. Only `pending` and `confirmed` reservations can be updated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationUpdate'
+      responses:
+        '200':
+          description: The updated reservation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Reservations]
+      operationId: cancelReservation
+      summary: Cancel a reservation
+      description: Cancels the reservation and releases the campsite. This cannot be undone.
+      responses:
+        '204':
+          description: The reservation was cancelled.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /reservations/{reservationId}/receipt:
+    get:
+      tags: [Reservations]
+      operationId: downloadReceipt
+      summary: Download a receipt
+      description: Returns the receipt for a reservation as a PDF file.
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          description: Identifier of the reservation.
+          schema:
+            type: string
+          example: rs_1001
+      responses:
+        '200':
+          description: The receipt.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /guests/me:
+    get:
+      tags: [Guests]
+      operationId: getCurrentGuest
+      summary: Get the current guest
+      description: Returns the profile of the guest the credentials belong to.
+      security:
+        - bearerAuth: []
+        - apiKey: []
+        - oauth: [guests:read]
+      responses:
+        '200':
+          description: The guest profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /guests/me/sessions:
+    delete:
+      tags: [Guests]
+      operationId: signOutEverywhere
+      summary: Sign out everywhere
+      responses:
+        '204':
+          description: Done.
+  /guests/me/export:
+    post:
+      tags: [Guests]
+      operationId: exportGuestData
+      summary: Export guest data
+      description: Starts an export of all data held about the guest. Replaced by the account dashboard.
+      responses:
+        '202':
+          description: The export was queued.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: A personal access token created in the Trailhead dashboard.
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: A server-to-server key. Never expose it in a browser.
+    oauth:
+      type: oauth2
+      description: Sign in as a guest. With the local mock server any client ID works.
+      flows:
+        authorizationCode:
+          authorizationUrl: /mock/v1/oauth/authorize
+          tokenUrl: /mock/v1/oauth/token
+          scopes:
+            guests:read: Read your guest profile
+            reservations:write: Create and change reservations
+        clientCredentials:
+          tokenUrl: /mock/v1/oauth/token
+          scopes:
+            guests:read: Read guest profiles
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of items to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` value from a previous page.
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: Credentials are missing or invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: unauthorized
+              message: Send a bearer token in the Authorization header.
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: not_found
+              message: No resource with that id.
+  schemas:
+    Region:
+      type: string
+      enum: [north, south, east, west]
+    CampsiteKind:
+      type: string
+      enum: [tent, rv, cabin]
+    ReservationStatus:
+      type: string
+      enum: [pending, confirmed, cancelled, completed]
+    Campsite:
+      type: object
+      required: [id, name, region, kind, capacity, price_per_night]
+      properties:
+        id:
+          type: string
+          description: Unique identifier.
+          example: cs_pine_ridge
+        name:
+          type: string
+          example: Pine Ridge
+        region:
+          $ref: '#/components/schemas/Region'
+        kind:
+          $ref: '#/components/schemas/CampsiteKind'
+        capacity:
+          type: integer
+          description: Maximum number of guests.
+          minimum: 1
+          example: 4
+        price_per_night:
+          type: number
+          format: float
+          description: Nightly price in USD.
+          example: 28.5
+        amenities:
+          type: array
+          description: What the site offers.
+          items:
+            type: string
+            enum: [water, power, showers, fire_ring, stove]
+          example: [water, fire_ring]
+        open:
+          type: boolean
+          description: Whether the site currently accepts reservations.
+          example: true
+    CampsiteList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Campsite'
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass as `cursor` to fetch the next page. `null` on the last page.
+          example: null
+    Reservation:
+      type: object
+      required: [id, campsite_id, check_in, check_out, guests, status]
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: rs_1001
+        campsite_id:
+          type: string
+          example: cs_pine_ridge
+        check_in:
+          type: string
+          format: date
+          example: '2026-07-03'
+        check_out:
+          type: string
+          format: date
+          example: '2026-07-06'
+        guests:
+          type: integer
+          minimum: 1
+          example: 3
+        status:
+          $ref: '#/components/schemas/ReservationStatus'
+        total:
+          type: number
+          description: Total price in USD.
+          example: 85.5
+        payment:
+          $ref: '#/components/schemas/PaymentMethod'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          example: '2026-05-12T10:24:00Z'
+    ReservationCreate:
+      type: object
+      required: [campsite_id, check_in, check_out]
+      properties:
+        campsite_id:
+          type: string
+          description: The campsite to book.
+          example: cs_pine_ridge
+        check_in:
+          type: string
+          format: date
+          description: First night of the stay.
+          example: '2026-07-03'
+        check_out:
+          type: string
+          format: date
+          description: Morning of departure.
+          example: '2026-07-06'
+        guests:
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 3
+        notes:
+          type: string
+          maxLength: 500
+          description: Anything the park staff should know.
+          example: Arriving late, around 9pm.
+        callback_url:
+          type: string
+          format: uri
+          description: Where to send the `reservationConfirmed` callback.
+        payment:
+          $ref: '#/components/schemas/PaymentMethod'
+    ReservationUpdate:
+      type: object
+      properties:
+        check_in:
+          type: string
+          format: date
+          example: '2026-07-04'
+        check_out:
+          type: string
+          format: date
+          example: '2026-07-07'
+        guests:
+          type: integer
+          minimum: 1
+          example: 2
+    PaymentMethod:
+      description: How the reservation is paid for.
+      oneOf:
+        - $ref: '#/components/schemas/CardPayment'
+        - $ref: '#/components/schemas/InvoicePayment'
+    CardPayment:
+      type: object
+      required: [type, token]
+      properties:
+        type:
+          type: string
+          enum: [card]
+        token:
+          type: string
+          description: A single-use card token from the payments SDK.
+          example: tok_4f9a21
+    InvoicePayment:
+      type: object
+      required: [type, billing_email]
+      properties:
+        type:
+          type: string
+          enum: [invoice]
+        billing_email:
+          type: string
+          format: email
+          example: accounts@example.com
+        purchase_order:
+          type: string
+          example: PO-7731
+    ReservationList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reservation'
+        next_cursor:
+          type: string
+          nullable: true
+          example: null
+    Guest:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          example: gs_42
+        name:
+          type: string
+          example: Robin Vale
+        email:
+          type: string
+          format: email
+          example: robin@example.com
+        member_since:
+          type: string
+          format: date
+          example: '2024-03-18'
+        referred_by:
+          $ref: '#/components/schemas/Guest'
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: A stable, machine-readable error code.
+              example: not_found
+            message:
+              type: string
+              description: A human-readable explanation.
+              example: No resource with that id.

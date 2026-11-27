@@ -76,6 +76,7 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
 - Webhooks and callbacks, documented alongside the endpoints that register them.
 - Full-text search (<kbd>⌘K</kbd> / <kbd>Ctrl K</kbd>) across endpoints, parameters, fields and schemas.
 - Copyable deep links to every endpoint, group and schema.
+- A "what changed" section comparing the spec with its previous version, breaking changes first.
 
 **Console**
 
@@ -166,6 +167,7 @@ behind it, so the console works straight away.
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.       |
 | `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.        |
 | `lint`          | `boolean`                     | `false`  | Show a spec health report in the introduction, for spec authors. |
+| `previous`      | `string \| object`            |          | The previous version of the spec (URL or document), to show what changed. |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `confirmRequests` | `false \| { methods?, servers? }` | DELETE asks | Which requests ask before sending; see [Confirmation prompts](#confirmation-prompts). |
@@ -261,6 +263,7 @@ kagger build openapi.yaml --single-file  # everything in one index.html
 kagger serve openapi.yaml                # local preview; edits to the file show on refresh
 kagger lint openapi.yaml                 # report gaps that make the docs worse
 kagger mock openapi.yaml                 # serve example responses, before the API exists
+kagger diff v1.yaml v2.yaml              # list what changed, breaking changes first
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
@@ -282,6 +285,20 @@ kagger lint openapi.yaml --format json      # machine-readable
 ```
 
 The same report is available in the page with the `lint` option; the standalone app turns it on.
+
+### Comparing versions
+
+`kagger diff old.yaml new.yaml` lists what changed between two versions of a spec, sorted into
+breaking, deprecated, changed and added. It judges requests and responses in opposite directions: a
+newly required request field breaks callers, and so does a removed response field.
+
+```sh
+kagger diff v1.yaml v2.yaml --fail-on-breaking   # exit status 1 for CI
+kagger diff v1.yaml v2.yaml --format markdown    # a changelog entry to paste
+```
+
+Pass the older spec as the `previous` option and the page shows the same comparison in its
+introduction, with each change linking to its endpoint.
 
 ### Mock server
 

@@ -11,6 +11,7 @@ import { LazyOperation } from './components/LazyOperation';
 import { SchemaSection } from './components/SchemaSection';
 import { SchemaLinks } from './components/SchemaView';
 import { Sidebar } from './components/Sidebar';
+import { CHANGE_HEADINGS, diffModels, summarizeDiff, type DiffReport } from './lib/diff';
 import { lintSpec, summarize, type LintReport } from './lib/lint';
 import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
@@ -204,6 +205,30 @@ export default function App({ options }: { options: KaggerOptions }) {
   }, [source]);
 
   const model = state.status === 'ready' ? state.model : null;
+
+  // Compare with the previous version, when one was given.
+  const [changes, setChanges] = useState<DiffReport | { error: string } | null>(null);
+  const previousKey = typeof options.previous === 'string' ? options.previous : options.previous ? JSON.stringify(options.previous) : '';
+  useEffect(() => {
+    setChanges(null);
+    if (!model || !previousKey) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const previous = optionsRef.current.previous!;
+        const isUrl = typeof previous === 'string' && !/^\s*[{\n]|^\s*(openapi|swagger)\s*:/.test(previous);
+        const text = isUrl ? await fetchSpec(previous) : typeof previous === 'string' ? previous : JSON.stringify(previous);
+        const base = isUrl ? new URL(previous, location.href).href : location.href;
+        const report = diffModels((await loadDocument(text, base)).model, model);
+        if (!cancelled) setChanges(report);
+      } catch (err) {
+        if (!cancelled) setChanges({ error: (err as Error).message });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [model, previousKey]);
   const report = state.status === 'ready' ? state.report : null;
 
   const navigate = useCallback((id: string) => {
@@ -627,6 +652,46 @@ export default function App({ options }: { options: KaggerOptions }) {
               </div>
               <h1>{model.title}</h1>
               <Markdown source={model.description} className="intro-desc" headingLevel={2} />
+              {changes && 'error' in changes && (
+                <p className="changes-error" role="status">
+                  The previous version could not be loaded for comparison: {changes.error}
+                </p>
+              )}
+              {changes && !('error' in changes) && (
+                <details className="changes" open={changes.counts.breaking > 0} data-testid="changes">
+                  <summary>
+                    <strong>
+                      What changed{changes.from ? ` since ${changes.from}` : ''}
+                    </strong>
+                    <span className={changes.counts.breaking ? 'changes-breaking' : ''}>{summarizeDiff(changes.counts)}</span>
+                  </summary>
+                  {(['breaking', 'deprecated', 'changed', 'added'] as const).map((kind) => {
+                    const group = changes.changes.filter((c) => c.kind === kind);
+                    if (!group.length) return null;
+                    return (
+                      <div key={kind} className={`lint-group changes-${kind}`}>
+                        <h3>
+                          {CHANGE_HEADINGS[kind]} <span>{group.length}</span>
+                        </h3>
+                        <ul>
+                          {group.map((change, i) => (
+                            <li key={i}>
+                              {change.sectionId ? (
+                                <a className="lint-where" href={`#${change.sectionId}`}>
+                                  {change.where}
+                                </a>
+                              ) : (
+                                <span className="lint-where">{change.where}</span>
+                              )}
+                              <span className="lint-message">{change.message.replace(/`/g, '')}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </details>
+              )}
             </section>
 
             {model.groups.map((group) => (

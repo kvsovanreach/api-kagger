@@ -73,6 +73,17 @@ check('lint exits 1 on errors and can print JSON, also for Swagger 2.0', res.cod
 res = await run('lint', sample, '--fail-on', 'sometimes');
 check('lint rejects a bad --fail-on', res.code === 2);
 
+// diff
+const previous = join(root, 'tests/fixtures/sample-previous.yaml');
+res = await run('diff', previous, sample);
+check('diff lists breaking changes first and summarizes', res.code === 0 && res.stdout.indexOf('BREAKING') < res.stdout.indexOf('added') && res.stdout.includes('Endpoint removed (Sign out everywhere)') && /1\.3\.0 → 1\.4\.0: \d+ breaking, 1 deprecated/.test(res.stdout), res.stdout.slice(-160));
+res = await run('diff', previous, sample, '--fail-on-breaking', '--format', 'markdown');
+check('diff --fail-on-breaking exits 1, and prints a Markdown changelog', res.code === 1 && res.stdout.startsWith('## 1.4.0 (since 1.3.0)') && res.stdout.includes('### Breaking changes'));
+res = await run('diff', sample, sample, '--fail-on-breaking');
+check('diff of a spec with itself finds nothing', res.code === 0 && res.stdout.includes('no changes'));
+res = await run('diff', sample);
+check('diff needs two specs', res.code === 2);
+
 // errors
 res = await run('build', 'missing.yaml');
 check('a missing file is a usage error', res.code === 2 && res.stderr.includes('Could not read'));

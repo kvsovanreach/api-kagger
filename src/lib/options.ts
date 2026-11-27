@@ -33,6 +33,12 @@ export interface KaggerOptions {
   /** Let visitors send requests from the page. Set to `false` for read-only docs. Default `true`. */
   tryIt?: boolean;
   /**
+   * The previous version of this API, as a URL or a document. When given, the
+   * introduction gains a "what changed" section comparing it with the current
+   * spec, with breaking changes first.
+   */
+  previous?: string | object;
+  /**
    * Show a "spec health" report in the introduction: missing descriptions,
    * undocumented responses and similar gaps. Meant for the people writing the
    * spec, so it is off by default.
