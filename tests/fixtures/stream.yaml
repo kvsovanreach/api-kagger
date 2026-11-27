@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+  title: Streaming API
+  version: 1.0.0
+servers:
+  - url: /mock/v1
+paths:
+  /events:
+    get:
+      operationId: watchAvailability
+      summary: Watch availability
+      description: A stream of availability changes, as Server-Sent Events.
+      parameters:
+        - name: count
+          in: query
+          description: How many events to send before the stream ends.
+          schema:
+            type: integer
+            default: 4
+      responses:
+        '200':
+          description: The event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string

@@ -46,6 +46,8 @@ export interface LiveResponse {
   blobUrl?: string;
   /** Suggested name when saving a non-text body. */
   filename?: string;
+  /** Set for responses read as a stream (events, line-delimited JSON). */
+  streamed?: boolean;
 }
 
 export interface FormField {
@@ -281,7 +283,19 @@ function withExtension(name: string | undefined, mime: string): string | undefin
   return extension && /^[a-z0-9]+$/i.test(extension) ? `${name}.${extension}` : name;
 }
 
-export async function sendRequest(req: BuiltRequest): Promise<LiveResponse> {
+/** Content types that arrive piece by piece and are worth showing as they come. */
+const STREAM_TYPE = /^text\/event-stream$|ndjson|jsonl|stream\+json|^application\/json-seq$/i;
+/** How much of a long stream is kept; the oldest text is dropped beyond this. */
+const STREAM_LIMIT = 500_000;
+
+export interface SendHooks {
+  /** Aborting stops the request; for a stream, what arrived so far is kept as the response. */
+  signal?: AbortSignal;
+  /** Called with the response so far each time a stream delivers more. */
+  onStream?: (partial: LiveResponse) => void;
+}
+
+export async function sendRequest(req: BuiltRequest, hooks: SendHooks = {}): Promise<LiveResponse> {
   const headers = { ...req.headers };
   let body: BodyInit | undefined = req.body;
 
@@ -304,15 +318,50 @@ export async function sendRequest(req: BuiltRequest): Promise<LiveResponse> {
   const started = performance.now();
   let res: Response;
   try {
-    res = await fetch(req.url, { method: req.method, headers, body });
-  } catch {
+    res = await fetch(req.url, { method: req.method, headers, body, signal: hooks.signal });
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw new Error('The request was stopped before a response arrived.');
     throw new Error(
       'The request never got a response. The server may be unreachable, or it may not allow cross-origin requests (CORS) from this page.',
     );
   }
-  const blob = await res.blob();
   const contentType = res.headers.get('content-type') ?? '';
   const mime = contentType.split(';')[0].trim();
+
+  // A stream is read as it arrives, so each event shows up without waiting for the end.
+  if (STREAM_TYPE.test(mime) && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    let received = 0;
+    const snapshot = (): LiveResponse => ({
+      status: res.status,
+      statusText: res.statusText,
+      ms: Math.round(performance.now() - started),
+      size: received,
+      contentType,
+      headers: [...res.headers.entries()],
+      kind: 'text',
+      body: text,
+      streamed: true,
+    });
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += value.byteLength;
+        text += decoder.decode(value, { stream: true });
+        if (text.length > STREAM_LIMIT) text = text.slice(text.indexOf('\n', text.length - STREAM_LIMIT) + 1);
+        hooks.onStream?.(snapshot());
+      }
+    } catch (err) {
+      // Stopped by the visitor: keep what arrived. Anything else is a real failure.
+      if ((err as Error).name !== 'AbortError') throw new Error(`The stream broke off: ${(err as Error).message}`);
+    }
+    return snapshot();
+  }
+
+  const blob = await res.blob();
   const base = {
     status: res.status,
     statusText: res.statusText,

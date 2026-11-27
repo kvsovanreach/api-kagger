@@ -227,6 +227,23 @@ function sampleApiMock() {
           return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: 3600, scope: form.get('scope') ?? '' });
         }
 
+        // A short Server-Sent Events stream, to try streaming responses.
+        if (resource === 'events' && method === 'GET') {
+          const count = Math.min(Number(url.searchParams.get('count') ?? 4), 50);
+          res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+          let sent = 0;
+          const timer = setInterval(() => {
+            sent++;
+            res.write(`event: availability\ndata: ${JSON.stringify({ campsite_id: campsites[sent % campsites.length].id, free: 5 - (sent % 5), n: sent })}\n\n`);
+            if (sent >= count) {
+              clearInterval(timer);
+              res.end();
+            }
+          }, 150);
+          req.on('close', () => clearInterval(timer));
+          return;
+        }
+
         // OpenID Connect discovery for the pretend provider above.
         if (resource === '.well-known' && id === 'openid-configuration') {
           return send(res, 200, {

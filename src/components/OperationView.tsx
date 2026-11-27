@@ -169,7 +169,7 @@ function ValidationNotice({ validation }: { validation: Validation }) {
 
 type Live =
   | { kind: 'idle' }
-  | { kind: 'loading' }
+  | { kind: 'loading'; partial?: LiveResponse }
   | { kind: 'done'; res: LiveResponse; fromHistory?: number; request?: BuiltRequest }
   | { kind: 'error'; message: string };
 
@@ -356,7 +356,10 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     setLive({ kind: 'loading' });
     try {
       // The in-browser mock answers from the spec; everything else goes to the network.
-      const res = mockSend ? await mockSend(request) : await sendRequest(request);
+      abort.current = new AbortController();
+      const res = mockSend
+        ? await mockSend(request)
+        : await sendRequest(request, { signal: abort.current.signal, onStream: (partial) => setLive({ kind: 'loading', partial }) });
       setLive({ kind: 'done', res, request });
       // Refresh the variables this endpoint is set to keep updated.
       if (captureRules.length && res.kind === 'text') {
@@ -378,6 +381,10 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
       setLive({ kind: 'error', message: (err as Error).message });
     }
   };
+
+  const abort = useRef<AbortController | null>(null);
+  // Leaving the page (or switching spec) must not leave a stream running.
+  useEffect(() => () => abort.current?.abort(), []);
 
   const reset = async () => {
     // Only worth asking when there is typed work to lose.
@@ -751,14 +758,32 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                     {t('Save…')}
                   </button>
                 )}
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={live.kind === 'loading'}
-                  data-testid={`send-${op.id}`}
-                >
-                  {live.kind === 'loading' ? t('Sending…') : t('Send request')}
-                </button>
+                {live.kind === 'loading' && live.partial ? (
+                  // Its own key, so React never turns this very element into the submit button
+                  // while the click that stopped the stream is still being handled.
+                  <button
+                    key="stop"
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      abort.current?.abort();
+                    }}
+                    data-testid={`stop-${op.id}`}
+                  >
+                    {t('Stop')}
+                  </button>
+                ) : (
+                  <button
+                    key="send"
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={live.kind === 'loading'}
+                    data-testid={`send-${op.id}`}
+                  >
+                    {live.kind === 'loading' ? t('Sending…') : t('Send request')}
+                  </button>
+                )}
               </div>
             </form>
           )}
@@ -799,7 +824,24 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
           </div>
         )}
 
-        {live.kind === 'done' ? (
+        {live.kind === 'loading' && live.partial && (
+          <CodeCard
+            header={
+              <div className="live-head" data-testid={`stream-${op.id}`}>
+                <span className={`status ${statusClass(live.partial.status)}`}>
+                  {live.partial.status} {live.partial.statusText}
+                </span>
+                <span className="live-meta live-streaming">
+                  {t('Streaming…')} {formatSize(live.partial.size)}
+                </span>
+              </div>
+            }
+            code={live.partial.body}
+            empty={t('Waiting for the first event…')}
+          />
+        )}
+
+        {live.kind === 'loading' && live.partial ? null : live.kind === 'done' ? (
           (() => {
             const { text, json } = prettyBody(live.res);
             return (

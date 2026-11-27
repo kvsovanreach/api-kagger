@@ -94,6 +94,7 @@ Boot, Go, Laravel and ASP.NET Core.
   completion (as you type a name, or <kbd>Ctrl Space</kbd>).
 - [Asks before anything that cannot be undone](#confirmation-prompts), such as sending a DELETE.
 - Image previews and downloads for binary responses.
+- Streaming responses (Server-Sent Events, line-delimited JSON) shown as they arrive, with Stop.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and the differences are listed.
 - Authorize with API keys, bearer and basic auth, or OAuth 2 (authorization code with PKCE,

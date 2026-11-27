@@ -498,6 +498,25 @@ await page.click('[data-testid="try-listcampsites"]');
 check('console buttons are translated too', (await page.textContent('[data-testid="send-listcampsites"]')) === 'ផ្ញើសំណើ');
 await shot(page, '10-khmer');
 
+// Streaming responses show each event as it arrives, and can be stopped.
+await page.goto(`${base}?spec=/tests/fixtures/stream.yaml`);
+await page.waitForSelector('.intro h1');
+await page.click('[data-testid="try-watchavailability"]');
+await page.click('[data-testid="send-watchavailability"]');
+await page.waitForFunction(() => /"n":1/.test(document.querySelector('[data-testid="stream-watchavailability"]')?.closest('.code-card')?.textContent ?? ''));
+const midway = await page.textContent('#op-watchavailability .code-card:last-child .code-body');
+check('events appear while the stream is still open', midway.includes('"n":1') && !midway.includes('"n":4') && (await page.locator('[data-testid="stop-watchavailability"]').count()) === 1, midway.replace(/\s+/g, ' ').slice(0, 80));
+await page.waitForSelector('[data-testid="live-watchavailability"]');
+check('the finished stream holds every event', (await page.textContent('#op-watchavailability .code-card:last-child .code-body')).includes('"n":4'));
+await page.fill('#watchavailability-query\\:count', '40');
+await page.click('[data-testid="send-watchavailability"]');
+await page.waitForSelector('[data-testid="stop-watchavailability"]');
+await page.waitForTimeout(500);
+await page.click('[data-testid="stop-watchavailability"]');
+await page.waitForSelector('[data-testid="live-watchavailability"]');
+const stopped = await page.textContent('#op-watchavailability .code-card:last-child .code-body');
+check('stopping keeps what arrived so far', stopped.includes('"n":1') && !stopped.includes('"n":40'));
+
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');

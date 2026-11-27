@@ -1591,6 +1591,21 @@ html.kagger-page body {
   background: var(--code-hover);
   text-decoration: none;
 }
+.live-streaming::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
 .live-headers {
   border-top: 1px solid var(--code-border);
   font-size: 12.5px;
