@@ -1043,7 +1043,9 @@ export default function App({ options }: { options: KaggerOptions }) {
                 </header>
                 {group.operations.map((op) => (
                   <LazyOperation
-                    key={op.id}
+                    // Keyed by spec as well, so loading another spec never inherits the console
+                    // state of a same-named endpoint from the previous one.
+                    key={`${specKey}:${op.id}`}
                     eager={!lazy || eagerIds.has(op.id)}
                     op={op}
                     serverUrl={env.url}
