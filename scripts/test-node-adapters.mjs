@@ -1,0 +1,84 @@
+// Tests the Node adapters against real servers. Usage: `npm run build:lib && npm run test:adapters`.
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import express from 'express';
+import { kagger, renderHtml } from 'api-kagger/express';
+
+const require = createRequire(import.meta.url);
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(Boolean(ok));
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+};
+const listen = (handler) =>
+  new Promise((resolve) => {
+    const server = createServer(handler).listen(0, '127.0.0.1', () =>
+      resolve({ url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() }),
+    );
+  });
+const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', version: '1' }, paths: {} };
+
+// ── Express ──
+{
+  const app = express();
+  app.use('/docs', kagger({ spec: document, title: 'Acme </script><b>', pageTitle: 'Acme <API>' }));
+  app.use('/ref', kagger({ url: '/static/openapi.yaml', tryIt: false }));
+  app.get('/health', (_req, res) => res.send('ok'));
+  const server = await listen(app);
+
+  let res = await fetch(`${server.url}/docs`);
+  let html = await res.text();
+  check('express: serves the page at the mount path', res.status === 200 && res.headers.get('content-type').startsWith('text/html'));
+  check('express: asset URLs are absolute to the mount', html.includes('href="/docs/kagger.css"') && html.includes('src="/docs/kagger.js"'));
+  check('express: spec option points the page at <mount>/openapi.json', html.includes('"url":"/docs/openapi.json"'));
+  check('express: options cannot break out of the script tag', !html.includes('</script><b>') && html.includes('\\u003c/script>'));
+  check('express: page title is HTML-escaped', html.includes('<title>Acme &lt;API&gt;</title>'));
+
+  res = await fetch(`${server.url}/docs/`);
+  check('express: trailing slash works too', res.status === 200);
+  res = await fetch(`${server.url}/docs/kagger.js`);
+  check('express: serves kagger.js', res.status === 200 && res.headers.get('content-type').startsWith('text/javascript') && (await res.text()).includes('Kagger'));
+  res = await fetch(`${server.url}/docs/kagger.css`);
+  check('express: serves kagger.css', res.status === 200 && res.headers.get('content-type').startsWith('text/css'));
+  res = await fetch(`${server.url}/docs/openapi.json`);
+  check('express: serves the spec', res.status === 200 && (await res.json()).info.title === document.info.title);
+  res = await fetch(`${server.url}/docs/nope`);
+  check('express: unknown paths fall through', res.status === 404);
+  res = await fetch(`${server.url}/health`);
+  check('express: other routes are untouched', (await res.text()) === 'ok');
+
+  html = await (await fetch(`${server.url}/ref`)).text();
+  check('express: url option is passed through', html.includes('"url":"/static/openapi.yaml"') && html.includes('"tryIt":false'));
+  res = await fetch(`${server.url}/ref/openapi.json`);
+  check('express: no spec route without the spec option', res.status === 404);
+  server.close();
+}
+
+// ── Plain http with basePath ──
+{
+  const handler = kagger({ spec: () => document, basePath: '/api/docs' });
+  const server = await listen(handler);
+  let res = await fetch(`${server.url}/api/docs`);
+  const html = await res.text();
+  check('http: serves the page under basePath', res.status === 200 && html.includes('src="/api/docs/kagger.js"'));
+  res = await fetch(`${server.url}/api/docs/openapi.json`);
+  check('http: spec can be a function', res.status === 200 && (await res.json()).openapi === '3.0.3');
+  res = await fetch(`${server.url}/elsewhere`);
+  check('http: paths outside basePath return 404', res.status === 404);
+  res = await fetch(`${server.url}/api/docs`, { method: 'HEAD' });
+  check('http: HEAD has no body', res.status === 200 && (await res.text()) === '');
+  server.close();
+}
+
+// ── Module formats ──
+check('CommonJS require works', typeof require('api-kagger/express').kagger === 'function');
+check('renderHtml is exported', renderHtml({ options: { url: '/x' } }).includes("Kagger.mount('#kagger', {\"url\":\"/x\"})"));
+let threw = false;
+try {
+  kagger({});
+} catch {
+  threw = true;
+}
+check('missing url and spec is rejected up front', threw);
+
+process.exit(results.every(Boolean) ? 0 : 1);

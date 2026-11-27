@@ -1,0 +1,25 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { KaggerOptions } from '../../dist/types/kagger';
+
+export interface KaggerMiddlewareOptions extends Omit<KaggerOptions, 'spec'> {
+  /**
+   * The OpenAPI document, or a function returning it (called per request, so
+   * it can be generated lazily). Served at `<mount>/openapi.json`.
+   */
+  spec?: object | string | ((req: IncomingMessage) => object | string);
+  /** Where the docs live when used with plain `http` (Express and Connect set this themselves). */
+  basePath?: string;
+  /** Load `kagger.js` and `kagger.css` from this URL instead of serving the bundled copies. */
+  assetsUrl?: string;
+  /** The page's `<title>`. Defaults to "API reference". */
+  pageTitle?: string;
+}
+
+export type KaggerMiddleware = (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void) => void;
+
+/** Creates Express/Connect middleware (also usable as a plain `http` handler) that serves the API reference. */
+export function kagger(options: KaggerMiddlewareOptions): KaggerMiddleware;
+export default kagger;
+
+/** Builds the HTML page that loads Kagger and mounts it with `options`. */
+export function renderHtml(page?: { assetsUrl?: string; pageTitle?: string; options?: KaggerOptions }): string;

@@ -45,6 +45,35 @@ so give it a dedicated page.
 
 `mount()` returns `{ update(options), unmount() }`.
 
+## Framework adapters
+
+### Express, Connect and plain Node
+
+```js
+import express from 'express';
+import { kagger } from 'api-kagger/express';
+
+const app = express();
+
+// Point it at a spec your app already serves…
+app.use('/docs', kagger({ url: '/openapi.json' }));
+
+// …or hand it the document and it serves that too (at /docs/openapi.json).
+app.use('/docs', kagger({ spec: openapiDocument, title: 'Acme API' }));
+```
+
+The middleware serves the page, `kagger.js` and `kagger.css` itself, so there is nothing to copy.
+It accepts every option above, plus:
+
+| Option      | What it does                                                                     |
+| ----------- | -------------------------------------------------------------------------------- |
+| `spec`      | The document, or a function returning it (called per request).                   |
+| `pageTitle` | The page's `<title>`.                                                            |
+| `assetsUrl` | Load `kagger.js` and `kagger.css` from this URL instead of the bundled copies.   |
+| `basePath`  | Where the docs live when used as a plain `http` handler: `createServer(kagger({ spec, basePath: '/docs' }))`. |
+
+CommonJS works as well: `const { kagger } = require('api-kagger/express')`.
+
 ## Develop
 
 ```sh
@@ -53,6 +82,7 @@ npm run dev          # standalone app with a sample spec and a mock API
 npm run build        # dist/app (standalone), dist/lib (embeddable), dist/types
 npm run smoke        # browser test against the dev server (needs Chrome)
 npm run smoke:embed  # browser test of the embeddable bundle
+npm run test:adapters  # Node adapter tests (after a build)
 ```
 
 ## Status

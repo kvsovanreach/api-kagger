@@ -19,11 +19,17 @@
       "default": "./dist/lib/kagger.js"
     },
     "./kagger.css": "./dist/lib/kagger.css",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./express": {
+      "types": "./adapters/node/index.d.ts",
+      "import": "./adapters/node/index.mjs",
+      "require": "./adapters/node/index.cjs"
+    }
   },
   "files": [
     "dist/lib",
-    "dist/types"
+    "dist/types",
+    "adapters/node"
   ],
   "scripts": {
     "dev": "vite",
@@ -34,12 +40,14 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.mjs",
-    "smoke:embed": "node scripts/smoke-embed.mjs"
+    "smoke:embed": "node scripts/smoke-embed.mjs",
+    "test:adapters": "node scripts/test-node-adapters.mjs"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "express": "^4.22.3",
     "playwright-core": "^1.47.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
