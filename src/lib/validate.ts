@@ -1,4 +1,5 @@
 import { CIRCULAR, type Operation, type ResponseDef, type Schema } from './openapi';
+import { translate as t } from './i18n';
 import type { LiveResponse } from './request';
 
 /**
@@ -198,49 +199,49 @@ function mediaMatches(documented: string, actual: string): boolean {
 
 export function validateResponse(op: Operation, res: LiveResponse): Validation {
   const none = { issues: [], truncated: false };
-  if (!op.responses.length) return { result: 'unchecked', summary: 'The spec documents no responses for this endpoint.', ...none };
+  if (!op.responses.length) return { result: 'unchecked', summary: t('The spec documents no responses for this endpoint.'), ...none };
 
   const documented = findResponse(op, res.status);
   if (!documented) {
     return {
       result: 'undocumented',
-      summary: `Status ${res.status} is not documented for this endpoint (documented: ${op.responses.map((r) => r.status).join(', ')}).`,
+      summary: t('Status {status} is not documented for this endpoint (documented: {list}).', { status: res.status, list: op.responses.map((r) => r.status).join(', ') }),
       ...none,
     };
   }
-  const label = `the documented ${documented.status} response`;
+  const status = documented.status;
 
   if (!documented.content.length) {
     return res.size > 0
-      ? { result: 'mismatch', summary: `A body was returned, but ${label} has none.`, ...none }
-      : { result: 'match', summary: `Matches ${label}.`, ...none };
+      ? { result: 'mismatch', summary: t('A body was returned, but the documented {status} response has none.', { status }), ...none }
+      : { result: 'match', summary: t('Matches the documented {status} response.', { status }), ...none };
   }
-  if (!res.size) return { result: 'mismatch', summary: `The body is empty, but ${label} has one.`, ...none };
+  if (!res.size) return { result: 'mismatch', summary: t('The body is empty, but the documented {status} response has one.', { status }), ...none };
 
   const actual = mimeOf(res.contentType);
   const media = documented.content.find((m) => mediaMatches(m.contentType, actual));
   if (!media) {
     return {
       result: 'undocumented',
-      summary: `Content type ${actual || '(none)'} is not listed for ${label} (documented: ${documented.content.map((m) => m.contentType).join(', ')}).`,
+      summary: t('Content type {type} is not listed for the documented {status} response (documented: {list}).', { type: actual || '(none)', status, list: documented.content.map((m) => m.contentType).join(', ') }),
       ...none,
     };
   }
   if (!media.schema || res.kind !== 'text' || !/json/.test(actual)) {
-    return { result: 'match', summary: `Status and content type match ${label}.`, ...none };
+    return { result: 'match', summary: t('Status and content type match the documented {status} response.', { status }), ...none };
   }
 
   let body: unknown;
   try {
     body = JSON.parse(res.body);
   } catch {
-    return { result: 'mismatch', summary: 'The body is labelled as JSON but could not be parsed.', ...none };
+    return { result: 'mismatch', summary: t('The body is labelled as JSON but could not be parsed.'), ...none };
   }
   const { issues, total } = validateSchema(body, media.schema);
-  if (!total) return { result: 'match', summary: `Matches ${label}.`, ...none };
+  if (!total) return { result: 'match', summary: t('Matches the documented {status} response.', { status }), ...none };
   return {
     result: 'mismatch',
-    summary: `${total} ${total === 1 ? 'difference' : 'differences'} from ${label}.`,
+    summary: t(total === 1 ? '{n} difference from the documented {status} response.' : '{n} differences from the documented {status} response.', { n: total, status }),
     issues,
     truncated: total > issues.length,
   };

@@ -212,9 +212,9 @@ On the command line, `kagger build v1.yaml v2.yaml --page guide.md` does the sam
 
 ### Language
 
-`locale: 'km'` shows the interface in Khmer. The navigation, section labels, console buttons and
-dialog actions are translated; longer help text, validation messages and the spec health report are
-still English. The Khmer text was written without review by a native-speaking editor, so correct it
+`locale: 'km'` shows the interface in Khmer: navigation, section labels, the console, dialogs,
+confirmation prompts and the response and body checks. The individual findings of the spec health
+report, the version comparison and field-level validation details are still English. The Khmer text was written without review by a native-speaking editor, so correct it
 freely with `messages`, which also lets you add a language of your own:
 
 ```js

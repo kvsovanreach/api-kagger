@@ -513,9 +513,9 @@ export default function App({ options }: { options: KaggerOptions }) {
   };
   const deleteSaved = async (request: SavedRequest) => {
     const confirmed = await confirmAction({
-      title: `Delete “${request.name}”?`,
-      message: 'The saved request is removed from this browser. It cannot be undone.',
-      confirmLabel: 'Delete request',
+      title: t('Delete “{name}”?', { name: request.name }),
+      message: t('The saved request is removed from this browser. It cannot be undone.'),
+      confirmLabel: t('Delete request'),
       tone: 'danger',
     });
     if (confirmed) updateCollection((list) => list.filter((r) => r.id !== request.id));
@@ -536,9 +536,9 @@ export default function App({ options }: { options: KaggerOptions }) {
   };
   const clearHistory = async () => {
     const confirmed = await confirmAction({
-      title: 'Clear request history?',
-      message: `This removes the ${sent.length} saved ${sent.length === 1 ? 'request' : 'requests'} for this API from this browser. It cannot be undone.`,
-      confirmLabel: 'Clear history',
+      title: t('Clear request history?'),
+      message: t('This removes the history of {n} sent requests for this API from this browser. It cannot be undone.', { n: sent.length }),
+      confirmLabel: t('Clear history'),
       tone: 'danger',
     });
     if (!confirmed) return;

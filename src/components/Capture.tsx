@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { translate } from '../lib/i18n';
 import { isVariableName, leafPaths, type CaptureRule } from '../lib/variables';
 import { Select } from './Controls';
 
@@ -46,7 +47,7 @@ export function CaptureForm({ opId, json, rules, onSave, onForget }: Props) {
       )}
       {!open ? (
         <button type="button" className="copy-text" onClick={() => setOpen(true)} data-testid={`capture-open-${opId}`}>
-          Save a value as a variable…
+          {translate('Save a value as a variable…')}
         </button>
       ) : (
         <form
@@ -80,11 +81,11 @@ export function CaptureForm({ opId, json, rules, onSave, onForget }: Props) {
             data-testid={`capture-name-${opId}`}
           />
           <button type="submit" className="copy-text" disabled={!valid} data-testid={`capture-save-${opId}`}>
-            Save
+            {translate('Save')}
           </button>
           <label className="capture-keep">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-            Update it from every response of this endpoint
+            {translate('Update it from every response of this endpoint')}
           </label>
           {saved && (
             <p className="capture-saved" role="status">

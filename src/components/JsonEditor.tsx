@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { caretContext, describeParseError, presentKeys, suggest, type Suggestion } from '../lib/jsonAssist';
+import { translate } from '../lib/i18n';
 import type { Schema } from '../lib/openapi';
 import { validateSchema } from '../lib/validate';
 import { highlightJson } from './CodeBlock';
@@ -234,12 +235,12 @@ export function JsonEditor({ id, value, onChange, schema }: Props) {
       </div>
       <div className="json-editor-foot">
         <div className="json-editor-status" id={statusId} role="status">
-          {report.state === 'ok' && <span className="json-ok">{schema ? 'Valid JSON, and it fits the documented schema.' : 'Valid JSON.'}</span>}
-          {report.state === 'empty' && <span>No body will be sent.</span>}
-          {report.state === 'invalid' && <span className="json-bad">Not valid JSON: {report.lines[0]}</span>}
+          {report.state === 'ok' && <span className="json-ok">{schema ? translate('Valid JSON, and it fits the documented schema.') : translate('Valid JSON.')}</span>}
+          {report.state === 'empty' && <span>{translate('No body will be sent.')}</span>}
+          {report.state === 'invalid' && <span className="json-bad">{translate('Not valid JSON:')} {report.lines[0]}</span>}
           {report.state === 'mismatch' && (
             <>
-              <span className="json-warn">Does not fit the documented schema:</span>
+              <span className="json-warn">{translate('Does not fit the documented schema:')}</span>
               <ul>
                 {report.lines.map((line) => (
                   <li key={line}>{line}</li>
@@ -249,7 +250,7 @@ export function JsonEditor({ id, value, onChange, schema }: Props) {
           )}
         </div>
         <button type="button" className="link json-format" onClick={format} disabled={report.state === 'invalid' || report.state === 'empty'}>
-          Format
+          {translate('Format')}
         </button>
       </div>
     </div>

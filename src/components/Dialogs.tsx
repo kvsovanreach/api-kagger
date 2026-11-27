@@ -139,7 +139,7 @@ function OAuthSignIn({
   if (!expanded) {
     return (
       <button type="button" className="btn btn-outline btn-sm oauth-open" onClick={() => void open()} data-testid={`oauth-open-${scheme.key}`}>
-        Sign in to get a token…
+        {translate('Sign in to get a token…')}
       </button>
     );
   }
@@ -272,8 +272,7 @@ export function AuthDialog({
         }}
       >
         <p className="dialog-lead">
-          Credentials are added to requests you send from this page and to the code samples. They are kept for this
-          browser tab only.
+          {translate('Credentials are added to requests you send from this page and to the code samples. They are kept for this browser tab only.')}
         </p>
         {schemes.map((s, i) => {
           const d = describeScheme(s);
@@ -313,9 +312,9 @@ export function AuthDialog({
             disabled={!Object.values(draft).some((v) => v?.trim())}
             onClick={async () => {
               const confirmed = await confirmAction({
-                title: 'Remove all credentials?',
-                message: `Every token and key entered${environment ? ` for ${environment}` : ''} is removed from this tab. Requests will be sent without them.`,
-                confirmLabel: 'Remove credentials',
+                title: translate('Remove all credentials?'),
+                message: translate('Every token and key entered here is removed from this tab. Requests will be sent without them.'),
+                confirmLabel: translate('Remove credentials'),
                 tone: 'danger',
               });
               if (confirmed) onSave({});
@@ -385,11 +384,10 @@ export function EnvironmentsDialog({
         }}
       >
         <p className="dialog-lead">
-          An environment is a base URL with its own credentials. Switch between them from the top bar; requests and
-          code samples follow.
+          {translate('An environment is a base URL with its own credentials. Switch between them from the top bar; requests and code samples follow.')}
         </p>
         <div>
-          <div className="open-label">From the spec</div>
+          <div className="open-label">{translate('From the spec')}</div>
           <ul className="env-list">
             {servers.map((server) => (
               <li key={server.url} className={server.variables.length ? 'has-variables' : ''}>
@@ -420,7 +418,7 @@ export function EnvironmentsDialog({
           </ul>
         </div>
         <div>
-          <div className="open-label">Your own</div>
+          <div className="open-label">{translate('Your own')}</div>
           {draft.length === 0 && <p className="auth-hint">None yet. Add one for staging, a local server, and so on.</p>}
           {draft.map((env, i) => (
             <div className="env-row" key={env.id}>
@@ -450,10 +448,10 @@ export function EnvironmentsDialog({
                   const confirmed =
                     !saved ||
                     (await confirmAction({
-                      title: `Remove “${env.name || 'this environment'}”?`,
-                      message: 'The environment and the credentials saved for it are removed when you save.',
+                      title: translate('Remove “{name}”?', { name: env.name || '…' }),
+                      message: translate('The environment and the credentials saved for it are removed when you save.'),
                       subject: env.url || undefined,
-                      confirmLabel: 'Remove environment',
+                      confirmLabel: translate('Remove environment'),
                       tone: 'danger',
                     }));
                   if (confirmed) setDraft((list) => list.filter((x) => x.id !== env.id));
@@ -669,7 +667,7 @@ export function RequestsDialog({
               </ul>
             ) : (
               <p className="dialog-lead">
-                Nothing saved yet. Use “Save…” in an endpoint's console to keep a request by name, or import some below.
+                {translate('Nothing saved yet. Use “Save…” in an endpoint’s console to keep a request by name, or import some below.')}
               </p>
             )}
             {importing && (
@@ -720,8 +718,7 @@ export function RequestsDialog({
           (entries.length ? (
             <>
               <p className="dialog-lead">
-                Requests you sent from this page, newest first. Pick one to load its inputs and response back into the
-                console. Kept in this browser only.
+                {translate('Requests you sent from this page, newest first. Pick one to load its inputs and response back into the console. Kept in this browser only.')}
               </p>
               <ul className="history">
                 {entries.map((entry) => (
@@ -744,7 +741,7 @@ export function RequestsDialog({
               </div>
             </>
           ) : (
-            <p className="dialog-lead">Nothing yet. Requests you send with “Try it” will be listed here.</p>
+            <p className="dialog-lead">{translate('Nothing yet. Requests you send with “Try it” will be listed here.')}</p>
           ))}
       </div>
     </Dialog>

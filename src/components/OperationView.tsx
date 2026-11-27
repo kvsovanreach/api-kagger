@@ -330,7 +330,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
   const send = async () => {
     const missing = missingRequired(op, values);
     if (missing.length) {
-      setProblem(`Fill in the required ${missing.length === 1 ? 'field' : 'fields'}: ${missing.join(', ')}.`);
+      setProblem(t('Fill in the required fields: {names}.', { names: missing.join(', ') }));
       return;
     }
     setProblem(null);
@@ -339,13 +339,13 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     const onGuardedServer = guard.guardedServer !== null && !READ_ONLY.has(op.method);
     if (guard.methods.has(op.method) || onGuardedServer) {
       const confirmed = await confirmAction({
-        title: onGuardedServer ? `Send this ${verb} to ${guard.guardedServer}?` : `Send this ${verb} request?`,
+        title: onGuardedServer ? t('Send this {verb} to {server}?', { verb, server: guard.guardedServer! }) : t('Send this {verb} request?', { verb }),
         message:
           op.method === 'delete'
-            ? 'It is sent to the real server and may permanently delete data there.'
-            : 'It is sent to the real server and may change data there.',
+            ? t('It is sent to the real server and may permanently delete data there.')
+            : t('It is sent to the real server and may change data there.'),
         subject: `${verb} ${request.url}`,
-        confirmLabel: `Send ${verb}`,
+        confirmLabel: t('Send {verb}', { verb }),
         tone: 'danger',
         // Remembered per method, and separately for each guarded server.
         rememberAs: onGuardedServer ? `send-${op.method}@${guard.guardedServer}` : `send-${op.method}`,
@@ -382,9 +382,9 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     // Only worth asking when there is typed work to lose.
     if (touched.current || (storageKey && loadValues(storageKey, op.id))) {
       const confirmed = await confirmAction({
-        title: 'Reset this request?',
-        message: 'What you entered for this endpoint is replaced by the examples from the spec.',
-        confirmLabel: 'Reset',
+        title: t('Reset this request?'),
+        message: t('What you entered for this endpoint is replaced by the examples from the spec.'),
+        confirmLabel: t('Reset'),
       });
       if (!confirmed) return;
     }
@@ -713,7 +713,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
 
               {Object.keys(vars).length > 0 && (
                 <p className="vars-hint">
-                  Saved variables:{' '}
+                  {t('Saved variables:')}{' '}
                   {Object.keys(vars).map((name) => (
                     <code key={name} className="chip" title={vars[name]}>{`{{${name}}}`}</code>
                   ))}
@@ -737,10 +737,10 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                     data-testid={`save-${op.id}`}
                     onClick={async () => {
                       const name = await promptAction({
-                        title: 'Save this request',
-                        message: 'It is added to your saved requests for this API, with everything entered here except files and credentials.',
-                        input: { label: 'Name', initial: op.summary ?? `${op.method.toUpperCase()} ${op.path}` },
-                        confirmLabel: 'Save request',
+                        title: t('Save this request'),
+                        message: t('It is added to your saved requests for this API, with everything entered here except files and credentials.'),
+                        input: { label: t('Name'), initial: op.summary ?? `${op.method.toUpperCase()} ${op.path}` },
+                        confirmLabel: t('Save request'),
                       });
                       if (name) onSaveRequest(op.id, name, toSaved(values));
                     }}
