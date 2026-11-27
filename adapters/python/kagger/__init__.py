@@ -32,6 +32,7 @@ _OPTION_NAMES = {
     "allow_open_spec": "allowOpenSpec",
     "oauth": "oauth",
     "persist": "persist",
+    "schemas": "schemas",
 }
 
 

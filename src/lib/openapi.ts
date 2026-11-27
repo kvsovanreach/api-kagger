@@ -100,6 +100,13 @@ export interface Server {
   description?: string;
 }
 
+/** A named schema from `components.schemas`. */
+export interface SchemaEntry {
+  name: string;
+  slug: string;
+  schema: Schema;
+}
+
 export interface ApiModel {
   title: string;
   version: string;
@@ -109,6 +116,7 @@ export interface ApiModel {
   groups: TagGroup[];
   operations: Operation[];
   securitySchemes: SecurityScheme[];
+  schemas: SchemaEntry[];
 }
 
 export const REF_NAME = 'x-kagger-ref';
@@ -359,6 +367,16 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
     groups.get(tag)!.operations.push(op);
   }
 
+  const schemaSlugs = new Set<string>();
+  const schemas: SchemaEntry[] = Object.entries<any>(doc.components?.schemas ?? {})
+    .filter(([, schema]) => schema && typeof schema === 'object')
+    .map(([name, schema]) => {
+      let slug = slugify(name);
+      while (schemaSlugs.has(slug)) slug += '-2';
+      schemaSlugs.add(slug);
+      return { name, slug, schema };
+    });
+
   const schemes = doc.components?.securitySchemes ?? {};
   return {
     title: doc.info?.title ?? 'Untitled API',
@@ -368,6 +386,7 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
     servers: resolveServers(doc, baseUrl),
     groups: [...groups.values()].filter((g) => g.operations.length),
     operations,
+    schemas,
     securitySchemes: Object.entries<any>(schemes).map(([key, s]) => ({
       key,
       type: s?.type ?? 'unknown',

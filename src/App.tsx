@@ -4,6 +4,8 @@ import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, type Spe
 import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
 import { LazyOperation } from './components/LazyOperation';
+import { SchemaSection } from './components/SchemaSection';
+import { SchemaLinks } from './components/SchemaView';
 import { Sidebar } from './components/Sidebar';
 import { fetchSpec, loadModel, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
@@ -47,6 +49,9 @@ function initialTheme(options: KaggerOptions): Theme {
   if (saved === 'light' || saved === 'dark') return saved;
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
+
+/** With more named schemas than this, the Schemas section starts collapsed. */
+const OPEN_SCHEMAS_LIMIT = 30;
 
 /** Value of the picker entry that opens the environments dialog instead of selecting one. */
 const MANAGE = '__manage';
@@ -122,6 +127,8 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  /** The section last navigated to; collapsed sections open when they are the target. */
+  const [focusId, setFocusId] = useState<string | null>(null);
 
   // Follow option changes made through `instance.update()`.
   const sourceKey = typeof options.spec === 'string' ? options.spec : options.spec ? JSON.stringify(options.spec) : options.url;
@@ -188,6 +195,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   const model = state.status === 'ready' ? state.model : null;
 
   const navigate = useCallback((id: string) => {
+    setFocusId(id);
     scrollToSection(id);
     history.replaceState(null, '', `#${id}`);
     setActiveId(id);
@@ -199,13 +207,17 @@ export default function App({ options }: { options: KaggerOptions }) {
   useEffect(() => {
     if (!model) return;
     const id = decodeURIComponent(location.hash.slice(1));
-    if (id) requestAnimationFrame(() => scrollToSection(id));
-    else window.scrollTo(0, 0);
+    if (id) {
+      setFocusId(id);
+      requestAnimationFrame(() => scrollToSection(id));
+    } else window.scrollTo(0, 0);
 
     // Also follow hash changes made outside the app (a pasted link, an in-page anchor).
     const onHashChange = () => {
       const next = decodeURIComponent(location.hash.slice(1));
-      if (next) scrollToSection(next);
+      if (!next) return;
+      setFocusId(next);
+      scrollToSection(next);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -351,6 +363,11 @@ export default function App({ options }: { options: KaggerOptions }) {
   const openAuth = useCallback(() => setDialog('auth'), []);
   const closeDialog = useCallback(() => setDialog(null), []);
 
+  const showSchemas = options.schemas !== false;
+  const schemaLinks = useMemo(
+    () => new Map(showSchemas ? model?.schemas.map((s) => [s.name, `schema-${s.slug}`] as const) : []),
+    [model, showSchemas],
+  );
   const lazy = (model?.operations.length ?? 0) > LAZY_THRESHOLD;
   const eagerIds = useMemo(
     () => new Set(model?.groups.flatMap((g) => g.operations).slice(0, EAGER_SECTIONS).map((op) => op.id)),
@@ -437,9 +454,10 @@ export default function App({ options }: { options: KaggerOptions }) {
         </div>
       </header>
 
-      {model && <Sidebar model={model} activeId={activeId} onNavigate={navigate} />}
+      {model && <Sidebar model={model} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} />}
       {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
 
+      <SchemaLinks.Provider value={schemaLinks}>
       <main className={`main ${model ? '' : 'main-center'}`}>
         {state.status === 'loading' && <p className="state">Loading spec…</p>}
 
@@ -501,9 +519,31 @@ export default function App({ options }: { options: KaggerOptions }) {
             ))}
 
             {!model.operations.length && <p className="state">This spec does not define any endpoints.</p>}
+
+            {showSchemas && model.schemas.length > 0 && (
+              <div className="group">
+                <header className="group-head" id="schemas" data-section="schemas">
+                  <h2>Schemas</h2>
+                  <div className="group-desc md">
+                    <p>The data models this API sends and receives.</p>
+                  </div>
+                </header>
+                <div className="schema-sections">
+                  {model.schemas.map((entry) => (
+                    <SchemaSection
+                      key={entry.slug}
+                      entry={entry}
+                      defaultOpen={model.schemas.length <= OPEN_SCHEMAS_LIMIT}
+                      focused={focusId === `schema-${entry.slug}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
       </main>
+      </SchemaLinks.Provider>
 
       {dialog === 'search' && model && (
         <CommandPalette operations={model.operations} onSelect={navigate} onClose={closeDialog} />

@@ -5,9 +5,10 @@ interface Props {
   model: ApiModel;
   activeId: string | null;
   onNavigate: (sectionId: string) => void;
+  showSchemas: boolean;
 }
 
-export function Sidebar({ model, activeId, onNavigate }: Props) {
+export function Sidebar({ model, activeId, onNavigate, showSchemas }: Props) {
   const [filter, setFilter] = useState('');
   const navRef = useRef<HTMLElement>(null);
 
@@ -23,6 +24,12 @@ export function Sidebar({ model, activeId, onNavigate }: Props) {
       }))
       .filter((g) => g.operations.length);
   }, [model, filter]);
+
+  const schemas = useMemo(() => {
+    if (!showSchemas) return [];
+    const q = filter.trim().toLowerCase();
+    return q ? model.schemas.filter((s) => s.name.toLowerCase().includes(q)) : model.schemas;
+  }, [model, filter, showSchemas]);
 
   // Keep the highlighted entry in view as the page scrolls.
   useEffect(() => {
@@ -45,8 +52,8 @@ export function Sidebar({ model, activeId, onNavigate }: Props) {
       <div className="sidebar-filter">
         <input
           type="search"
-          placeholder="Filter endpoints"
-          aria-label="Filter endpoints"
+          placeholder="Filter"
+          aria-label="Filter endpoints and schemas"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
@@ -77,7 +84,23 @@ export function Sidebar({ model, activeId, onNavigate }: Props) {
         </div>
       ))}
 
-      {!groups.length && <p className="nav-empty">No endpoints match “{filter}”.</p>}
+      {schemas.length > 0 && (
+        <div className="nav-group">
+          <a className="nav-group-title" {...link('schemas')}>
+            Schemas
+          </a>
+          {schemas.map((entry) => {
+            const id = `schema-${entry.slug}`;
+            return (
+              <a key={entry.slug} className={`nav-link nav-schema ${activeId === id ? 'is-active' : ''}`} {...link(id)}>
+                <span className="nav-label">{entry.name}</span>
+              </a>
+            );
+          })}
+        </div>
+      )}
+
+      {!groups.length && !schemas.length && <p className="nav-empty">Nothing matches “{filter}”.</p>}
     </nav>
   );
 }

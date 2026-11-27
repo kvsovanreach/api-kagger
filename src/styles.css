@@ -881,6 +881,61 @@ html.kagger-page body {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
 
+.kagger .type-link {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent-text) 35%, transparent);
+  text-underline-offset: 2px;
+}
+.kagger .type-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Schemas section */
+.schema-sections {
+  max-width: 760px;
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.schema-section + .schema-section {
+  border-top: 1px solid var(--border);
+}
+.schema-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+}
+.schema-toggle:hover {
+  background: var(--bg-subtle);
+}
+.schema-toggle svg {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.15s;
+}
+.schema-section.is-open .schema-toggle svg {
+  transform: rotate(90deg);
+}
+.schema-toggle code {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+.schema-section-body {
+  padding: 0 14px 4px 38px;
+}
+.nav-schema .nav-label {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
 /* ───────── Responses ───────── */
 .responses {
   margin-top: 12px;

@@ -58,6 +58,7 @@ so give it a dedicated page.
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                          |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.     |
+| `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.       |
 
 ### OAuth 2
 

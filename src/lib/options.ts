@@ -24,6 +24,8 @@ export interface KaggerOptions {
   defaultServer?: string | number;
   /** Let visitors send requests from the page. Set to `false` for read-only docs. Default `true`. */
   tryIt?: boolean;
+  /** Show the Schemas section listing the spec's named models. Default `true`. */
+  schemas?: boolean;
   /**
    * Remember console inputs and a history of sent requests in the visitor's
    * browser (localStorage). Credentials and files are never stored. Default `true`.

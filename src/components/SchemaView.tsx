@@ -1,7 +1,27 @@
-import { memo, useState } from 'react';
+import { createContext, memo, useContext, useState } from 'react';
 import { CIRCULAR, REF_NAME, type Schema } from '../lib/openapi';
 import { ChevronIcon } from './Icons';
 import { Markdown } from './Markdown';
+
+/** Named schemas that have their own section, as name → section id. Field types link to them. */
+export const SchemaLinks = createContext<ReadonlyMap<string, string>>(new Map());
+
+/** A schema's type, with the model name linked to its section when it has one. */
+function TypeLabel({ schema }: { schema: Schema | undefined }) {
+  const links = useContext(SchemaLinks);
+  const label = typeLabel(schema);
+  const name = label.replace(/(\[\])+$/, '');
+  const target = links.get(name);
+  if (!target) return <>{label}</>;
+  return (
+    <>
+      <a className="type-link" href={`#${target}`}>
+        {name}
+      </a>
+      {label.slice(name.length)}
+    </>
+  );
+}
 
 /** Folds `allOf` parts into a single object schema so it reads as one shape. */
 function flatten(schema: Schema | undefined): Schema {
@@ -108,7 +128,7 @@ export function Field({ name, schema: input, required, depth, note }: FieldProps
       <div className="field-head">
         <code className="field-name">{name}</code>
         <span className="field-type">
-          {typeLabel(schema)}
+          <TypeLabel schema={schema} />
           {format && <span className="field-format"> · {format}</span>}
         </span>
         {required && <span className="flag flag-required">required</span>}

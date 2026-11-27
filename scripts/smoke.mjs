@@ -23,11 +23,13 @@ page.on('pageerror', (e) => errors.push(e.message));
 // The browser logs every non-2xx response as an error; the 401, 400 and 404 here are deliberate.
 page.on('console', (m) => m.type() === 'error' && !/status of 40[014]/.test(m.text()) && errors.push(m.text()));
 
+const topOf = (id) => page.evaluate((x) => Math.round(document.getElementById(x).getBoundingClientRect().top), id);
+
 await page.goto(base);
 await page.waitForSelector('.intro h1');
 check('renders the spec title', (await page.textContent('.intro h1')) === 'Trailhead API');
 check('lists every operation', (await page.locator('.op').count()) === 12, `${await page.locator('.op').count()} sections`);
-check('sidebar has every operation', (await page.locator('.sidebar .nav-link').count()) === 13);
+check('sidebar has every operation', (await page.locator('.sidebar .nav-link').count()) === 27);
 await shot(page, '1-light');
 
 // Public endpoint: send without credentials.
@@ -192,7 +194,7 @@ check('callbacks show their payload', (await page.locator('#op-createreservation
 // Webhooks (OpenAPI 3.1) are documented but cannot be tried.
 await page.goto(`${base}?spec=/tests/fixtures/openapi31.yaml`);
 await page.waitForSelector('.intro h1');
-check('webhooks get their own group', (await page.locator('.nav-group-title').allTextContents()).join(',') === 'General,Webhooks');
+check('webhooks get their own group', (await page.locator('.nav-group-title').allTextContents()).join(',') === 'General,Webhooks,Schemas');
 check('webhooks have no console but show a payload', (await page.locator('#op-orderpaidwebhook .console').count()) === 0 && (await page.textContent('#op-orderpaidwebhook .code-title')) === 'Example payload');
 await page.selectOption('#op-subscribe .code-select', 'refunded');
 check('response examples can be switched', (await page.textContent('#op-subscribe .code-card:last-child .code-body')).includes('order.refunded'));
@@ -202,7 +204,6 @@ await shot(page, '8-webhooks');
 execFileSync(process.execPath, [fileURLToPath(new URL('./make-large-spec.mjs', import.meta.url)), '600'], {
   stdio: ['ignore', openSync(fileURLToPath(new URL('../tests/fixtures/.large.json', import.meta.url)), 'w'), 'inherit'],
 });
-const topOf = (id) => page.evaluate((x) => Math.round(document.getElementById(x).getBoundingClientRect().top), id);
 const started = Date.now();
 await page.goto(`${base}?spec=/tests/fixtures/.large.json`);
 await page.waitForSelector('.intro h1');
@@ -223,7 +224,24 @@ await page.waitForTimeout(1000);
 check('large spec: deep links land on the endpoint', Math.abs((await topOf('op-createresource30')) - 80) <= 2, `top ${await topOf('op-createresource30')}px`);
 await page.mouse.wheel(0, -3000);
 await page.waitForTimeout(400);
+check('large spec: schemas start collapsed', (await page.locator('.schema-section').count()) === 121 && (await page.locator('.schema-section-body').count()) === 0);
+await page.evaluate(() => (location.hash = '#schema-resource7'));
+await page.waitForSelector('#schema-resource7 .schema-section-body');
+check('large spec: navigating to a schema opens it', (await page.locator('.schema-section-body').count()) === 1);
 check('large spec: scrolling renders more sections', (await page.locator('.op:not(.op-placeholder)').count()) > 5);
+
+// Schemas section: every named model, linked from the fields that use it.
+await page.goto('about:blank');
+await page.goto(base);
+await page.waitForSelector('.intro h1');
+check('schemas are listed in their own section', (await page.locator('.schema-section').count()) === 14 && (await page.locator('.sidebar .nav-schema').count()) === 14);
+await page.locator('#op-listreservations .response-body .expander').first().click();
+await page.locator('#op-listreservations .type-link', { hasText: 'PaymentMethod' }).first().click();
+await page.waitForTimeout(900);
+check('a field type links to its schema', (await page.evaluate(() => location.hash)) === '#schema-paymentmethod' && Math.abs((await topOf('schema-paymentmethod')) - 80) <= 2, `top ${await topOf('schema-paymentmethod')}px`);
+check('the sidebar follows into schemas', (await page.textContent('.sidebar .nav-link.is-active')) === 'PaymentMethod');
+await page.locator('#schema-paymentmethod .schema-section-body').scrollIntoViewIfNeeded();
+await shot(page, '9-schemas');
 
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
