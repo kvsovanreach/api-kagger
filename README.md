@@ -13,7 +13,7 @@ A drop-in alternative to Swagger UI: a cleaner reference, a real request console
 and one line to add it to your backend.
 
 <p>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5746d9" /></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1b2559" /></a>
   <img alt="OpenAPI 3.0 and 3.1" src="https://img.shields.io/badge/OpenAPI-3.0%20%7C%203.1-6ba539?logo=openapiinitiative&logoColor=white" />
   <img alt="Swagger 2.0" src="https://img.shields.io/badge/Swagger-2.0-85ea2d?logo=swagger&logoColor=black" />
   <img alt="WCAG 2.1 AA" src="https://img.shields.io/badge/WCAG-2.1%20AA-0b7285" />
@@ -79,6 +79,8 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
 **Console**
 
 - Send requests from the page, with forms for parameters, JSON, form and file bodies.
+- Its own select, file and date controls, so the console looks the same in every browser.
+- Asks before anything that cannot be undone, such as sending a DELETE or clearing history.
 - Image previews and downloads for binary responses.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and the differences are listed.
