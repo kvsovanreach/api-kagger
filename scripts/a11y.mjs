@@ -55,7 +55,14 @@ for (const theme of ['light', 'dark']) {
   await page.keyboard.press('Escape');
 
   await page.click('[data-testid="authorize"]');
+  await page.click('[data-testid="oauth-open-oauth"]');
   await audit(page, `${theme}: Authorize dialog`);
+  // Dialogs scroll when they must, but never show a scrollbar.
+  const bar = await page.evaluate(() => {
+    const body = document.querySelector('.dialog-body');
+    return { width: body.offsetWidth - body.clientWidth, scrolls: body.scrollHeight > body.clientHeight, style: getComputedStyle(body).scrollbarWidth };
+  });
+  check(`${theme}: dialogs show no vertical scrollbar`, bar.width === 0 && bar.style === 'none', JSON.stringify(bar));
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('ControlOrMeta+k');

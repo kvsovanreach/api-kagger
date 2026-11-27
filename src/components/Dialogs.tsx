@@ -82,6 +82,8 @@ function OAuthSignIn({
     () => new Set(defaults?.scopes ?? scheme.flows.flatMap((f) => f.scopes.map((s) => s.name))),
   );
   const [status, setStatus] = useState<{ kind: 'idle' | 'busy' | 'done' | 'error'; text?: string }>({ kind: 'idle' });
+  // The sign-in form is tucked away until asked for, so the dialog stays short.
+  const [expanded, setExpanded] = useState(false);
 
   const interactive = flow.kind === 'authorizationCode' || flow.kind === 'implicit';
   const id = (part: string) => `oauth-${scheme.key}-${part}`;
@@ -108,6 +110,14 @@ function OAuthSignIn({
       setStatus({ kind: 'error', text: (err as Error).message });
     }
   };
+
+  if (!expanded) {
+    return (
+      <button type="button" className="btn btn-outline btn-sm oauth-open" onClick={() => setExpanded(true)} data-testid={`oauth-open-${scheme.key}`}>
+        Sign in to get a token…
+      </button>
+    );
+  }
 
   return (
     <div className="oauth">

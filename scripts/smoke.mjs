@@ -160,6 +160,7 @@ check('headings have a copy-link button', (await clipboard()) === `${base}#op-cr
 
 // OAuth 2: authorization code with PKCE runs in a popup against the mock provider.
 await page.click('[data-testid="authorize"]');
+await page.click('[data-testid="oauth-open-oauth"]');
 await page.fill('#oauth-oauth-client', 'demo-client');
 await page.click('[data-testid="oauth-oauth"]');
 await page.waitForSelector('.oauth-status.is-done, .oauth-status.is-error');
