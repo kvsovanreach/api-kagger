@@ -1,7 +1,9 @@
 // End-to-end smoke test: drives the running dev server in a real browser.
 // Usage: start `npm run dev`, then `npm run smoke [baseUrl] [screenshotDir]`.
 import { chromium } from 'playwright-core';
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, openSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const base = process.argv[2] ?? 'http://localhost:5173/';
 const shots = process.argv[3];
@@ -92,6 +94,33 @@ check('webhooks have no console but show a payload', (await page.locator('#op-or
 await page.selectOption('#op-subscribe .code-select', 'refunded');
 check('response examples can be switched', (await page.textContent('#op-subscribe .code-card:last-child .code-body')).includes('order.refunded'));
 await shot(page, '8-webhooks');
+
+// A large spec renders lazily, and navigation still lands exactly.
+execFileSync(process.execPath, [fileURLToPath(new URL('./make-large-spec.mjs', import.meta.url)), '600'], {
+  stdio: ['ignore', openSync(fileURLToPath(new URL('../tests/fixtures/.large.json', import.meta.url)), 'w'), 'inherit'],
+});
+const topOf = (id) => page.evaluate((x) => Math.round(document.getElementById(x).getBoundingClientRect().top), id);
+const started = Date.now();
+await page.goto(`${base}?spec=/tests/fixtures/.large.json`);
+await page.waitForSelector('.intro h1');
+const loadMs = Date.now() - started;
+const rendered = await page.locator('.op:not(.op-placeholder)').count();
+check('large spec: only nearby sections are rendered', (await page.locator('.op').count()) === 600 && rendered < 20, `${rendered} of 600 rendered, ready in ${loadMs} ms`);
+await page.locator('.sidebar .nav-link[data-nav="op-updateresource90"]').click();
+await page.waitForTimeout(900);
+check('large spec: sidebar jump lands on the endpoint', Math.abs((await topOf('op-updateresource90')) - 80) <= 2, `top ${await topOf('op-updateresource90')}px`);
+check('large spec: the endpoint is rendered on arrival', (await page.locator('#op-updateresource90 .code-card').count()) > 0);
+await page.evaluate(() => (location.hash = '#op-getresource60'));
+await page.waitForTimeout(900);
+check('large spec: hash changes are followed', Math.abs((await topOf('op-getresource60')) - 80) <= 2, `top ${await topOf('op-getresource60')}px`);
+await page.goto('about:blank');
+await page.goto(`${base}?spec=/tests/fixtures/.large.json#op-createresource30`);
+await page.waitForSelector('.intro h1');
+await page.waitForTimeout(1000);
+check('large spec: deep links land on the endpoint', Math.abs((await topOf('op-createresource30')) - 80) <= 2, `top ${await topOf('op-createresource30')}px`);
+await page.mouse.wheel(0, -3000);
+await page.waitForTimeout(400);
+check('large spec: scrolling renders more sections', (await page.locator('.op:not(.op-placeholder)').count()) > 5);
 
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);

@@ -9,3 +9,4 @@ adapters/python/kagger/static/
 build/
 adapters/spring/src/main/resources/META-INF/resources/webjars/kagger/
 adapters/spring/target/
+tests/fixtures/.large.json

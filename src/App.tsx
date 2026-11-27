@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
 import { FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
-import { OperationView } from './components/OperationView';
+import { LazyOperation } from './components/LazyOperation';
 import { Sidebar } from './components/Sidebar';
 import { fetchSpec, loadModel, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
@@ -36,6 +36,39 @@ function initialTheme(options: KaggerOptions): Theme {
   }
   if (saved === 'light' || saved === 'dark') return saved;
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/** Specs with more endpoints than this render sections as they are scrolled near. */
+const LAZY_THRESHOLD = 40;
+/** Sections rendered straight away in lazy mode, so the first screen is never a placeholder. */
+const EAGER_SECTIONS = 4;
+
+/**
+ * Scrolls to a section and keeps it pinned there for a moment: sections
+ * around it may still be rendering and changing height. Any user input
+ * releases the pin.
+ */
+function scrollToSection(id: string) {
+  const target = () => document.getElementById(id);
+  target()?.scrollIntoView();
+  const offset = target()?.getBoundingClientRect().top;
+  if (offset === undefined) return;
+
+  const deadline = performance.now() + 700;
+  let cancelled = false;
+  const cancel = () => (cancelled = true);
+  const inputs = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
+  inputs.forEach((type) => window.addEventListener(type, cancel, { once: true, passive: true }));
+  const pin = () => {
+    const el = target();
+    if (cancelled || !el || performance.now() > deadline) {
+      inputs.forEach((type) => window.removeEventListener(type, cancel));
+      return;
+    }
+    if (Math.abs(el.getBoundingClientRect().top - offset) > 1) el.scrollIntoView();
+    requestAnimationFrame(pin);
+  };
+  requestAnimationFrame(pin);
 }
 
 function loadAuth(): AuthValues {
@@ -127,7 +160,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   const model = state.status === 'ready' ? state.model : null;
 
   const navigate = useCallback((id: string) => {
-    document.getElementById(id)?.scrollIntoView();
+    scrollToSection(id);
     history.replaceState(null, '', `#${id}`);
     setActiveId(id);
     setNavOpen(false);
@@ -138,8 +171,16 @@ export default function App({ options }: { options: KaggerOptions }) {
   useEffect(() => {
     if (!model) return;
     const id = decodeURIComponent(location.hash.slice(1));
-    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    if (id) requestAnimationFrame(() => scrollToSection(id));
     else window.scrollTo(0, 0);
+
+    // Also follow hash changes made outside the app (a pasted link, an in-page anchor).
+    const onHashChange = () => {
+      const next = decodeURIComponent(location.hash.slice(1));
+      if (next) scrollToSection(next);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, [model]);
 
   // Scroll spy: the active section is the last one whose top has passed the header.
@@ -207,6 +248,11 @@ export default function App({ options }: { options: KaggerOptions }) {
   const openAuth = useCallback(() => setDialog('auth'), []);
   const closeDialog = useCallback(() => setDialog(null), []);
 
+  const lazy = (model?.operations.length ?? 0) > LAZY_THRESHOLD;
+  const eagerIds = useMemo(
+    () => new Set(model?.groups.flatMap((g) => g.operations).slice(0, EAGER_SECTIONS).map((op) => op.id)),
+    [model],
+  );
   const server = model?.servers[Math.min(serverIndex, model.servers.length - 1)];
   const authCount = model ? model.securitySchemes.filter((s) => auth[s.key]?.trim()).length : 0;
 
@@ -317,8 +363,9 @@ export default function App({ options }: { options: KaggerOptions }) {
                   <Markdown source={group.description} className="group-desc" />
                 </header>
                 {group.operations.map((op) => (
-                  <OperationView
+                  <LazyOperation
                     key={op.id}
+                    eager={!lazy || eagerIds.has(op.id)}
                     op={op}
                     serverUrl={server.url}
                     schemes={model.securitySchemes}

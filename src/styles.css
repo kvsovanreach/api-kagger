@@ -681,6 +681,9 @@ html.kagger-page body {
   padding: 40px 0 48px;
   border-top: 1px solid var(--border);
 }
+.op-placeholder {
+  align-content: start;
+}
 .group-head + .op {
   border-top: 0;
   padding-top: 24px;
