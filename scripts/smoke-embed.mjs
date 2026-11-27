@@ -43,6 +43,19 @@ await page.evaluate(() => window.instance.update({ spec: 'openapi: 3.0.3\ninfo: 
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Updated');
 check('update() loads a new spec', true);
 
+// Custom logo: replacing the mark, co-branding beside it, and one image per theme.
+const logo = (fill) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="24"><rect width="60" height="24" fill="${fill}"/></svg>`)}`;
+const branded = { spec: { openapi: '3.0.3', info: { title: 'Logo test', version: '1' }, paths: {} } };
+await page.evaluate((o) => window.instance.update({ ...o.branded, logo: o.logo }), { branded, logo: logo('#e11d48') });
+await page.waitForSelector('.brand img.brand-logo');
+check('logo option replaces the Kagger mark', (await page.locator('.brand svg').count()) === 0 && (await page.textContent('.brand')) === 'Kagger');
+await page.evaluate((o) => window.instance.update({ ...o.branded, logoLayout: 'cobrand', theme: 'dark', logo: { light: o.light, dark: o.dark } }), { branded, light: logo('#111111'), dark: logo('#ffffff') });
+await page.waitForSelector('.brand-lockup');
+check('cobrand layout shows the Kagger mark × the custom logo', (await page.locator('.brand-lockup svg').count()) === 1 && (await page.textContent('.brand-times')).trim() === '×' && (await page.locator('.brand-lockup img').count()) === 1);
+check('a per-theme logo follows the theme', decodeURIComponent(await page.getAttribute('.brand img', 'src')).includes('#ffffff'));
+check('the brand keeps an accessible name without a visible title', (await page.textContent('.brand-name-hidden')) === 'Kagger');
+await page.screenshot({ path: '/tmp/kagger-shots/cobrand.png', clip: { x: 0, y: 0, width: 420, height: 52 } });
+
 // Branding and behaviour options.
 await page.evaluate(() =>
   window.instance.update({

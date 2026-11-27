@@ -542,7 +542,27 @@ html.kagger-page body {
   height: 24px;
   width: auto;
   max-width: 120px;
-  border-radius: 4px;
+  border-radius: 2px;
+}
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand-times {
+  color: var(--text-3);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1;
+}
+/* Present for screen readers; the logos carry the name visually. */
+.brand-name-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .brand:hover {
   text-decoration: none;

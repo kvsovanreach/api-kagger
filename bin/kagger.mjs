@@ -29,7 +29,8 @@ Serve options
 Appearance (both commands)
       --title <text>     Name shown in the top bar
       --page-title <t>   The page's <title> (default: the API's title)
-      --logo <url>       Logo image shown next to the title
+      --logo <url>       Your logo, shown in place of the Kagger mark
+      --cobrand          Show your logo beside the Kagger mark ("Kagger × yours")
       --accent <color>   Brand colour, e.g. "#e11d48"
       --theme <name>     light, dark or auto
       --server <url>     Server selected on load
@@ -53,6 +54,7 @@ function parse(argv) {
         title: { type: 'string' },
         'page-title': { type: 'string' },
         logo: { type: 'string' },
+        cobrand: { type: 'boolean', default: false },
         accent: { type: 'string' },
         theme: { type: 'string' },
         server: { type: 'string' },
@@ -116,6 +118,7 @@ function mountOptions(values) {
   const options = {
     title: values.title,
     logo: values.logo,
+    logoLayout: values.cobrand ? 'cobrand' : undefined,
     accentColor: values.accent,
     theme: values.theme,
     defaultServer: values.server,

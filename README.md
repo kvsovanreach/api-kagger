@@ -144,7 +144,8 @@ behind it, so the console works straight away.
 | `spec`          | `object \| string`            |          | The document itself. Takes precedence over `url`.                |
 | `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.    |
 | `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                       |
-| `logo`          | `string`                      |          | URL of a logo image, replacing the Kagger mark.                  |
+| `logo`          | `string \| { light, dark }`   |          | URL of your logo, optionally one per theme.                      |
+| `logoLayout`    | `'replace' \| 'cobrand'`      | `'replace'` | `replace` swaps the Kagger mark for your logo; `cobrand` shows "Kagger × yours". |
 | `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights.                  |
 | `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.       |
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.       |
@@ -170,7 +171,7 @@ kagger serve openapi.yaml                # local preview; edits to the file show
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
-when opened straight from disk. `--title`, `--logo`, `--accent`, `--theme`, `--server` and
+when opened straight from disk. `--title`, `--logo`, `--cobrand`, `--accent`, `--theme`, `--server` and
 `--no-try-it` customise it; `kagger --help` lists everything. From a checkout, run it as
 `node bin/kagger.mjs`.
 

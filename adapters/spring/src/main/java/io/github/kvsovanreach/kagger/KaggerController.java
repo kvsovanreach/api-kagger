@@ -34,6 +34,7 @@ public class KaggerController {
     options.put("url", withContext(context, properties.getSpecUrl()));
     options.put("title", properties.getTitle());
     options.put("logo", properties.getLogo());
+    options.put("logoLayout", properties.getLogoLayout());
     options.put("accentColor", properties.getAccentColor());
     options.put("theme", properties.getTheme());
     options.put("defaultServer", properties.getDefaultServer());

@@ -26,6 +26,7 @@ _OPTION_NAMES = {
     "theme": "theme",
     "title": "title",
     "logo": "logo",
+    "logo_layout": "logoLayout",
     "accent_color": "accentColor",
     "default_server": "defaultServer",
     "try_it": "tryIt",
@@ -97,7 +98,7 @@ def setup_kagger(
     ``/docs``, for example) is replaced. ``openapi_url`` defaults to the app's
     own ``openapi_url``; pass it explicitly for a plain Starlette app.
 
-    Extra keyword arguments are Kagger options: ``theme``, ``title``, ``logo``,
+    Extra keyword arguments are Kagger options: ``theme``, ``title``, ``logo``, ``logo_layout``,
     ``accent_color``, ``default_server``, ``try_it``, ``allow_open_spec`` and
     ``oauth`` (a dict such as ``{"clientId": "...", "scopes": [...]}``).
     """

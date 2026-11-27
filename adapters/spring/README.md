@@ -19,6 +19,7 @@ kagger.path=/docs                  # where the page is served
 kagger.spec-url=/v3/api-docs       # where the OpenAPI document is served
 kagger.title=Acme API              # name in the top bar
 kagger.logo=/logo.svg
+kagger.logo-layout=replace         # or cobrand, to show "Kagger × your logo"
 kagger.accent-color=#e11d48
 kagger.theme=auto                  # light, dark or auto
 kagger.try-it=true                 # false for read-only docs

@@ -24,6 +24,9 @@ public class KaggerProperties {
   /** URL of a logo image shown next to the title. */
   private String logo;
 
+  /** How the logo is shown: replace (default) or cobrand, for "Kagger × yours". */
+  private String logoLayout;
+
   /** Brand colour for buttons, links and highlights (any CSS colour). */
   private String accentColor;
 
@@ -51,6 +54,8 @@ public class KaggerProperties {
   public void setTitle(String title) { this.title = title; }
   public String getLogo() { return logo; }
   public void setLogo(String logo) { this.logo = logo; }
+  public String getLogoLayout() { return logoLayout; }
+  public void setLogoLayout(String logoLayout) { this.logoLayout = logoLayout; }
   public String getAccentColor() { return accentColor; }
   public void setAccentColor(String accentColor) { this.accentColor = accentColor; }
   public String getTheme() { return theme; }

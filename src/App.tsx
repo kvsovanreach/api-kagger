@@ -119,6 +119,8 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [source, setSource] = useState<SpecSource>(() => sourceFrom(options));
   const sampleUrl = options.sampleUrl;
   const tryIt = options.tryIt !== false;
+  const customLogo = typeof options.logo === 'string' ? options.logo : (options.logo?.[theme] ?? options.logo?.light ?? options.logo?.dark);
+  const cobrand = options.logoLayout === 'cobrand';
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const accent =
@@ -426,8 +428,25 @@ export default function App({ options }: { options: KaggerOptions }) {
           <MenuIcon />
         </button>
         <a className="brand" href="#intro" onClick={(e) => (e.preventDefault(), navigate('intro'))}>
-          {options.logo ? <img className="brand-logo" src={options.logo} alt="" /> : <Logo />}
-          <span>{options.title ?? 'Kagger'}</span>
+          {customLogo && cobrand ? (
+            <span className="brand-lockup">
+              <Logo />
+              <span className="brand-times" aria-hidden="true">
+                ×
+              </span>
+              <img className="brand-logo" src={customLogo} alt="" />
+            </span>
+          ) : customLogo ? (
+            <img className="brand-logo" src={customLogo} alt="" />
+          ) : (
+            <Logo />
+          )}
+          {/* Side by side, the two logos are the name; a title is added only when one is given. */}
+          {customLogo && cobrand && !options.title ? (
+            <span className="brand-name-hidden">Kagger</span>
+          ) : (
+            <span>{options.title ?? 'Kagger'}</span>
+          )}
         </a>
 
         <button type="button" className="search-trigger" onClick={() => setDialog('search')} disabled={!model}>

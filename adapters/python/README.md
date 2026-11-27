@@ -16,6 +16,7 @@ setup_kagger(
     "/reference",            # where to serve it (default "/docs")
     title="Acme API",        # name in the top bar
     logo="/static/logo.svg",
+    logo_layout="cobrand",   # show "Kagger × your logo" instead of replacing the mark
     accent_color="#e11d48",
     theme="dark",            # "light", "dark" or "auto"
     try_it=False,            # read-only docs

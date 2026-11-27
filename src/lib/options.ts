@@ -10,8 +10,16 @@ export interface KaggerOptions {
   allowOpenSpec?: boolean;
   /** Name shown in the top bar. Defaults to "Kagger". */
   title?: string;
-  /** URL of a logo image shown next to the title, replacing the Kagger mark. */
-  logo?: string;
+  /**
+   * URL of your logo, shown in the top bar. Pass `{ light, dark }` to use a
+   * different image per theme.
+   */
+  logo?: string | { light?: string; dark?: string };
+  /**
+   * How your logo is shown. `replace` (the default) puts it in place of the
+   * Kagger mark; `cobrand` shows the two side by side as "Kagger × yours".
+   */
+  logoLayout?: 'replace' | 'cobrand';
   /**
    * Brand colour for buttons, links and highlights (any CSS colour). Pass
    * `{ light, dark }` to use a different shade per theme.
