@@ -3,7 +3,12 @@ import { cpSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const targets = ['adapters/python/kagger/static', 'adapters/spring/src/main/resources/META-INF/resources/webjars/kagger'];
+const targets = [
+  'adapters/python/kagger/static',
+  'adapters/spring/src/main/resources/META-INF/resources/webjars/kagger',
+  'adapters/laravel/resources/dist',
+  'adapters/aspnet/Kagger.AspNetCore/assets',
+];
 
 for (const target of targets) {
   mkdirSync(`${root}${target}`, { recursive: true });

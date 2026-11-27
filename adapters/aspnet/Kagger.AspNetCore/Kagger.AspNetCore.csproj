@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Kagger.AspNetCore</RootNamespace>
+    <PackageId>Kagger.AspNetCore</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Serves the Kagger API reference (a Swagger UI alternative) from an ASP.NET Core application.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/kvsovanreach/api-kagger</RepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- kagger.js and kagger.css are copied here by `npm run build` in the repository root. -->
+  <ItemGroup>
+    <EmbeddedResource Include="assets\kagger.js" LogicalName="kagger.js" Condition="Exists('assets\kagger.js')" />
+    <EmbeddedResource Include="assets\kagger.css" LogicalName="kagger.css" Condition="Exists('assets\kagger.css')" />
+  </ItemGroup>
+
+</Project>

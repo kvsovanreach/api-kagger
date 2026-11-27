@@ -31,9 +31,15 @@ and one line to add it to your backend.
 
 <p>
   <img alt="Express" src="https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white" />
+  <img alt="Fastify" src="https://img.shields.io/badge/Fastify-000000?style=for-the-badge&logo=fastify&logoColor=white" />
   <img alt="NestJS" src="https://img.shields.io/badge/NestJS-e0234e?style=for-the-badge&logo=nestjs&logoColor=white" />
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
+  <img alt="Flask" src="https://img.shields.io/badge/Flask-3babc3?style=for-the-badge&logo=flask&logoColor=white" />
+  <img alt="Django" src="https://img.shields.io/badge/Django-092e20?style=for-the-badge&logo=django&logoColor=white" />
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-6db33f?style=for-the-badge&logo=springboot&logoColor=white" />
+  <img alt="Go" src="https://img.shields.io/badge/Go-00add8?style=for-the-badge&logo=go&logoColor=white" />
+  <img alt="Laravel" src="https://img.shields.io/badge/Laravel-ff2d20?style=for-the-badge&logo=laravel&logoColor=white" />
+  <img alt=".NET" src="https://img.shields.io/badge/ASP.NET%20Core-512bd4?style=for-the-badge&logo=dotnet&logoColor=white" />
   <img alt="Node.js" src="https://img.shields.io/badge/Node.js-5fa04e?style=for-the-badge&logo=nodedotjs&logoColor=white" />
 </p>
 
@@ -64,7 +70,8 @@ stack of cards, code samples that follow what you type, search that reaches into
 descriptions, and a console that remembers your work.
 
 It reads the specs you already have (OpenAPI 3.0, 3.1 and Swagger 2.0, including ones split across
-files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
+files) and mounts with a line or two in Express, Fastify, NestJS, FastAPI, Flask, Django, Spring
+Boot, Go, Laravel and ASP.NET Core.
 
 ## Features
 
@@ -369,6 +376,16 @@ It accepts every option above, plus:
 
 CommonJS works as well: `const { kagger } = require('api-kagger/express')`.
 
+### Fastify
+
+```js
+import kagger from 'api-kagger/fastify';
+
+await app.register(kagger, { routePrefix: '/docs', url: '/openapi.json' });
+// With @fastify/swagger, hand it the generated document:
+await app.register(kagger, { routePrefix: '/docs', spec: () => app.swagger() });
+```
+
 ### NestJS
 
 Call it where you would call `SwaggerModule.setup()`. It works on both the Express and the Fastify
@@ -394,6 +411,35 @@ setup_kagger(app)  # replaces the built-in Swagger UI at /docs
 
 Options are keyword arguments in snake case (`accent_color="#e11d48"`, `try_it=False`, …). See
 [adapters/python](adapters/python/README.md) for installation and the full list.
+
+### Flask and Django
+
+The same Python package covers both:
+
+```python
+from kagger.flask import init_kagger
+init_kagger(app, openapi_url="/openapi.json")            # Flask: docs at /docs
+
+from kagger.django import kagger_urls
+urlpatterns += kagger_urls("docs/", openapi_url="/api/schema/")   # Django and DRF
+```
+
+### Go
+
+A plain `http.Handler` for `net/http`, chi, gin and echo. See [adapters/go](adapters/go/README.md).
+
+```go
+mux.Handle("/docs/", http.StripPrefix("/docs", kagger.Handler(kagger.Options{
+	SpecURL: "/openapi.json",
+	Assets:  assets, // an embed.FS holding kagger.js and kagger.css
+})))
+```
+
+### Laravel and ASP.NET Core
+
+A Laravel service provider ([adapters/laravel](adapters/laravel/README.md)) and an ASP.NET Core
+endpoint mapping, `app.MapKagger("/docs")` ([adapters/aspnet](adapters/aspnet/README.md)). These two
+are checked in CI but have not been run inside a real application yet.
 
 ### Spring Boot
 
@@ -436,7 +482,7 @@ The Python and Spring adapters have their own tests under `adapters/`.
 src/            the app: components, spec parsing, request building, code samples
 shared/         code used by both the browser bundle and the command line
 bin/            the kagger command line
-adapters/       node (Express, NestJS), python (FastAPI, Starlette), spring (Spring Boot)
+adapters/       node (Express, Fastify, NestJS), python (FastAPI, Flask, Django), spring, go, laravel, aspnet
 public/         the sample spec and favicon used by the standalone app
 tests/          unit tests and fixtures
 scripts/        browser tests, the accessibility audit and build helpers
