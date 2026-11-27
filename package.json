@@ -34,7 +34,8 @@
   "files": [
     "dist/lib",
     "dist/types",
-    "adapters/node"
+    "adapters/node",
+    "bin"
   ],
   "scripts": {
     "dev": "vite",
@@ -47,7 +48,8 @@
     "smoke": "node scripts/smoke.mjs",
     "smoke:embed": "node scripts/smoke-embed.mjs",
     "test:adapters": "node scripts/test-node-adapters.mjs",
-    "build:adapters": "node scripts/sync-adapter-assets.mjs"
+    "build:adapters": "node scripts/sync-adapter-assets.mjs",
+    "test:cli": "node scripts/test-cli.mjs"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",
@@ -60,5 +62,8 @@
     "typescript": "^5.5.4",
     "vite": "^5.4.0",
     "yaml": "^2.5.0"
+  },
+  "bin": {
+    "kagger": "./bin/kagger.mjs"
   }
 }

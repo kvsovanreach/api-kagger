@@ -45,6 +45,18 @@ so give it a dedicated page.
 
 `mount()` returns `{ update(options), unmount() }`.
 
+## Static docs from the command line
+
+```sh
+kagger build openapi.yaml -o docs      # a folder you can host anywhere (GitHub Pages, S3, …)
+kagger build openapi.yaml --single-file  # everything in one index.html
+kagger serve openapi.yaml              # local preview; edits to the file show on refresh
+```
+
+The spec is inlined into the page, so the output also works when opened straight from disk.
+`--title`, `--logo`, `--accent`, `--theme`, `--server` and `--no-try-it` customise it; run
+`kagger --help` for the full list. From a checkout, run it as `node bin/kagger.mjs`.
+
 ## Framework adapters
 
 ### Express, Connect and plain Node
@@ -115,6 +127,7 @@ npm run build        # dist/app (standalone), dist/lib (embeddable), dist/types
 npm run smoke        # browser test against the dev server (needs Chrome)
 npm run smoke:embed  # browser test of the embeddable bundle
 npm run test:adapters  # Node adapter tests (after a build)
+npm run test:cli     # command-line tests (after a build, needs Chrome)
 ```
 
 ## Status

@@ -1,0 +1,98 @@
+// Tests the `kagger` command line. Usage: `npm run build:lib && npm run test:cli` (needs Chrome).
+import { execFile, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const cli = join(root, 'bin/kagger.mjs');
+const sample = join(root, 'public/sample.yaml');
+const tmp = mkdtempSync(join(tmpdir(), 'kagger-cli-'));
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(Boolean(ok));
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+};
+const run = (...args) =>
+  new Promise((resolve) =>
+    execFile(process.execPath, [cli, ...args], { cwd: tmp }, (err, stdout, stderr) =>
+      resolve({ code: err?.code ?? 0, stdout, stderr }),
+    ),
+  );
+
+const browser = await chromium.launch({ channel: 'chrome' });
+const renders = async (url) => {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForSelector('.intro h1', { timeout: 10000 });
+  const out = { title: await page.textContent('.intro h1'), brand: await page.textContent('.brand'), ops: await page.locator('.op').count(), tryIt: await page.locator('.console').count(), errors };
+  await page.close();
+  return out;
+};
+
+// build → a folder that works straight from disk
+let res = await run('build', sample, '-o', 'site', '--title', 'Trailhead', '--no-try-it');
+check('build exits cleanly', res.code === 0, res.stderr);
+check('build writes index.html, kagger.js and kagger.css', ['index.html', 'kagger.js', 'kagger.css'].every((f) => existsSync(join(tmp, 'site', f))));
+let page = await renders(pathToFileURL(join(tmp, 'site/index.html')).href);
+check('built site renders from file://', page.title === 'Trailhead API' && page.ops === 9 && page.errors.length === 0, JSON.stringify(page));
+check('build applies --title and --no-try-it', page.brand === 'Trailhead' && page.tryIt === 0);
+check('page title defaults to the API title', readFileSync(join(tmp, 'site/index.html'), 'utf8').includes('<title>Trailhead API reference</title>'));
+
+// build --single-file
+res = await run('build', sample, '--out', 'one', '--single-file');
+check('single-file build writes only index.html', res.code === 0 && existsSync(join(tmp, 'one/index.html')) && !existsSync(join(tmp, 'one/kagger.js')));
+page = await renders(pathToFileURL(join(tmp, 'one/index.html')).href);
+check('single-file build renders from file://', page.title === 'Trailhead API' && page.errors.length === 0, JSON.stringify(page.errors));
+
+// JSON input
+writeFileSync(join(tmp, 'api.json'), JSON.stringify({ openapi: '3.0.3', info: { title: 'JSON </script> API', version: '1' }, paths: {} }));
+res = await run('build', 'api.json', '-o', 'json-site');
+page = await renders(pathToFileURL(join(tmp, 'json-site/index.html')).href);
+check('JSON specs build and titles cannot break the page', res.code === 0 && page.title === 'JSON </script> API');
+
+// errors
+res = await run('build', 'missing.yaml');
+check('a missing file is a usage error', res.code === 2 && res.stderr.includes('Could not read'));
+writeFileSync(join(tmp, 'notes.txt'), 'hello: world\n');
+res = await run('build', 'notes.txt');
+check('a non-OpenAPI file is rejected', res.code === 2 && res.stderr.includes('does not look like'));
+res = await run('build');
+check('a missing spec argument is explained', res.code === 2 && res.stderr.includes('kagger build openapi.yaml'));
+res = await run('frobnicate', sample);
+check('unknown commands are rejected', res.code === 2);
+res = await run('build', sample, '--theme', 'neon');
+check('bad --theme is rejected', res.code === 2);
+res = await run('--help');
+check('--help prints usage', res.code === 0 && res.stdout.includes('kagger build <spec>'));
+res = await run('--version');
+check('--version prints the version', /^\d+\.\d+\.\d+/.test(res.stdout));
+
+// serve
+const child = spawn(process.execPath, [cli, 'serve', sample, '--port', '0', '--accent', '#e11d48'], { cwd: tmp });
+const url = await new Promise((resolve, reject) => {
+  let out = '';
+  child.stdout.on('data', (d) => {
+    out += d;
+    const m = /http:\/\/localhost:\d+\//.exec(out);
+    if (m) resolve(m[0]);
+  });
+  child.on('exit', () => reject(new Error(`serve exited early: ${out}`)));
+  setTimeout(() => reject(new Error('serve did not start')), 8000);
+}).catch((e) => e);
+if (url instanceof Error) check('serve starts', false, url.message);
+else {
+  page = await renders(url);
+  check('serve renders the docs', page.title === 'Trailhead API' && page.errors.length === 0);
+  const html = await (await fetch(url)).text();
+  check('serve applies --accent', html.includes('"accentColor":"#e11d48"'));
+}
+child.kill();
+
+await browser.close();
+rmSync(tmp, { recursive: true, force: true });
+process.exit(results.every(Boolean) ? 0 : 1);

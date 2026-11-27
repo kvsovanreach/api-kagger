@@ -28,20 +28,29 @@ const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 /** JSON that is safe to place inside a <script> element. */
 const scriptJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
 
-/** Builds the HTML page that loads Kagger and mounts it with `options`. */
-function renderHtml({ assetsUrl = '.', pageTitle = 'API reference', options = {} } = {}) {
-  const assets = String(assetsUrl).replace(/\/+$/, '');
+/**
+ * Builds the HTML page that loads Kagger and mounts it with `options`. Pass
+ * `inline: { js, css }` to embed the bundle in the page instead of linking it.
+ */
+function renderHtml({ assetsUrl = '.', pageTitle = 'API reference', options = {}, inline } = {}) {
+  const assets = escapeHtml(String(assetsUrl).replace(/\/+$/, ''));
+  const css = inline
+    ? `<style>${String(inline.css).replace(/<\/style/gi, '<\\/style')}</style>`
+    : `<link rel="stylesheet" href="${assets}/kagger.css" />`;
+  const js = inline
+    ? `<script>${String(inline.js).replace(/<\/script/gi, '<\\/script')}</script>`
+    : `<script src="${assets}/kagger.js"></script>`;
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(pageTitle)}</title>
-    <link rel="stylesheet" href="${escapeHtml(assets)}/kagger.css" />
+    ${css}
   </head>
   <body>
     <div id="kagger"></div>
-    <script src="${escapeHtml(assets)}/kagger.js"></script>
+    ${js}
     <script>Kagger.mount('#kagger', ${scriptJson(options)});</script>
   </body>
 </html>

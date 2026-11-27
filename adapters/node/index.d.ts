@@ -22,4 +22,10 @@ export function kagger(options: KaggerMiddlewareOptions): KaggerMiddleware;
 export default kagger;
 
 /** Builds the HTML page that loads Kagger and mounts it with `options`. */
-export function renderHtml(page?: { assetsUrl?: string; pageTitle?: string; options?: KaggerOptions }): string;
+export function renderHtml(page?: {
+  assetsUrl?: string;
+  pageTitle?: string;
+  options?: KaggerOptions;
+  /** Embed the bundle in the page instead of linking to it. */
+  inline?: { js: string; css: string };
+}): string;
