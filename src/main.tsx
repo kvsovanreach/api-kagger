@@ -6,7 +6,14 @@ const params = new URLSearchParams(location.search);
 const sampleUrl = `${import.meta.env.BASE_URL}sample.yaml`;
 const theme = params.get('theme');
 
+// Branding for this standalone app comes from the URL (?logo=…&logoLayout=cobrand) or,
+// for a build of your own, from VITE_KAGGER_LOGO and VITE_KAGGER_LOGO_LAYOUT in .env.local.
+const logo = params.get('logo') || import.meta.env.VITE_KAGGER_LOGO || undefined;
+const layout = params.get('logoLayout') || import.meta.env.VITE_KAGGER_LOGO_LAYOUT;
+
 mount('#root', {
+  logo,
+  logoLayout: layout === 'cobrand' ? 'cobrand' : undefined,
   url: params.get('spec') || params.get('url') || sampleUrl,
   theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
   allowOpenSpec: true,

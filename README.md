@@ -133,6 +133,10 @@ mount('#docs', { url: '/openapi.json' });
 Kagger is a full-page experience: it scrolls with the window and uses the URL hash for deep links,
 so give it a dedicated page. `mount()` returns `{ update(options), unmount() }`.
 
+The standalone app (`npm run dev`, or `dist/app` after a build) takes its spec and branding from the
+URL: `?spec=<url>`, `?logo=<url>` and `?logoLayout=cobrand`. For a build of your own, set
+`VITE_KAGGER_LOGO` and `VITE_KAGGER_LOGO_LAYOUT` in a `.env.local` file instead.
+
 To try it without writing anything, run `npm run dev`. It opens a sample API with a mock server
 behind it, so the console works straight away.
 
