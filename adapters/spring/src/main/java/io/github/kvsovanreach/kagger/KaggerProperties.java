@@ -24,11 +24,29 @@ public class KaggerProperties {
   /** URL of a logo image shown next to the title. */
   private String logo;
 
+  /** A different logo for the dark theme. */
+  private String logoDark;
+
   /** How the logo is shown: replace (default) or cobrand, for "Kagger × yours". */
   private String logoLayout;
 
   /** Brand colour for buttons, links and highlights (any CSS colour). */
   private String accentColor;
+
+  /** A different brand colour for the dark theme. */
+  private String accentColorDark;
+
+  /** Whether the Schemas section listing the named models is shown. */
+  private boolean schemas = true;
+
+  /** Whether console inputs and request history are remembered in the visitor's browser. */
+  private boolean persist = true;
+
+  /** Client ID pre-filled in the OAuth 2 sign-in form. */
+  private String oauthClientId;
+
+  /** Scopes ticked by default in the OAuth 2 sign-in form. Empty means all of them. */
+  private java.util.List<String> oauthScopes = new java.util.ArrayList<>();
 
   /** Colour theme: light, dark or auto. */
   private String theme;
@@ -54,6 +72,18 @@ public class KaggerProperties {
   public void setTitle(String title) { this.title = title; }
   public String getLogo() { return logo; }
   public void setLogo(String logo) { this.logo = logo; }
+  public String getLogoDark() { return logoDark; }
+  public void setLogoDark(String logoDark) { this.logoDark = logoDark; }
+  public String getAccentColorDark() { return accentColorDark; }
+  public void setAccentColorDark(String accentColorDark) { this.accentColorDark = accentColorDark; }
+  public boolean isSchemas() { return schemas; }
+  public void setSchemas(boolean schemas) { this.schemas = schemas; }
+  public boolean isPersist() { return persist; }
+  public void setPersist(boolean persist) { this.persist = persist; }
+  public String getOauthClientId() { return oauthClientId; }
+  public void setOauthClientId(String oauthClientId) { this.oauthClientId = oauthClientId; }
+  public java.util.List<String> getOauthScopes() { return oauthScopes; }
+  public void setOauthScopes(java.util.List<String> oauthScopes) { this.oauthScopes = oauthScopes; }
   public String getLogoLayout() { return logoLayout; }
   public void setLogoLayout(String logoLayout) { this.logoLayout = logoLayout; }
   public String getAccentColor() { return accentColor; }

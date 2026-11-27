@@ -58,7 +58,14 @@ class KaggerAutoConfigurationTests {
         "kagger.page-title=Acme <API>",
         "kagger.accent-color=#e11d48",
         "kagger.try-it=false",
-        "kagger.theme=dark"
+        "kagger.theme=dark",
+        "kagger.logo=/logo.svg",
+        "kagger.logo-dark=/logo-white.svg",
+        "kagger.accent-color-dark=#ff9aa2",
+        "kagger.schemas=false",
+        "kagger.persist=false",
+        "kagger.oauth-client-id=web </script>",
+        "kagger.oauth-scopes=read,write"
       })
   @AutoConfigureMockMvc
   class Customised {
@@ -69,7 +76,12 @@ class KaggerAutoConfigurationTests {
       mvc.perform(get("/reference"))
           .andExpect(status().isOk())
           .andExpect(content().string(containsString("\"url\":\"/openapi.yaml\"")))
-          .andExpect(content().string(containsString("\"accentColor\":\"#e11d48\"")))
+          .andExpect(content().string(containsString("\"accentColor\":{\"light\":\"#e11d48\",\"dark\":\"#ff9aa2\"}")))
+          .andExpect(content().string(containsString("\"logo\":{\"light\":\"/logo.svg\",\"dark\":\"/logo-white.svg\"}")))
+          .andExpect(content().string(containsString("\"schemas\":false")))
+          .andExpect(content().string(containsString("\"persist\":false")))
+          .andExpect(content().string(containsString("\"scopes\":[\"read\",\"write\"]")))
+          .andExpect(content().string(containsString("\"clientId\":\"web \\u003c/script\\u003e\"")))
           .andExpect(content().string(containsString("\"theme\":\"dark\"")))
           .andExpect(content().string(containsString("\"tryIt\":false")))
           .andExpect(content().string(containsString("<title>Acme &lt;API&gt;</title>")))

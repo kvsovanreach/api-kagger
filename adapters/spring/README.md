@@ -19,10 +19,16 @@ kagger.path=/docs                  # where the page is served
 kagger.spec-url=/v3/api-docs       # where the OpenAPI document is served
 kagger.title=Acme API              # name in the top bar
 kagger.logo=/logo.svg
+kagger.logo-dark=/logo-white.svg   # optional: a different logo for the dark theme
 kagger.logo-layout=replace         # or cobrand, to show "Kagger × your logo"
 kagger.accent-color=#e11d48
+kagger.accent-color-dark=#ff9aa2   # optional: a different accent for the dark theme
 kagger.theme=auto                  # light, dark or auto
 kagger.try-it=true                 # false for read-only docs
+kagger.schemas=true                # false hides the Schemas section
+kagger.persist=true                # false stops remembering inputs and history in the browser
+kagger.oauth-client-id=            # pre-fills the OAuth 2 sign-in form
+kagger.oauth-scopes=               # comma-separated scopes ticked by default
 kagger.default-server=https://staging.acme.dev
 kagger.page-title=API reference    # the page's <title>
 kagger.assets-url=                 # load kagger.js/css from elsewhere instead of the bundled copies
@@ -30,9 +36,6 @@ kagger.enabled=true
 ```
 
 The servlet context path is added to `kagger.spec-url` and to the asset URLs automatically.
-
-The starter does not expose every option yet: `persist`, `schemas`, `oauth` and a per-theme logo or
-accent colour are only available when you mount Kagger yourself (see the main README).
 
 ## Install
 

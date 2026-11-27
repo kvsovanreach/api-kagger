@@ -33,13 +33,25 @@ public class KaggerController {
     Map<String, Object> options = new LinkedHashMap<>();
     options.put("url", withContext(context, properties.getSpecUrl()));
     options.put("title", properties.getTitle());
-    options.put("logo", properties.getLogo());
+    options.put("logo", perTheme(properties.getLogo(), properties.getLogoDark()));
     options.put("logoLayout", properties.getLogoLayout());
-    options.put("accentColor", properties.getAccentColor());
+    options.put("accentColor", perTheme(properties.getAccentColor(), properties.getAccentColorDark()));
     options.put("theme", properties.getTheme());
     options.put("defaultServer", properties.getDefaultServer());
     if (!properties.isTryIt()) {
       options.put("tryIt", false);
+    }
+    if (!properties.isSchemas()) {
+      options.put("schemas", false);
+    }
+    if (!properties.isPersist()) {
+      options.put("persist", false);
+    }
+    if (properties.getOauthClientId() != null || !properties.getOauthScopes().isEmpty()) {
+      Map<String, Object> oauth = new LinkedHashMap<>();
+      oauth.put("clientId", properties.getOauthClientId());
+      oauth.put("scopes", properties.getOauthScopes().isEmpty() ? null : properties.getOauthScopes());
+      options.put("oauth", oauth);
     }
 
     return """
@@ -60,6 +72,17 @@ public class KaggerController {
         """.formatted(escapeHtml(properties.getPageTitle()), escapeHtml(assets), escapeHtml(assets), toJson(options));
   }
 
+  /** One value for both themes, or a {light, dark} pair when a dark variant is set. */
+  private static Object perTheme(String light, String dark) {
+    if (dark == null) {
+      return light;
+    }
+    Map<String, Object> pair = new LinkedHashMap<>();
+    pair.put("light", light);
+    pair.put("dark", dark);
+    return pair;
+  }
+
   /** Site-relative URLs get the servlet context path; absolute ones are left alone. */
   private static String withContext(String context, String url) {
     return url != null && url.startsWith("/") && !url.startsWith("//") ? context + url : url;
@@ -69,15 +92,31 @@ public class KaggerController {
     return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
   }
 
-  /** Writes a flat map as JSON that is safe inside a script element; null values are skipped. */
+  /** Writes a map as JSON that is safe inside a script element; null values are skipped. */
   static String toJson(Map<String, Object> values) {
     StringJoiner json = new StringJoiner(",", "{", "}");
     values.forEach((key, value) -> {
       if (value != null) {
-        json.add(quote(key) + ":" + (value instanceof String s ? quote(s) : String.valueOf(value)));
+        json.add(quote(key) + ":" + jsonValue(value));
       }
     });
     return json.toString();
+  }
+
+  @SuppressWarnings("unchecked")
+  private static String jsonValue(Object value) {
+    if (value instanceof String s) {
+      return quote(s);
+    }
+    if (value instanceof Map<?, ?> map) {
+      return toJson((Map<String, Object>) map);
+    }
+    if (value instanceof Iterable<?> items) {
+      StringJoiner json = new StringJoiner(",", "[", "]");
+      items.forEach(item -> json.add(jsonValue(item)));
+      return json.toString();
+    }
+    return String.valueOf(value);
   }
 
   private static String quote(String value) {
