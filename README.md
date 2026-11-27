@@ -158,6 +158,8 @@ behind it, so the console works straight away.
 | --------------- | ----------------------------- | -------- | ---------------------------------------------------------------- |
 | `url`           | `string`                      |          | URL of an OpenAPI document (JSON or YAML).                       |
 | `spec`          | `object \| string`            |          | The document itself. Takes precedence over `url`.                |
+| `specs`         | `{ name, url? , spec? }[]`    |          | Several APIs or versions in one site, with a switcher. Replaces `url`/`spec`. |
+| `pages`         | `{ title, content?, url? }[]` |          | Markdown guide pages shown before the endpoints.                 |
 | `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.    |
 | `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                       |
 | `logo`          | `string \| { light, dark }`   |          | URL of your logo, optionally one per theme.                      |
@@ -172,6 +174,28 @@ behind it, so the console works straight away.
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `confirmRequests` | `false \| { methods?, servers? }` | DELETE asks | Which requests ask before sending; see [Confirmation prompts](#confirmation-prompts). |
 | `allowOpenSpec` | `boolean`                     | `false`  | Show an "Open spec" button so visitors can load other documents. |
+
+### Several APIs, and guide pages
+
+```js
+Kagger.mount('#docs', {
+  specs: [
+    { name: 'v2 (current)', url: '/openapi-v2.json' },
+    { name: 'v1', url: '/openapi-v1.json' },
+  ],
+  pages: [
+    { title: 'Getting started', url: '/docs/getting-started.md' },
+    { title: 'Errors', content: '| Code | Meaning |\n| --- | --- |\n| `429` | Slow down |' },
+  ],
+});
+```
+
+The switcher sits in the top bar and keeps the choice in the page URL (`?api=v1`), so links can
+point at a specific version. Saved inputs, history and credentials are kept separately per API.
+Guide pages are listed in the sidebar under "Guides", included in search, and support headings,
+lists, links, code, tables, block quotes and rules.
+
+On the command line, `kagger build v1.yaml v2.yaml --page guide.md` does the same.
 
 ### Branding
 

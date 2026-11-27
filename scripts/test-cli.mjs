@@ -9,6 +9,7 @@ import { chromium } from 'playwright-core';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const cli = join(root, 'bin/kagger.mjs');
 const sample = join(root, 'public/sample.yaml');
+const previous = join(root, 'tests/fixtures/sample-previous.yaml');
 const tmp = mkdtempSync(join(tmpdir(), 'kagger-cli-'));
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -61,6 +62,22 @@ check('build bundles referenced files and warns about missing ones', res.code ==
 page = await renders(pathToFileURL(join(tmp, 'multi/index.html')).href);
 check('multi-file spec renders from file://', page.title === 'Multi-file API' && page.ops === 2 && page.errors.length === 0, JSON.stringify(page));
 
+// several specs in one site, with guide pages and a comparison
+writeFileSync(join(tmp, 'guide.md'), '# Authentication\n\nSend a **bearer** token.\n');
+res = await run('build', previous, sample, '-o', 'multi-site', '--page', 'guide.md', '--previous', previous);
+check('build accepts several specs and --page', res.code === 0 && res.stdout.includes('Built docs for 2 APIs'), res.stdout + res.stderr);
+{
+  const p = await browser.newPage();
+  await p.goto(pathToFileURL(join(tmp, 'multi-site/index.html')).href);
+  await p.waitForSelector('.intro h1');
+  const first = await p.textContent('[data-testid="api-switch"]');
+  await p.click('[data-testid="api-switch"]');
+  const options = await p.locator('.select-menu [role="option"]').allTextContents();
+  await p.keyboard.press('Escape');
+  check('the built site has a switcher, a guide page and a comparison', first.trim() === 'Trailhead API 1.3.0' && options.join('|') === 'Trailhead API 1.3.0|Trailhead API 1.4.0' && (await p.textContent('#page-authentication')).includes('Send a bearer token.') && (await p.locator('[data-testid="changes"]').count()) === 1, `${first} / ${options}`);
+  await p.close();
+}
+
 // lint
 res = await run('lint', sample);
 check('lint passes the sample and lists suggestions', res.code === 0 && res.stdout.includes('sample.yaml: 6 suggestions') && res.stdout.includes('[error-response]'), res.stdout.slice(-200));
@@ -74,7 +91,6 @@ res = await run('lint', sample, '--fail-on', 'sometimes');
 check('lint rejects a bad --fail-on', res.code === 2);
 
 // diff
-const previous = join(root, 'tests/fixtures/sample-previous.yaml');
 res = await run('diff', previous, sample);
 check('diff lists breaking changes first and summarizes', res.code === 0 && res.stdout.indexOf('BREAKING') < res.stdout.indexOf('added') && res.stdout.includes('Endpoint removed (Sign out everywhere)') && /1\.3\.0 → 1\.4\.0: \d+ breaking, 1 deprecated/.test(res.stdout), res.stdout.slice(-160));
 res = await run('diff', previous, sample, '--fail-on-breaking', '--format', 'markdown');

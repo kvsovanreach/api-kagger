@@ -4,6 +4,18 @@ export interface KaggerOptions {
   url?: string;
   /** The OpenAPI document itself, as an object or as JSON/YAML text. Takes precedence over `url`. */
   spec?: string | object;
+  /**
+   * Several APIs, or several versions of one, in a single site. A switcher in
+   * the top bar chooses between them, and the choice is kept in the page URL
+   * (`?api=<name>`). When given, `url` and `spec` are ignored.
+   */
+  specs?: { name: string; url?: string; spec?: string | object }[];
+  /**
+   * Guide pages shown before the endpoints (getting started, authentication,
+   * errors…), written in Markdown. Give the text as `content`, or a `url` to
+   * load it from.
+   */
+  pages?: { title: string; content?: string; url?: string }[];
   /** Colour theme. `auto` (the default) follows the visitor's saved choice, then their system setting. */
   theme?: 'light' | 'dark' | 'auto';
   /** Show the "Open spec" button so visitors can load other documents. Off by default. */

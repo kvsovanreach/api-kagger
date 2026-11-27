@@ -34,6 +34,9 @@ const BULLET = /^\s*[-*+]\s+/;
 const ORDERED = /^\s*\d+[.)]\s+/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const FENCE = /^\s*```/;
+const RULE = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
+const QUOTE = /^\s*>\s?/;
+const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
 function blocks(source: string, baseLevel: number): ReactNode[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
@@ -59,6 +62,47 @@ function blocks(source: string, baseLevel: number): ReactNode[] {
         <pre key={key++} className="md-pre" tabIndex={0}>
           <code>{code.join('\n')}</code>
         </pre>,
+      );
+      continue;
+    }
+    if (RULE.test(line)) {
+      out.push(<hr key={key++} />);
+      i++;
+      continue;
+    }
+    if (QUOTE.test(line)) {
+      const quoted: string[] = [];
+      while (i < lines.length && QUOTE.test(lines[i])) quoted.push(lines[i++].replace(QUOTE, ''));
+      out.push(<blockquote key={key++}>{blocks(quoted.join('\n'), baseLevel)}</blockquote>);
+      continue;
+    }
+    if (line.includes('|') && TABLE_RULE.test(lines[i + 1] ?? '')) {
+      const cells = (row: string) => row.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
+      const head = cells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(cells(lines[i++]));
+      out.push(
+        <div className="md-table" key={key++} tabIndex={0} role="region" aria-label="Table">
+          <table>
+            <thead>
+              <tr>
+                {head.map((cell, n) => (
+                  <th key={n}>{inline(cell)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, r) => (
+                <tr key={r}>
+                  {head.map((_, n) => (
+                    <td key={n}>{inline(row[n] ?? '')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
       );
       continue;
     }
@@ -95,6 +139,9 @@ function blocks(source: string, baseLevel: number): ReactNode[] {
       lines[i].trim() &&
       !FENCE.test(lines[i]) &&
       !HEADING.test(lines[i]) &&
+      !QUOTE.test(lines[i]) &&
+      !RULE.test(lines[i]) &&
+      !(lines[i].includes('|') && TABLE_RULE.test(lines[i + 1] ?? '')) &&
       !BULLET.test(lines[i]) &&
       !ORDERED.test(lines[i])
     ) {

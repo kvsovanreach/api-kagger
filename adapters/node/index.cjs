@@ -72,8 +72,8 @@ function send(req, res, status, type, body) {
  */
 function kagger(config = {}) {
   const { spec, basePath, assetsUrl, pageTitle, ...options } = config;
-  if (spec === undefined && !options.url) {
-    throw new Error('Kagger: pass either `url` (where your OpenAPI document is served) or `spec` (the document itself).');
+  if (spec === undefined && !options.url && !(Array.isArray(options.specs) && options.specs.length)) {
+    throw new Error('Kagger: pass `url` (where your OpenAPI document is served), `spec` (the document itself) or `specs` (several).');
   }
 
   return function kaggerMiddleware(req, res, next) {

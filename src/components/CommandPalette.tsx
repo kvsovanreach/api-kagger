@@ -92,7 +92,7 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
               {item.kind === 'operation' ? (
                 <span className={`method m-${item.method}`}>{item.method}</span>
               ) : (
-                <span className="method palette-kind">{'{ }'}</span>
+                <span className="method palette-kind">{item.kind === 'page' ? '¶' : '{ }'}</span>
               )}
               <span className="palette-main">
                 <span className="palette-title">{highlight(item.title, words)}</span>

@@ -882,6 +882,58 @@ html.kagger-page body {
   font-size: 16px;
 }
 
+.md hr {
+  margin: 1.5em 0;
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+}
+.md blockquote {
+  margin: 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--border-strong);
+}
+.md-table {
+  overflow-x: auto;
+}
+.md table {
+  border-collapse: collapse;
+  font-size: 0.93em;
+}
+.md th,
+.md td {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.md th {
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Guide pages */
+.page {
+  max-width: 760px;
+  padding: 28px 0 36px;
+  border-top: 2px solid var(--text);
+}
+.page h2 {
+  font-size: 24px;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+.page-body {
+  font-size: 15.5px;
+}
+.kagger .api-switch {
+  width: auto;
+  max-width: 200px;
+  height: 32px;
+  font-weight: 600;
+}
+
 /* ───────── Operation ───────── */
 .op {
   display: grid;

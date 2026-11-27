@@ -16,7 +16,7 @@ import { lintSpec, summarize, type LintReport } from './lib/lint';
 import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
-import { buildSearchIndex } from './lib/search';
+import { buildSearchIndex, type GuidePage } from './lib/search';
 import {
   addToHistory,
   loadEnvironments,
@@ -37,7 +37,18 @@ type LoadState =
 
 type Theme = 'light' | 'dark';
 
-function sourceFrom(options: KaggerOptions): SpecSource {
+/** Index of the API named in `?api=`, or the first one. */
+function initialApi(options: KaggerOptions): number {
+  const wanted = new URLSearchParams(location.search).get('api');
+  return Math.max(0, (options.specs ?? []).findIndex((s) => s.name === wanted));
+}
+
+function sourceFrom(options: KaggerOptions, api = 0): SpecSource {
+  const chosen = options.specs?.[api];
+  if (chosen) {
+    if (chosen.spec !== undefined) return { kind: 'text', text: typeof chosen.spec === 'string' ? chosen.spec : JSON.stringify(chosen.spec), name: chosen.name };
+    return { kind: 'url', url: chosen.url ?? '' };
+  }
   if (options.spec !== undefined) {
     const text = typeof options.spec === 'string' ? options.spec : JSON.stringify(options.spec);
     return { kind: 'text', text, name: 'Embedded spec' };
@@ -120,7 +131,8 @@ interface Environment {
 
 export default function App({ options }: { options: KaggerOptions }) {
   const [theme, setTheme] = useState<Theme>(() => initialTheme(options));
-  const [source, setSource] = useState<SpecSource>(() => sourceFrom(options));
+  const [api, setApi] = useState(() => initialApi(options));
+  const [source, setSource] = useState<SpecSource>(() => sourceFrom(options, initialApi(options)));
   const sampleUrl = options.sampleUrl;
   const tryIt = options.tryIt !== false;
   const customLogo = typeof options.logo === 'string' ? options.logo : (options.logo?.[theme] ?? options.logo?.light ?? options.logo?.dark);
@@ -142,16 +154,58 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [focusId, setFocusId] = useState<string | null>(null);
 
   // Follow option changes made through `instance.update()`.
-  const sourceKey = typeof options.spec === 'string' ? options.spec : options.spec ? JSON.stringify(options.spec) : options.url;
+  const specNames = (options.specs ?? []).map((s) => s.name).join('\n');
+  const sourceKey = options.specs?.length
+    ? `${specNames}\n${api}`
+    : typeof options.spec === 'string' ? options.spec : options.spec ? JSON.stringify(options.spec) : options.url;
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
-    setSource(sourceFrom(options));
+    setSource(sourceFrom(options, api));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceKey]);
+
+  const switchApi = (index: number) => {
+    const params = new URLSearchParams(location.search);
+    params.set('api', options.specs![index].name);
+    // A different API has different sections, so the old hash no longer applies.
+    history.replaceState(null, '', `${location.pathname}?${params}`);
+    setApi(index);
+    window.scrollTo(0, 0);
+  };
+
+  // Guide pages: use the given text, or load it from a URL.
+  const [pages, setPages] = useState<GuidePage[]>([]);
+  const pagesKey = JSON.stringify(options.pages ?? []);
+  useEffect(() => {
+    let cancelled = false;
+    const wanted = optionsRef.current.pages ?? [];
+    const slugs = new Set<string>();
+    const slugFor = (title: string) => {
+      let slug = title.toLowerCase().replace(/[^a-z0-9\u1780-\u17ff]+/g, '-').replace(/^-|-$/g, '') || 'page';
+      while (slugs.has(slug)) slug += '-2';
+      slugs.add(slug);
+      return slug;
+    };
+    Promise.all(
+      wanted.map(async (page) => {
+        const slug = slugFor(page.title);
+        if (page.content !== undefined || !page.url) return { title: page.title, slug, markdown: page.content ?? '' };
+        try {
+          return { title: page.title, slug, markdown: await fetchSpec(page.url) };
+        } catch (err) {
+          return { title: page.title, slug, markdown: `This page could not be loaded: ${(err as Error).message}` };
+        }
+      }),
+    ).then((loaded) => !cancelled && setPages(loaded));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pagesKey]);
   useEffect(() => {
     if (options.theme === 'light' || options.theme === 'dark') setTheme(options.theme);
   }, [options.theme]);
@@ -358,9 +412,14 @@ export default function App({ options }: { options: KaggerOptions }) {
   const specKey = useMemo(
     () =>
       model
-        ? specStorageKey(source.kind === 'url' ? new URL(source.url, location.href).href : `inline:${model.title}`)
+        ? specStorageKey(
+            options.specs?.[api]
+              ? `api:${options.specs[api].name}`
+              : source.kind === 'url' ? new URL(source.url, location.href).href : `inline:${model.title}`,
+          )
         : null,
-    [model, source],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model, source, api],
   );
   const storageKey = options.persist === false ? null : specKey;
   useEffect(() => {
@@ -488,7 +547,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     () => new Map(showSchemas ? model?.schemas.map((s) => [s.name, `schema-${s.slug}`] as const) : []),
     [model, showSchemas],
   );
-  const searchItems = useMemo(() => (model ? buildSearchIndex(model, showSchemas) : []), [model, showSchemas]);
+  const searchItems = useMemo(() => (model ? buildSearchIndex(model, showSchemas, pages) : []), [model, showSchemas, pages]);
   const lazy = (model?.operations.length ?? 0) > LAZY_THRESHOLD;
   const eagerIds = useMemo(
     () => new Set(model?.groups.flatMap((g) => g.operations).slice(0, EAGER_SECTIONS).map((op) => op.id)),
@@ -537,6 +596,16 @@ export default function App({ options }: { options: KaggerOptions }) {
           )}
         </a>
 
+        {options.specs && options.specs.length > 1 && (
+          <Select
+            className="api-switch"
+            label="API"
+            testId="api-switch"
+            value={String(api)}
+            options={options.specs.map((s, i) => ({ value: String(i), label: s.name }))}
+            onChange={(value) => switchApi(Number(value))}
+          />
+        )}
         <button type="button" className="search-trigger" onClick={() => setDialog('search')} disabled={!model}>
           <SearchIcon />
           <span>Search</span>
@@ -604,7 +673,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         </div>
       </header>
 
-      {model && <Sidebar model={model} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} />}
+      {model && <Sidebar model={model} pages={pages} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} />}
       {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
 
       <SchemaLinks.Provider value={schemaLinks}>
@@ -693,6 +762,16 @@ export default function App({ options }: { options: KaggerOptions }) {
                 </details>
               )}
             </section>
+
+            {pages.map((page) => (
+              <section className="page" key={page.slug} id={`page-${page.slug}`} data-section={`page-${page.slug}`}>
+                <h2>
+                  {page.title}
+                  <CopyLinkButton sectionId={`page-${page.slug}`} what="this page" />
+                </h2>
+                <Markdown source={page.markdown} className="page-body" headingLevel={3} />
+              </section>
+            ))}
 
             {model.groups.map((group) => (
               <div className="group" key={group.slug}>

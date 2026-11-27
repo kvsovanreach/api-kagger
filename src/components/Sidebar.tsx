@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiModel } from '../lib/openapi';
+import type { GuidePage } from '../lib/search';
 
 interface Props {
   model: ApiModel;
   activeId: string | null;
+  /** Guide pages, listed above the endpoints. */
+  pages: GuidePage[];
   onNavigate: (sectionId: string) => void;
   showSchemas: boolean;
 }
 
-export function Sidebar({ model, activeId, onNavigate, showSchemas }: Props) {
+export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Props) {
   const [filter, setFilter] = useState('');
   const navRef = useRef<HTMLElement>(null);
 
@@ -24,6 +27,11 @@ export function Sidebar({ model, activeId, onNavigate, showSchemas }: Props) {
       }))
       .filter((g) => g.operations.length);
   }, [model, filter]);
+
+  const visiblePages = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return q ? pages.filter((p) => p.title.toLowerCase().includes(q)) : pages;
+  }, [pages, filter]);
 
   const schemas = useMemo(() => {
     if (!showSchemas) return [];
@@ -63,6 +71,20 @@ export function Sidebar({ model, activeId, onNavigate, showSchemas }: Props) {
         Introduction
       </a>
 
+      {visiblePages.length > 0 && (
+        <div className="nav-group">
+          <span className="nav-group-title">Guides</span>
+          {visiblePages.map((page) => {
+            const id = `page-${page.slug}`;
+            return (
+              <a key={page.slug} className={`nav-link ${activeId === id ? 'is-active' : ''}`} {...link(id)}>
+                <span className="nav-label">{page.title}</span>
+              </a>
+            );
+          })}
+        </div>
+      )}
+
       {groups.map((group) => (
         <div className="nav-group" key={group.slug}>
           <a className="nav-group-title" {...link(`tag-${group.slug}`)}>
@@ -100,7 +122,7 @@ export function Sidebar({ model, activeId, onNavigate, showSchemas }: Props) {
         </div>
       )}
 
-      {!groups.length && !schemas.length && <p className="nav-empty">Nothing matches “{filter}”.</p>}
+      {!groups.length && !schemas.length && !visiblePages.length && <p className="nav-empty">Nothing matches “{filter}”.</p>}
     </nav>
   );
 }

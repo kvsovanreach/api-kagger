@@ -73,6 +73,27 @@ check('accentColor option sets the accent', (await page.evaluate(() => getComput
 check('defaultServer adds and selects an unlisted URL', (await page.textContent('.code-body')).includes('https://staging.example/v2/ping'));
 check('tryIt: false hides the console and Authorize', (await page.locator('.console, [data-testid="authorize"]').count()) === 0);
 
+// Several specs with a switcher, and Markdown guide pages.
+const mini = (title, version, path) => ({ openapi: '3.0.3', info: { title, version }, paths: { [path]: { get: { summary: `Get ${path}`, responses: { 200: { description: 'ok' } } } } } });
+await page.evaluate((o) => window.instance.update({
+  persist: false,
+  specs: [{ name: 'Orders v1', spec: o.a }, { name: 'Orders v2', spec: o.b }],
+  pages: [{ title: 'Getting started', content: 'Welcome.\n\n## Errors\n\n| Code | Meaning |\n| --- | --- |\n| `429` | Slow down, **please** |\n\n> Tokens expire after an hour.\n\n---\n\nDone.' }],
+}), { a: mini('Orders', '1.0', '/orders'), b: mini('Orders', '2.0', '/v2/orders') });
+await page.waitForSelector('#page-getting-started');
+check('guide pages render before the endpoints, in the sidebar too', (await page.textContent('.sidebar .nav-group')).startsWith('Guides') && (await page.textContent('#page-getting-started h2')).startsWith('Getting started') && (await page.locator('#page-getting-started h3').textContent()) === 'Errors');
+check('guide Markdown supports tables, quotes and rules', (await page.locator('#page-getting-started td').allTextContents()).join('|') === '429|Slow down, please' && (await page.locator('#page-getting-started blockquote').count()) === 1 && (await page.locator('#page-getting-started hr').count()) === 1);
+await page.keyboard.press('ControlOrMeta+k');
+await page.fill('.palette input', 'expire');
+check('guide pages are searchable', (await page.textContent('.palette-item')).includes('Getting started') && (await page.textContent('.palette-context')).includes('Tokens expire'));
+await page.keyboard.press('Escape');
+check('the first API is shown first', (await page.textContent('#op-get-orders .op-path')) === '/orders' && (await page.textContent('[data-testid="api-switch"]')).trim() === 'Orders v1');
+await page.click('[data-testid="api-switch"]');
+await page.click('.select-menu [data-value="1"]');
+await page.waitForSelector('#op-get-v2-orders');
+check('the switcher loads another API and records it in the URL', (await page.textContent('.intro-eyebrow')).includes('v2.0') && new URL(page.url()).searchParams.get('api') === 'Orders v2');
+await page.evaluate(() => history.replaceState(null, '', location.pathname));
+
 // Server variables can be changed from the Environments dialog.
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Regions');

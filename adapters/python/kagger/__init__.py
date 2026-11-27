@@ -35,6 +35,10 @@ _OPTION_NAMES = {
     "persist": "persist",
     "schemas": "schemas",
     "confirm_requests": "confirmRequests",
+    "specs": "specs",
+    "pages": "pages",
+    "previous": "previous",
+    "lint": "lint",
 }
 
 

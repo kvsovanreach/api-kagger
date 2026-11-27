@@ -14,13 +14,14 @@ const { kagger, renderHtml, readAsset } = adapter;
 const HELP = `kagger — OpenAPI reference docs
 
 Usage
-  kagger build <spec> [options]    Write a static site you can host anywhere
+  kagger build <spec>... [options] Write a static site you can host anywhere
   kagger serve <spec> [options]    Preview the docs on a local server
   kagger lint <spec> [options]     Report gaps that make the docs worse
   kagger mock <spec> [options]     Serve example responses from the spec
   kagger diff <old> <new> [options]  List what changed between two versions
 
-<spec> is a path or URL to an OpenAPI document (JSON or YAML).
+<spec> is a path or URL to an OpenAPI document (JSON or YAML). Give build several
+specs to put them in one site with a switcher between them.
 
 Build options
   -o, --out <dir>        Output directory (default: kagger-docs)
@@ -42,6 +43,11 @@ Lint options
 Diff options
       --format <name>    text (default), markdown (a changelog entry) or json
       --fail-on-breaking Exit with status 1 when a change would break clients
+
+Content (build and serve)
+      --page <file>      Add a Markdown guide page before the endpoints (repeatable).
+                         Its title is the file's first heading.
+      --previous <spec>  The previous version of the spec, to show what changed (build)
 
 Appearance (build and serve)
       --title <text>     Name shown in the top bar
@@ -78,6 +84,8 @@ function parse(argv) {
         'no-try-it': { type: 'boolean', default: false },
         'fail-on': { type: 'string', default: 'error' },
         mock: { type: 'boolean', default: false },
+        page: { type: 'string', multiple: true },
+        previous: { type: 'string' },
         'fail-on-breaking': { type: 'boolean', default: false },
         delay: { type: 'string', default: '0' },
         format: { type: 'string', default: 'text' },
@@ -149,8 +157,43 @@ function mountOptions(values) {
   return Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined));
 }
 
-async function build(specLocation, values) {
-  const { title, document, externalDocuments } = await loadDocument(specLocation);
+/** Reads the --page files: the first heading becomes the title, the rest the content. */
+async function loadPages(values) {
+  const pages = [];
+  for (const file of values.page ?? []) {
+    let text;
+    try {
+      text = await readFile(resolve(file), 'utf8');
+    } catch {
+      throw new UsageError(`Could not read the page file "${file}".`);
+    }
+    const heading = /^\s*#\s+(.+?)\s*$/m.exec(text);
+    pages.push({
+      title: heading ? heading[1] : basename(file).replace(/\.(md|markdown|txt)$/i, ''),
+      content: heading ? text.replace(heading[0], '').trim() : text.trim(),
+    });
+  }
+  return pages.length ? { pages } : {};
+}
+
+async function build(specLocations, values) {
+  const loaded = [];
+  for (const location of specLocations) loaded.push(await loadDocument(location));
+  const { title, document } = loaded[0];
+  const externalDocuments = loaded.reduce((n, l) => n + l.externalDocuments, 0);
+  // Several specs become one site with a switcher; names are "Title version", made unique.
+  const names = new Set();
+  const specs = loaded.map((l) => {
+    let name = [l.title, l.document.info?.version].filter(Boolean).join(' ');
+    for (let n = 2; names.has(name); n++) name = `${[l.title, l.document.info?.version].filter(Boolean).join(' ')} (${n})`;
+    names.add(name);
+    return { name, spec: l.document };
+  });
+  const content = {
+    ...(loaded.length > 1 ? { specs } : { spec: document }),
+    ...(await loadPages(values)),
+    ...(values.previous ? { previous: (await loadDocument(values.previous)).document } : {}),
+  };
   const out = resolve(values.out);
   const js = readAsset('kagger.js');
   const css = readAsset('kagger.css');
@@ -159,7 +202,7 @@ async function build(specLocation, values) {
   // The spec is inlined so the page also works when opened straight from disk.
   const html = renderHtml({
     pageTitle: values['page-title'] ?? `${title} reference`,
-    options: { ...mountOptions(values), spec: document },
+    options: { ...mountOptions(values), ...content },
     inline: values['single-file'] ? { js: js.toString('utf8'), css: css.toString('utf8') } : undefined,
   });
   await writeFile(join(out, 'index.html'), html);
@@ -170,7 +213,8 @@ async function build(specLocation, values) {
     written.push('kagger.js', 'kagger.css');
   }
   const bundled = externalDocuments ? ` (bundled ${externalDocuments} referenced ${externalDocuments === 1 ? 'file' : 'files'})` : '';
-  console.log(`Built docs for "${title}"${bundled} in ${out}\n  ${written.join('\n  ')}`);
+  const what = loaded.length > 1 ? `${loaded.length} APIs` : `"${title}"`;
+  console.log(`Built docs for ${what}${bundled} in ${out}\n  ${written.join('\n  ')}`);
 }
 
 async function serve(specLocation, values) {
@@ -180,6 +224,7 @@ async function serve(specLocation, values) {
   const mockHandler = values.mock ? await createMockHandler(specLocation, values, '/_mock') : null;
   const docs = kagger({
     ...mountOptions(values),
+    ...(await loadPages(values)),
     ...(mockHandler ? { defaultServer: '/_mock' } : {}),
     pageTitle: values['page-title'] ?? `${title} reference`,
     // Re-read on every request so edits (to the spec or the files it references) show up on refresh.
@@ -315,6 +360,7 @@ async function main() {
     if (extra.length !== 1) throw new UsageError('diff needs two specs: kagger diff old.yaml new.yaml');
     return diff(spec, extra[0], values);
   }
+  if (command === 'build') return build([spec, ...extra], values);
   if (extra.length) throw new UsageError(`Unexpected argument "${extra[0]}".`);
   await COMMANDS[command](spec, values);
 }

@@ -7,7 +7,7 @@ import { CIRCULAR, type ApiModel, type Schema } from './openapi';
  */
 
 export interface SearchItem {
-  kind: 'operation' | 'schema';
+  kind: 'operation' | 'schema' | 'page';
   /** Id of the section to navigate to. */
   sectionId: string;
   title: string;
@@ -53,8 +53,29 @@ function collectFields(schema: Schema | undefined, out: Map<string, string>, dep
 const detail = (label: string, text: string | undefined, weight: number) =>
   text?.trim() ? [{ label, text: text.trim(), lower: text.trim().toLowerCase(), weight }] : [];
 
-export function buildSearchIndex(model: ApiModel, includeSchemas = true): SearchItem[] {
+/** A Markdown guide page shown before the endpoints. */
+export interface GuidePage {
+  title: string;
+  slug: string;
+  markdown: string;
+}
+
+export function buildSearchIndex(model: ApiModel, includeSchemas = true, pages: GuidePage[] = []): SearchItem[] {
   const items: SearchItem[] = [];
+
+  for (const page of pages) {
+    items.push({
+      kind: 'page',
+      sectionId: `page-${page.slug}`,
+      title: page.title,
+      subtitle: 'Guide',
+      group: 'Guides',
+      titleText: page.title.toLowerCase(),
+      pathText: '',
+      // One searchable entry per paragraph, so the excerpt shows the right passage.
+      details: page.markdown.split(/\n\s*\n/).flatMap((block) => detail('text', block.replace(/[#*`>|]/g, '').replace(/\s+/g, ' '), 1)),
+    });
+  }
 
   for (const op of model.operations) {
     const fields = new Map<string, string>();
