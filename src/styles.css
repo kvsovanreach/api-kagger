@@ -85,6 +85,14 @@
   color-scheme: dark;
 }
 
+/* A custom accent (the `accentColor` option) derives its companions. */
+.kagger.custom-accent {
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, #000);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, var(--bg));
+  --accent-text: color-mix(in srgb, var(--accent) 82%, var(--text));
+  --on-accent: #fff;
+}
+
 /* ───────── Base ─────────
    Element rules are wrapped in :where() so they add no specificity and the
    component classes below always win. */
@@ -377,6 +385,12 @@ html.kagger-page body {
   font-weight: 700;
   font-size: 16px;
   letter-spacing: -0.01em;
+}
+.brand-logo {
+  height: 24px;
+  width: auto;
+  max-width: 120px;
+  border-radius: 4px;
 }
 .brand:hover {
   text-decoration: none;

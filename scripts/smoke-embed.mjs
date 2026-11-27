@@ -42,6 +42,22 @@ check('theme option is applied', (await page.getAttribute('.kagger', 'data-theme
 await page.evaluate(() => window.instance.update({ spec: 'openapi: 3.0.3\ninfo: {title: Updated, version: "2"}\npaths: {}' }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Updated');
 check('update() loads a new spec', true);
+
+// Branding and behaviour options.
+await page.evaluate(() =>
+  window.instance.update({
+    spec: { openapi: '3.0.3', info: { title: 'Branded', version: '1' }, servers: [{ url: 'https://a.example' }, { url: 'https://b.example' }], components: { securitySchemes: { key: { type: 'apiKey', in: 'header', name: 'X-Key' } } }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } },
+    title: 'Acme Docs',
+    accentColor: '#e11d48',
+    defaultServer: 'https://staging.example/v2/',
+    tryIt: false,
+  }),
+);
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Branded');
+check('title option replaces the brand name', (await page.textContent('.brand')) === 'Acme Docs');
+check('accentColor option sets the accent', (await page.evaluate(() => getComputedStyle(document.querySelector('.kagger')).getPropertyValue('--accent').trim())) === '#e11d48');
+check('defaultServer adds and selects an unlisted URL', (await page.textContent('.code-body')).includes('https://staging.example/v2/ping'));
+check('tryIt: false hides the console and Authorize', (await page.locator('.console, [data-testid="authorize"]').count()) === 0);
 await page.evaluate(() => window.instance.unmount());
 check('unmount() removes the UI', (await page.locator('.kagger').count()) === 0);
 

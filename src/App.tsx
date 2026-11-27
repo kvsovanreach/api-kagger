@@ -50,6 +50,11 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [theme, setTheme] = useState<Theme>(() => initialTheme(options));
   const [source, setSource] = useState<SpecSource>(() => sourceFrom(options));
   const sampleUrl = options.sampleUrl;
+  const tryIt = options.tryIt !== false;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const accent =
+    typeof options.accentColor === 'string' ? options.accentColor : options.accentColor?.[theme];
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [serverIndex, setServerIndex] = useState(0);
   const [auth, setAuth] = useState<AuthValues>(loadAuth);
@@ -95,7 +100,19 @@ export default function App({ options }: { options: KaggerOptions }) {
         const base = source.kind === 'url' ? new URL(source.url, location.href).href : location.href;
         const model = buildModel(parseSpec(text), base);
         if (cancelled) return;
-        setServerIndex(0);
+        const preferred = optionsRef.current.defaultServer;
+        let index = 0;
+        if (typeof preferred === 'number') {
+          index = Math.min(Math.max(0, Math.trunc(preferred)), model.servers.length - 1);
+        } else if (typeof preferred === 'string' && preferred) {
+          const url = new URL(preferred, base).toString().replace(/\/+$/, '');
+          index = model.servers.findIndex((s) => s.url === url);
+          if (index < 0) {
+            model.servers.unshift({ url, description: 'Default' });
+            index = 0;
+          }
+        }
+        setServerIndex(index);
         setState({ status: 'ready', model });
         document.title = `${model.title} · Kagger`;
       } catch (err) {
@@ -193,14 +210,18 @@ export default function App({ options }: { options: KaggerOptions }) {
   const authCount = model ? model.securitySchemes.filter((s) => auth[s.key]?.trim()).length : 0;
 
   return (
-    <div className={`kagger app ${navOpen ? 'nav-open' : ''}`} data-theme={theme}>
+    <div
+      className={`kagger app ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''}`}
+      data-theme={theme}
+      style={accent ? ({ '--accent': accent } as React.CSSProperties) : undefined}
+    >
       <header className="topbar">
         <button type="button" className="icon-btn nav-toggle" onClick={() => setNavOpen((v) => !v)} aria-label="Toggle navigation">
           <MenuIcon />
         </button>
         <a className="brand" href="#intro" onClick={(e) => (e.preventDefault(), navigate('intro'))}>
-          <Logo />
-          <span>Kagger</span>
+          {options.logo ? <img className="brand-logo" src={options.logo} alt="" /> : <Logo />}
+          <span>{options.title ?? 'Kagger'}</span>
         </a>
 
         <button type="button" className="search-trigger" onClick={() => setDialog('search')} disabled={!model}>
@@ -226,7 +247,7 @@ export default function App({ options }: { options: KaggerOptions }) {
               )}
             </label>
           )}
-          {model && model.securitySchemes.length > 0 && (
+          {tryIt && model && model.securitySchemes.length > 0 && (
             <button type="button" className={`btn ${authCount ? 'btn-soft' : 'btn-outline'}`} onClick={openAuth} data-testid="authorize">
               <LockIcon />
               <span className="btn-label">{authCount ? 'Authorized' : 'Authorize'}</span>
@@ -302,6 +323,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     schemes={model.securitySchemes}
                     auth={auth}
                     onAuthorize={openAuth}
+                    tryIt={tryIt}
                   />
                 ))}
               </div>

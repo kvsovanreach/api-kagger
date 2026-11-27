@@ -70,9 +70,10 @@ interface Props {
   schemes: SecurityScheme[];
   auth: AuthValues;
   onAuthorize: () => void;
+  tryIt: boolean;
 }
 
-export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize }: Props) {
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt }: Props) {
   const [values, setValues] = useState<TryValues>(() => initialValues(op));
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [lang, setLang] = useState<Lang>('curl');
@@ -234,6 +235,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
       </div>
 
       <aside className="op-aside">
+        {tryIt && (
         <div className={`console ${consoleOpen ? 'is-open' : ''}`}>
           <div className="console-bar">
             <span className={`method m-${op.method}`}>{op.method}</span>
@@ -365,6 +367,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             </form>
           )}
         </div>
+        )}
 
         <CodeCard header={<Tabs items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={lang} onChange={setLang} label="Language" />} code={snippet} />
 

@@ -37,6 +37,11 @@ so give it a dedicated page.
 | `spec`          | `object \| string`            |          | The document itself. Takes precedence over `url`.               |
 | `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.   |
 | `allowOpenSpec` | `boolean`                     | `false`  | Show an "Open spec" button so visitors can load other documents. |
+| `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                      |
+| `logo`          | `string`                      |          | URL of a logo image, replacing the Kagger mark.                 |
+| `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights.                 |
+| `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.      |
+| `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.      |
 
 `mount()` returns `{ update(options), unmount() }`.
 

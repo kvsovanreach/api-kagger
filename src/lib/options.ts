@@ -8,6 +8,22 @@ export interface KaggerOptions {
   theme?: 'light' | 'dark' | 'auto';
   /** Show the "Open spec" button so visitors can load other documents. Off by default. */
   allowOpenSpec?: boolean;
+  /** Name shown in the top bar. Defaults to "Kagger". */
+  title?: string;
+  /** URL of a logo image shown next to the title, replacing the Kagger mark. */
+  logo?: string;
+  /**
+   * Brand colour for buttons, links and highlights (any CSS colour). Pass
+   * `{ light, dark }` to use a different shade per theme.
+   */
+  accentColor?: string | { light?: string; dark?: string };
+  /**
+   * Server selected on load: a URL or an index into the spec's `servers`. A URL
+   * that the spec does not list is added to the server picker.
+   */
+  defaultServer?: string | number;
+  /** Let visitors send requests from the page. Set to `false` for read-only docs. Default `true`. */
+  tryIt?: boolean;
   /** @internal URL of a sample document offered in the "Open spec" dialog. */
   sampleUrl?: string;
 }
