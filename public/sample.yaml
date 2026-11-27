@@ -159,6 +159,18 @@ paths:
           description: Filter by reservation status.
           schema:
             $ref: '#/components/schemas/ReservationStatus'
+        - name: from
+          in: query
+          description: Only reservations that check in on or after this date.
+          schema:
+            type: string
+            format: date
+        - name: created_after
+          in: query
+          description: Only reservations created after this moment.
+          schema:
+            type: string
+            format: date-time
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:

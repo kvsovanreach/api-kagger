@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CopyLinkButton } from './components/CodeBlock';
+import { Select } from './components/Controls';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
 import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
@@ -418,26 +419,24 @@ export default function App({ options }: { options: KaggerOptions }) {
 
         <div className="topbar-actions">
           {model && env && (
-            <label className="server-picker" title="Base URL and credentials used for requests and code samples">
-              <span>{tryIt ? 'Environment' : 'Server'}</span>
+            <div className="server-picker" title="Base URL and credentials used for requests and code samples">
+              <span id="kagger-env-label">{tryIt ? 'Environment' : 'Server'}</span>
               {tryIt || environments.length > 1 ? (
-                <select
+                <Select
+                  variant="bare"
+                  label={tryIt ? 'Environment' : 'Server'}
+                  testId="environment"
                   value={env.id}
-                  aria-label={tryIt ? 'Environment' : 'Server'}
-                  data-testid="environment"
-                  onChange={(e) => (e.target.value === MANAGE ? setDialog('envs') : selectEnv(e.target.value))}
-                >
-                  {environments.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name === e.url ? e.url : `${e.name} — ${e.url}`}
-                    </option>
-                  ))}
-                  {tryIt && <option value={MANAGE}>Manage environments…</option>}
-                </select>
+                  options={[
+                    ...environments.map((e) => ({ value: e.id, label: e.name, hint: e.name === e.url ? undefined : e.url })),
+                    ...(tryIt ? [{ value: MANAGE, label: 'Manage environments…', separated: true }] : []),
+                  ]}
+                  onChange={(id) => (id === MANAGE ? setDialog('envs') : selectEnv(id))}
+                />
               ) : (
                 <code>{env.url}</code>
               )}
-            </label>
+            </div>
           )}
           {tryIt && model && model.securitySchemes.length > 0 && (
             <button type="button" className={`btn ${authCount ? 'btn-soft' : 'btn-outline'}`} onClick={openAuth} data-testid="authorize">

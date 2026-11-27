@@ -49,6 +49,11 @@ for (const theme of ['light', 'dark']) {
   await page.locator('#op-createreservation .response-head', { hasText: 'reservationConfirmed' }).click();
   await audit(page, `${theme}: console, response and expanded schemas`);
 
+  await page.click('[data-testid="try-listreservations"]');
+  await page.click('#op-listreservations .date-trigger >> nth=1');
+  await audit(page, `${theme}: date picker`);
+  await page.keyboard.press('Escape');
+
   await page.click('[data-testid="authorize"]');
   await audit(page, `${theme}: Authorize dialog`);
   await page.keyboard.press('Escape');
@@ -62,7 +67,9 @@ for (const theme of ['light', 'dark']) {
   await audit(page, `${theme}: history dialog`);
   await page.keyboard.press('Escape');
 
-  await page.selectOption('[data-testid="environment"]', '__manage');
+  await page.click('[data-testid="environment"]');
+  await audit(page, `${theme}: open select menu`);
+  await page.click('.select-menu [data-value="__manage"]');
   await page.click('[data-testid="env-add"]');
   await audit(page, `${theme}: environments dialog`);
   await page.keyboard.press('Escape');

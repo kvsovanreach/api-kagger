@@ -28,6 +28,7 @@ import {
   type SavedValues,
 } from '../lib/storage';
 import { CodeCard, CopyLinkButton, CopyTextButton, Tabs } from './CodeBlock';
+import { DatePicker, FilePicker, Select } from './Controls';
 import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
 import { Markdown } from './Markdown';
 import { Field, SchemaView } from './SchemaView';
@@ -79,6 +80,8 @@ function prettyBody(res: LiveResponse): { text: string; json: boolean } {
     return { text: res.body, json: false };
   }
 }
+
+const isDateFormat = (schema: { format?: string } | undefined) => schema?.format === 'date' || schema?.format === 'date-time';
 
 const toCode = (value: unknown) => ({
   code: typeof value === 'string' ? value : JSON.stringify(value, null, 2),
@@ -489,14 +492,24 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                         <span className="input-in">{p.in}</span>
                       </label>
                       {options ? (
-                        <select id={id} value={values.params[key] ?? ''} onChange={(e) => setParam(key, e.target.value)}>
-                          <option value="">{p.required ? 'Select…' : 'Any'}</option>
-                          {options.map((o) => (
-                            <option key={String(o)} value={String(o)}>
-                              {String(o)}
-                            </option>
-                          ))}
-                        </select>
+                        <Select
+                          id={id}
+                          value={values.params[key] ?? ''}
+                          onChange={(value) => setParam(key, value)}
+                          placeholder={p.required ? 'Select…' : 'Any'}
+                          options={[
+                            ...(p.required ? [] : [{ value: '', label: 'Any' }]),
+                            ...options.map((o) => ({ value: String(o), label: String(o) })),
+                          ]}
+                        />
+                      ) : isDateFormat(p.schema) ? (
+                        <DatePicker
+                          id={id}
+                          name={p.name}
+                          withTime={p.schema?.format === 'date-time'}
+                          value={values.params[key] ?? ''}
+                          onChange={(value) => setParam(key, value)}
+                        />
                       ) : (
                         <input
                           id={id}
@@ -517,37 +530,28 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                   <div className="input-body-head">
                     <label htmlFor={mode === 'form' ? undefined : `${op.id}-body`}>Body</label>
                     {mode === 'text' && bodyMedia && bodyMedia.examples.length > 1 && (
-                      <select
-                        aria-label="Example"
+                      <Select
+                        label="Load an example"
                         className="example-select"
-                        defaultValue=""
-                        onChange={(e) => {
-                          const picked = bodyMedia.examples.find((x) => x.name === e.target.value);
+                        size="sm"
+                        value=""
+                        placeholder="Load an example…"
+                        options={bodyMedia.examples.map((x) => ({ value: x.name, label: x.summary || x.name }))}
+                        onChange={(name) => {
+                          const picked = bodyMedia.examples.find((x) => x.name === name);
                           if (picked) change((v) => ({ ...v, body: toCode(picked.value).code }));
                         }}
-                      >
-                        <option value="" disabled>
-                          Load an example…
-                        </option>
-                        {bodyMedia.examples.map((x) => (
-                          <option key={x.name} value={x.name}>
-                            {x.summary || x.name}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     )}
                     {body.content.length > 1 ? (
-                      <select
-                        aria-label="Content type"
+                      <Select
+                        label="Content type"
+                        className="content-type-select"
+                        size="sm"
                         value={values.contentType ?? ''}
-                        onChange={(e) =>
-                          change((v) => ({ ...v, ...bodyValues(op, e.target.value) }))
-                        }
-                      >
-                        {body.content.map((m) => (
-                          <option key={m.contentType}>{m.contentType}</option>
-                        ))}
-                      </select>
+                        options={body.content.map((m) => ({ value: m.contentType, label: m.contentType }))}
+                        onChange={(type) => change((v) => ({ ...v, ...bodyValues(op, type) }))}
+                      />
                     ) : (
                       <span className="input-in">{values.contentType}</span>
                     )}
@@ -566,27 +570,32 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                               {field.isFile && <span className="input-in">file</span>}
                             </label>
                             {field.isFile ? (
-                              <input
+                              <FilePicker
                                 id={fieldId}
-                                type="file"
+                                name={field.name}
                                 multiple={field.multiple}
-                                onChange={(e) =>
-                                  change((v) => ({ ...v, files: { ...v.files, [field.name]: [...(e.target.files ?? [])] } }))
-                                }
+                                files={values.files[field.name] ?? []}
+                                onChange={(files) => change((v) => ({ ...v, files: { ...v.files, [field.name]: files } }))}
                               />
                             ) : options ? (
-                              <select
+                              <Select
                                 id={fieldId}
                                 value={values.form[field.name] ?? ''}
-                                onChange={(e) => change((v) => ({ ...v, form: { ...v.form, [field.name]: e.target.value } }))}
-                              >
-                                <option value="">{field.required ? 'Select…' : 'None'}</option>
-                                {options.map((o) => (
-                                  <option key={String(o)} value={String(o)}>
-                                    {String(o)}
-                                  </option>
-                                ))}
-                              </select>
+                                placeholder={field.required ? 'Select…' : 'None'}
+                                options={[
+                                  ...(field.required ? [] : [{ value: '', label: 'None' }]),
+                                  ...options.map((o) => ({ value: String(o), label: String(o) })),
+                                ]}
+                                onChange={(value) => change((v) => ({ ...v, form: { ...v.form, [field.name]: value } }))}
+                              />
+                            ) : isDateFormat(field.schema) ? (
+                              <DatePicker
+                                id={fieldId}
+                                name={field.name}
+                                withTime={field.schema.format === 'date-time'}
+                                value={values.form[field.name] ?? ''}
+                                onChange={(value) => change((v) => ({ ...v, form: { ...v.form, [field.name]: value } }))}
+                              />
                             ) : (
                               <input
                                 id={fieldId}
@@ -603,10 +612,11 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       })}
                     </div>
                   ) : mode === 'file' ? (
-                    <input
+                    <FilePicker
                       id={`${op.id}-body`}
-                      type="file"
-                      onChange={(e) => change((v) => ({ ...v, bodyFile: e.target.files?.[0] ?? null }))}
+                      name="the request body"
+                      files={values.bodyFile ? [values.bodyFile] : []}
+                      onChange={(files) => change((v) => ({ ...v, bodyFile: files[0] ?? null }))}
                     />
                   ) : (
                     <textarea
@@ -651,13 +661,15 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 <>
                   <span className="code-title">Example payload</span>
                   {payload && payload.length > 1 && (
-                    <select className="code-select" aria-label="Example" value={payloadVariant.name} onChange={(e) => setPayloadName(e.target.value)}>
-                      {payload.map((v) => (
-                        <option key={v.name} value={v.name}>
-                          {v.label}
-                        </option>
-                      ))}
-                    </select>
+                    <Select
+                      className="code-select"
+                      variant="code"
+                      size="sm"
+                      label="Example"
+                      value={payloadVariant.name}
+                      options={payload.map((v) => ({ value: v.name, label: v.label }))}
+                      onChange={setPayloadName}
+                    />
                   )}
                 </>
               }
@@ -744,13 +756,15 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               <>
                 <span className="code-title">Example response</span>
                 {example.variants.length > 1 && (
-                  <select className="code-select" aria-label="Example" value={variant.name} onChange={(e) => setExampleName(e.target.value)}>
-                    {example.variants.map((v) => (
-                      <option key={v.name} value={v.name}>
-                        {v.label}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    className="code-select"
+                    variant="code"
+                    size="sm"
+                    label="Example"
+                    value={variant.name}
+                    options={example.variants.map((v) => ({ value: v.name, label: v.label }))}
+                    onChange={setExampleName}
+                  />
                 )}
                 <Tabs
                   items={examples.map((e) => ({

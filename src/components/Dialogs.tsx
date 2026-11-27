@@ -6,7 +6,8 @@ import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
 import type { CustomEnvironment, HistoryEntry } from '../lib/storage';
 import { statusClass, timeAgo } from './OperationView';
-import { CloseIcon, FileIcon } from './Icons';
+import { FilePicker, Select } from './Controls';
+import { CloseIcon } from './Icons';
 
 export type SpecSource = { kind: 'url'; url: string } | { kind: 'text'; text: string; name: string };
 
@@ -112,13 +113,14 @@ function OAuthSignIn({
       <div className="oauth-head">
         <span>Sign in to get a token</span>
         {scheme.flows.length > 1 && (
-          <select aria-label="OAuth flow" value={kind} onChange={(e) => setKind(e.target.value as OAuthFlow['kind'])}>
-            {scheme.flows.map((f) => (
-              <option key={f.kind} value={f.kind}>
-                {FLOW_LABELS[f.kind]}
-              </option>
-            ))}
-          </select>
+          <Select
+            label="OAuth flow"
+            size="sm"
+            testId={`oauth-flow-${scheme.key}`}
+            value={kind}
+            options={scheme.flows.map((f) => ({ value: f.kind, label: FLOW_LABELS[f.kind] }))}
+            onChange={(next) => setKind(next as OAuthFlow['kind'])}
+          />
         )}
       </div>
 
@@ -475,18 +477,16 @@ export function OpenSpecDialog({
 
         <div className="open-row">
           <span className="open-label">From a file</span>
-          <label
-            className="dropzone"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              void readFile(e.dataTransfer.files[0]);
-            }}
+          <FilePicker
+            id="spec-file"
+            name="the OpenAPI document"
+            variant="zone"
+            accept=".json,.yaml,.yml,application/json"
+            files={[]}
+            onChange={(files) => void readFile(files[0])}
           >
-            <FileIcon />
-            <span>Choose a JSON or YAML file, or drop it here</span>
-            <input type="file" accept=".json,.yaml,.yml,application/json" onChange={(e) => void readFile(e.target.files?.[0])} />
-          </label>
+            Choose a JSON or YAML file
+          </FilePicker>
         </div>
 
         <form

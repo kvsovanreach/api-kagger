@@ -149,8 +149,13 @@
    Element rules are wrapped in :where() so they add no specificity and the
    component classes below always win. */
 html.kagger-page {
-  scroll-padding-top: 80px;
   -webkit-text-size-adjust: 100%;
+}
+/* Room for the sticky top bar when jumping to a section. This is a margin on the
+   targets rather than scroll-padding on the page: with scroll-padding, focusing
+   anything inside the top bar makes the browser scroll the page to "reveal" it. */
+.kagger [data-section] {
+  scroll-margin-top: 80px;
 }
 html.kagger-page body {
   margin: 0;
@@ -210,7 +215,7 @@ html.kagger-page body {
   outline-offset: 2px;
 }
 
-:where(.kagger) :is(input[type='text'], input[type='url'], input[type='password'], input[type='search'], select, textarea) {
+:where(.kagger) :is(input[type='text'], input[type='url'], input[type='password'], input[type='search'], textarea) {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--border-strong);
@@ -219,7 +224,7 @@ html.kagger-page body {
   font-size: 13.5px;
   transition: border-color 0.12s, box-shadow 0.12s;
 }
-:where(.kagger) :is(input, select, textarea):focus {
+:where(.kagger) :is(input[type='text'], input[type='url'], input[type='password'], input[type='search'], textarea):focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
@@ -577,26 +582,17 @@ html.kagger-page body {
 .server-picker {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   min-width: 0;
-  height: 34px;
+  height: 32px;
   padding-left: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   font-size: 13px;
 }
 .server-picker span {
   color: var(--text-3);
   font-size: 12px;
-}
-.server-picker select {
-  border: 0;
-  background: transparent;
-  padding: 6px 8px 6px 0;
-  max-width: 260px;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  box-shadow: none;
 }
 .server-picker code {
   padding-right: 10px;
@@ -1275,32 +1271,10 @@ html.kagger-page body {
 .input-body-head label {
   font-weight: 600;
 }
-.input-body-head select {
-  width: auto;
-  padding: 3px 8px;
-  font-size: 12px;
-}
 .form-fields {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-.kagger input[type='file'] {
-  width: 100%;
-  min-width: 0;
-  font-size: 12.5px;
-  color: var(--text-2);
-}
-.kagger input[type='file']::file-selector-button {
-  margin-right: 10px;
-  padding: 5px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-weight: 550;
-  cursor: pointer;
 }
 .form-error {
   font-size: 13px;
@@ -1374,24 +1348,6 @@ html.kagger-page body {
   color: var(--tk-lit);
 }
 
-.kagger .code-select {
-  width: auto;
-  max-width: 180px;
-  margin-left: auto;
-  padding: 3px 8px;
-  border-color: var(--code-border);
-  background: var(--code-bg);
-  color: var(--code-text);
-  font-size: 12px;
-  text-overflow: ellipsis;
-}
-.kagger .example-select {
-  width: auto;
-  max-width: 170px;
-  margin-left: auto;
-  padding: 3px 8px;
-  font-size: 12px;
-}
 
 .tabs {
   display: flex;
@@ -1545,6 +1501,398 @@ html.kagger-page body {
 .live-error p {
   margin-top: 2px;
   color: var(--text-2);
+}
+
+/* ───────── Custom controls ───────── */
+.select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13.5px;
+  text-align: left;
+  transition: border-color 0.1s, box-shadow 0.1s;
+}
+.select:hover {
+  border-color: var(--text-3);
+}
+.select.is-open,
+.select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.select svg {
+  flex: none;
+  color: var(--text-3);
+  transform: rotate(90deg);
+}
+.select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.select-value.is-placeholder {
+  color: var(--text-3);
+}
+.select-sm {
+  width: auto;
+  max-width: 190px;
+  height: 26px;
+  padding: 0 6px 0 8px;
+  font-size: 12px;
+}
+.select-bare {
+  width: auto;
+  max-width: 250px;
+  height: 30px;
+  border-color: transparent;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.select-bare:hover {
+  border-color: transparent;
+  background: var(--bg-inset);
+}
+.select-code {
+  border-color: var(--code-border);
+  background: var(--code-bg);
+  color: var(--code-text);
+}
+.select-code svg {
+  color: var(--code-dim);
+}
+.code-select,
+.example-select,
+.content-type-select {
+  margin-left: auto;
+}
+
+.select-menu,
+.date-panel {
+  z-index: 80;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
+.select-menu {
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: 13.5px;
+}
+.select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--radius-sm);
+  cursor: default;
+  white-space: nowrap;
+}
+.select-option.is-active {
+  background: var(--bg-inset);
+}
+.select-option[aria-selected='true'] {
+  font-weight: 600;
+}
+.select-option.is-separated {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  padding-top: 8px;
+}
+.select-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  color: var(--accent-text);
+}
+.select-hint {
+  margin-left: auto;
+  padding-left: 20px;
+  font: 12px var(--mono);
+  color: var(--text-3);
+}
+
+.file-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 3px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.file-picker.has-files {
+  border-style: solid;
+}
+.file-picker.is-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.file-choose {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.file-choose:hover {
+  background: var(--bg-inset);
+}
+.file-hint {
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 7px;
+  list-style: none;
+}
+.file-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.file-name {
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-size {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+.file-list .file-actions {
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.kagger .file-clear {
+  width: 24px;
+  height: 24px;
+}
+.file-clear svg {
+  width: 13px;
+  height: 13px;
+}
+.file-picker-zone {
+  justify-content: center;
+  padding: 18px;
+  border-radius: var(--radius);
+}
+.file-picker-zone .file-choose {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+.file-picker-zone::after {
+  content: 'or drop it here';
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.date-picker {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.kagger .date-picker > input {
+  padding-right: 34px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.date-trigger {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0 2px 2px 0;
+  background: var(--bg-subtle);
+  color: var(--text-2);
+}
+.date-trigger:hover,
+.date-trigger[aria-expanded='true'] {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+.date-panel {
+  width: 266px;
+  padding: 10px;
+}
+.date-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.date-title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.kagger .date-nav {
+  width: 28px;
+  height: 28px;
+}
+.date-prev svg {
+  transform: rotate(180deg);
+}
+.date-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.date-weekday {
+  padding: 4px 0;
+  text-align: center;
+  font: 600 10.5px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.date-day {
+  width: 100%;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.date-day:hover {
+  background: var(--bg-inset);
+}
+.date-day.is-today {
+  border-color: var(--border-strong);
+  font-weight: 700;
+}
+.date-day.is-selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.date-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.date-time label {
+  margin-right: auto;
+  color: var(--text-2);
+}
+.kagger .date-time input {
+  width: 44px;
+  padding: 4px 6px;
+  text-align: center;
+  font-family: var(--mono);
+}
+.date-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.date-done {
+  margin-left: auto;
+}
+
+/* Checkboxes: the native control, redrawn. */
+.kagger input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  background: var(--bg);
+  transform: translateY(2px);
+}
+.kagger input[type='checkbox']::before {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border: solid var(--on-accent);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 0.08s;
+}
+.kagger input[type='checkbox']:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.kagger input[type='checkbox']:checked::before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+.kagger input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Thin, quiet scrollbars everywhere. */
+.kagger,
+.kagger * {
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 /* ───────── Overlays ───────── */
@@ -1722,11 +2070,6 @@ html.kagger-page body {
   font-size: 13px;
   font-weight: 600;
 }
-.kagger .oauth-head select {
-  width: auto;
-  padding: 3px 8px;
-  font-size: 12.5px;
-}
 .oauth-grid {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -1792,29 +2135,6 @@ html.kagger-page body {
 .open-inline {
   display: flex;
   gap: 8px;
-}
-.dropzone {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 18px;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius);
-  color: var(--text-2);
-  font-size: 13.5px;
-  cursor: pointer;
-}
-.dropzone:hover,
-.dropzone:focus-within {
-  border-color: var(--accent);
-  color: var(--text);
-}
-.dropzone input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
 }
 
 .palette {

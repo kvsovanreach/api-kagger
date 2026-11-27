@@ -27,6 +27,14 @@ const topOf = (id) => page.evaluate((x) => Math.round(document.getElementById(x)
 
 await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+/** Chooses from one of Kagger's custom selects: by option value, by `{ text }`, or by position. */
+const pick = async (selector, choice) => {
+  await page.click(selector);
+  const options = page.locator('.select-menu [role="option"]');
+  const option =
+    typeof choice === 'number' ? options.nth(choice) : typeof choice === 'string' ? page.locator(`.select-menu [data-value="${choice}"]`) : options.filter({ hasText: choice.text });
+  await option.click();
+};
 
 await page.goto(base);
 await page.waitForSelector('.intro h1');
@@ -96,7 +104,9 @@ await page.click('[data-testid="try-uploadcampsitephoto"]');
 await page.click('[data-testid="send-uploadcampsitephoto"]');
 check('upload is blocked until the required file is chosen', (await page.textContent('#op-uploadcampsitephoto .form-error')).includes('photo'));
 await page.setInputFiles('#uploadcampsitephoto-form-photo', { name: 'ridge.png', mimeType: 'image/png', buffer: Buffer.from('not really a png, 30 bytes long') });
-await page.selectOption('#uploadcampsitephoto-form-season', 'autumn');
+check('the file picker shows the chosen file', (await page.textContent('#op-uploadcampsitephoto .file-list')).includes('ridge.png') && (await page.textContent('#op-uploadcampsitephoto .file-size')) === '31 B');
+await pick('#uploadcampsitephoto-form-season', 'autumn');
+check('custom select shows the chosen value', (await page.textContent('#uploadcampsitephoto-form-season')).trim() === 'autumn');
 check('code sample shows the chosen file', (await page.textContent('#op-uploadcampsitephoto .code-card .code-body')).includes("-F 'photo=@ridge.png'"));
 await page.click('[data-testid="send-uploadcampsitephoto"]');
 await page.waitForSelector('[data-testid="live-uploadcampsitephoto"]');
@@ -116,6 +126,30 @@ await page.waitForSelector('#op-downloadreceipt .live-binary');
 const [download] = await Promise.all([page.waitForEvent('download'), page.click('#op-downloadreceipt .live-download')]);
 check('binary responses can be downloaded under their filename', download.suggestedFilename() === 'receipt-rs_1001.pdf' && (await page.textContent('#op-downloadreceipt .live-binary')).includes('application/pdf'));
 
+// Custom controls: keyboard-driven select, calendar, and clearing a chosen file.
+await page.click('[data-testid="try-listreservations"]');
+await page.focus('#listreservations-query\\:status');
+await page.keyboard.press('ArrowDown');
+await page.keyboard.type('conf');
+await page.keyboard.press('Enter');
+check('selects work from the keyboard, with type-to-jump', (await page.textContent('#listreservations-query\\:status')).trim() === 'confirmed' && (await page.textContent('#op-listreservations .code-card .code-body')).includes('status=confirmed'));
+await page.click('#op-listreservations .date-trigger >> nth=0');
+await page.click('.date-panel .date-nav >> nth=1');
+const target = await page.locator('.date-panel .date-day').nth(14).getAttribute('data-date');
+await page.locator('.date-panel .date-day').nth(14).click();
+check('picking a day in the calendar fills the date', /^\d{4}-\d{2}-15$/.test(target) && (await page.inputValue('#listreservations-query\\:from')) === target && (await page.locator('.date-panel').count()) === 0, target);
+await page.click('#op-listreservations .date-trigger >> nth=1');
+await page.focus('.date-panel .date-day[tabindex="0"]');
+await page.keyboard.press('ArrowRight');
+await page.keyboard.press('Enter');
+await page.fill('.date-panel input[aria-label="Hour"]', '14');
+await page.fill('.date-panel input[aria-label="Minute"]', '5');
+await shot(page, '3d-date');
+await page.click('.date-panel .date-done');
+check('date-time fields get an ISO timestamp', /^\d{4}-\d{2}-\d{2}T14:05:00Z$/.test(await page.inputValue('#listreservations-query\\:created_after')), await page.inputValue('#listreservations-query\\:created_after'));
+await page.click('#op-uploadcampsitephoto .file-clear');
+check('a chosen file can be removed', (await page.locator('#op-uploadcampsitephoto .file-list').count()) === 0 && (await page.textContent('#op-uploadcampsitephoto .code-card .code-body')).includes('photo=@file'));
+
 // Copying: the request as sent (with the real token), and links to sections.
 await page.click('[data-testid="copy-curl-createreservation"]');
 const copiedCurl = await clipboard();
@@ -132,7 +166,7 @@ await page.waitForSelector('.oauth-status.is-done, .oauth-status.is-error');
 check('OAuth authorization code flow returns a token', (await page.inputValue('#auth-oauth')).startsWith('oauth_'), await page.textContent('.oauth-status'));
 const firstToken = await page.inputValue('#auth-oauth');
 // Client credentials: refused without a secret, accepted with one.
-await page.selectOption('.oauth-head select', 'clientCredentials');
+await pick('[data-testid="oauth-flow-oauth"]', 'clientCredentials');
 await page.click('[data-testid="oauth-oauth"]');
 await page.waitForSelector('.oauth-status.is-error');
 check('OAuth errors from the provider are shown', (await page.textContent('.oauth-status')).includes('client secret is required'));
@@ -165,7 +199,7 @@ check('history survives a reload', (await page.locator('.history-item').count())
 await page.keyboard.press('Escape');
 
 // Environments: a custom base URL with its own (empty) credentials.
-await page.selectOption('[data-testid="environment"]', '__manage');
+await pick('[data-testid="environment"]', '__manage');
 await page.click('[data-testid="env-add"]');
 await page.fill('.env-row input[aria-label="Name"]', 'Elsewhere');
 await page.fill('.env-row input[aria-label="Base URL"]', 'ftp://nope');
@@ -173,13 +207,13 @@ await page.click('.dialog button[type="submit"]');
 check('invalid environment URLs are rejected', (await page.textContent('.dialog .form-error')).includes('http or https'));
 await page.fill('.env-row input[aria-label="Base URL"]', `${base}mock/elsewhere/`);
 await page.click('.dialog button[type="submit"]');
-await page.selectOption('[data-testid="environment"]', { label: `Elsewhere — ${base}mock/elsewhere` });
+await pick('[data-testid="environment"]', { text: 'Elsewhere' });
 check('switching environment changes the base URL', (await page.textContent('#op-listcampsites .code-card .code-body')).includes('/mock/elsewhere/campsites'));
 check('each environment has its own credentials', (await page.textContent('[data-testid="authorize"]')).trim() === 'Authorize');
 await page.reload();
 await page.waitForSelector('.intro h1');
 check('the chosen environment survives a reload', (await page.textContent('#op-listcampsites .code-card .code-body')).includes('/mock/elsewhere/campsites'));
-await page.selectOption('[data-testid="environment"]', { index: 0 });
+await pick('[data-testid="environment"]', 0);
 check('switching back restores the credentials', (await page.textContent('[data-testid="authorize"]')).trim() === 'Authorized' && (await page.textContent('#op-listreservations .code-card .code-body')).includes('Bearer demo-token'));
 
 // Code samples: eight languages, and the choice applies everywhere and is remembered.
@@ -213,7 +247,7 @@ check('nested schema shows variants', (await page.locator('#op-createreservation
 
 // Named examples and callbacks.
 await page.click('[data-testid="try-createreservation"]');
-await page.selectOption('#op-createreservation .example-select', 'invoice');
+await pick('#op-createreservation .example-select', 'invoice');
 check('picking a named example fills the body', (await page.inputValue('#createreservation-body')).includes('"purchase_order": "PO-7731"'));
 await page.locator('#op-createreservation .response-head', { hasText: 'reservationConfirmed' }).click();
 check('callbacks show their payload', (await page.locator('#op-createreservation .callback-body .field-name').allTextContents()).join(',') === 'event,reservation');
@@ -223,7 +257,7 @@ await page.goto(`${base}?spec=/tests/fixtures/openapi31.yaml`);
 await page.waitForSelector('.intro h1');
 check('webhooks get their own group', (await page.locator('.nav-group-title').allTextContents()).join(',') === 'General,Webhooks,Schemas');
 check('webhooks have no console but show a payload', (await page.locator('#op-orderpaidwebhook .console').count()) === 0 && (await page.textContent('#op-orderpaidwebhook .code-title')) === 'Example payload');
-await page.selectOption('#op-subscribe .code-select', 'refunded');
+await pick('#op-subscribe .code-select', 'refunded');
 check('response examples can be switched', (await page.textContent('#op-subscribe .code-card:last-child .code-body')).includes('order.refunded'));
 await shot(page, '8-webhooks');
 
