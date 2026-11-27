@@ -165,6 +165,7 @@ behind it, so the console works straight away.
 | `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.       |
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.       |
 | `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.        |
+| `lint`          | `boolean`                     | `false`  | Show a spec health report in the introduction, for spec authors. |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `confirmRequests` | `false \| { methods?, servers? }` | DELETE asks | Which requests ask before sending; see [Confirmation prompts](#confirmation-prompts). |
@@ -258,12 +259,28 @@ text response (nothing for images and other binary responses).
 kagger build openapi.yaml -o docs        # a folder you can host anywhere (GitHub Pages, S3, …)
 kagger build openapi.yaml --single-file  # everything in one index.html
 kagger serve openapi.yaml                # local preview; edits to the file show on refresh
+kagger lint openapi.yaml                 # report gaps that make the docs worse
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
 when opened straight from disk. `--title`, `--page-title`, `--logo`, `--cobrand`, `--accent`, `--theme`,
 `--server` and `--no-try-it` customise it; `kagger --help` lists everything. From a checkout, run it as
 `node bin/kagger.mjs`.
+
+### Linting
+
+`kagger lint` checks documentation quality rather than schema validity: missing summaries and
+descriptions, undocumented responses, path parameters that do not match their path, duplicate
+operation ids, undefined security schemes, unused schemas and so on. Each finding is an error, a
+warning or a suggestion.
+
+```sh
+kagger lint openapi.yaml                    # exit status 1 if there are errors
+kagger lint openapi.yaml --fail-on warning  # stricter, for CI
+kagger lint openapi.yaml --format json      # machine-readable
+```
+
+The same report is available in the page with the `lint` option; the standalone app turns it on.
 
 ## Framework adapters
 

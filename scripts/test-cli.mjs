@@ -61,6 +61,18 @@ check('build bundles referenced files and warns about missing ones', res.code ==
 page = await renders(pathToFileURL(join(tmp, 'multi/index.html')).href);
 check('multi-file spec renders from file://', page.title === 'Multi-file API' && page.ops === 2 && page.errors.length === 0, JSON.stringify(page));
 
+// lint
+res = await run('lint', sample);
+check('lint passes the sample and lists suggestions', res.code === 0 && res.stdout.includes('sample.yaml: 6 suggestions') && res.stdout.includes('[error-response]'), res.stdout.slice(-200));
+res = await run('lint', sample, '--fail-on', 'info');
+check('lint --fail-on info exits 1 on suggestions', res.code === 1);
+writeFileSync(join(tmp, 'thin.json'), JSON.stringify({ swagger: '2.0', info: { title: 'Thin', version: '1' }, paths: { '/a/{id}': { get: { responses: {} } } } }));
+res = await run('lint', 'thin.json', '--format', 'json');
+const lintReport = JSON.parse(res.stdout);
+check('lint exits 1 on errors and can print JSON, also for Swagger 2.0', res.code === 1 && lintReport.counts.error >= 2 && lintReport.issues.some((i) => i.rule === 'path-params'));
+res = await run('lint', sample, '--fail-on', 'sometimes');
+check('lint rejects a bad --fail-on', res.code === 2);
+
 // errors
 res = await run('build', 'missing.yaml');
 check('a missing file is a usage error', res.code === 2 && res.stderr.includes('Could not read'));

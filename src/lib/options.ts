@@ -32,6 +32,12 @@ export interface KaggerOptions {
   defaultServer?: string | number;
   /** Let visitors send requests from the page. Set to `false` for read-only docs. Default `true`. */
   tryIt?: boolean;
+  /**
+   * Show a "spec health" report in the introduction: missing descriptions,
+   * undocumented responses and similar gaps. Meant for the people writing the
+   * spec, so it is off by default.
+   */
+  lint?: boolean;
   /** Show the Schemas section listing the spec's named models. Default `true`. */
   schemas?: boolean;
   /**

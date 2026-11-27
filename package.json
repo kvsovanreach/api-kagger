@@ -36,11 +36,12 @@
     "dist/types",
     "adapters/node",
     "bin",
-    "shared"
+    "shared",
+    "dist/node"
   ],
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && npm run build:app && npm run build:lib && npm run build:types && npm run build:adapters",
+    "build": "npm run typecheck && npm run build:app && npm run build:lib && npm run build:core && npm run build:types && npm run build:adapters",
     "build:app": "vite build",
     "build:lib": "vite build --config vite.lib.config.ts",
     "build:types": "tsc -p tsconfig.types.json",
@@ -52,7 +53,8 @@
     "build:adapters": "node scripts/sync-adapter-assets.mjs",
     "test:cli": "node scripts/test-cli.mjs",
     "test": "vitest run",
-    "a11y": "node scripts/a11y.mjs"
+    "a11y": "node scripts/a11y.mjs",
+    "build:core": "vite build --config vite.core.config.ts"
   },
   "dependencies": {
     "yaml": "^2.5.0"

@@ -482,9 +482,18 @@ export async function loadModel(
   baseUrl: string,
   fetchText: (url: string) => Promise<string> = fetchSpec,
 ): Promise<ApiModel> {
+  return (await loadDocument(text, baseUrl, fetchText)).model;
+}
+
+/** Like `loadModel`, but also returns the parsed document it was built from. */
+export async function loadDocument(
+  text: string,
+  baseUrl: string,
+  fetchText: (url: string) => Promise<string> = fetchSpec,
+): Promise<{ model: ApiModel; doc: any }> {
   const doc = parseSpec(text);
   await bundleExternalRefs(doc, baseUrl, { fetchText, parse: parseText });
-  return buildModel(doc, baseUrl);
+  return { model: buildModel(doc, baseUrl), doc };
 }
 
 export async function fetchSpec(url: string): Promise<string> {

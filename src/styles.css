@@ -2340,6 +2340,66 @@ html.kagger-page body {
   margin-top: 4px;
 }
 
+.kagger .badge-button {
+  background: none;
+  cursor: pointer;
+}
+.badge-button:hover {
+  background: var(--bg-inset);
+}
+.badge.lint-error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.badge.lint-warning {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.badge.lint-ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.lint-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border-strong);
+  font: 600 11.5px/1.6 var(--mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.lint-group.lint-error h3 {
+  color: var(--danger);
+}
+.lint-group.lint-warning h3 {
+  color: var(--warn);
+}
+.lint-group h3 span {
+  color: var(--text-3);
+}
+.lint-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lint-group li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.lint-where {
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lint-message {
+  color: var(--text-2);
+}
 .requests-tabs {
   display: flex;
   gap: 4px;

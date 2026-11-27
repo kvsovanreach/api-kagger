@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { onTabListKeyDown, useModalFocus } from '../lib/a11y';
 import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
 import type { SavedRequest } from '../lib/collection';
+import type { LintReport } from '../lib/lint';
 import { serverUrl, type Operation, type SecurityScheme, type Server } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
@@ -535,6 +536,48 @@ export function VariablesDialog({ scope, environment, onClose }: { scope: string
           </button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+const SEVERITY_LABEL = { error: 'Errors', warning: 'Warnings', info: 'Suggestions' } as const;
+
+/** The spec health report: what would make this reference better, most serious first. */
+export function LintDialog({ report, onPick, onClose }: { report: LintReport; onPick: (sectionId: string) => void; onClose: () => void }) {
+  return (
+    <Dialog title="Spec health" onClose={onClose}>
+      <div className="dialog-body">
+        <p className="dialog-lead">
+          {report.issues.length
+            ? 'Things in the spec that make this reference harder to read or the console harder to use. Shown to you because the lint option is on; visitors of embedded docs do not see it.'
+            : 'No problems found. Every endpoint has what the reference and the console need.'}
+        </p>
+        {(['error', 'warning', 'info'] as const).map((severity) => {
+          const group = report.issues.filter((i) => i.severity === severity);
+          if (!group.length) return null;
+          return (
+            <section key={severity} className={`lint-group lint-${severity}`}>
+              <h3>
+                {SEVERITY_LABEL[severity]} <span>{group.length}</span>
+              </h3>
+              <ul>
+                {group.map((issue, i) => (
+                  <li key={i}>
+                    {issue.sectionId ? (
+                      <button type="button" className="link lint-where" onClick={() => onPick(issue.sectionId!)}>
+                        {issue.where}
+                      </button>
+                    ) : (
+                      <span className="lint-where">{issue.where}</span>
+                    )}
+                    <span className="lint-message">{issue.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </Dialog>
   );
 }

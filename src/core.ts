@@ -1,0 +1,9 @@
+/**
+ * The parts of Kagger that do not need a browser, bundled for Node so the
+ * command line can use the same parsing, linting and example generation as
+ * the app. Built to dist/node/core.mjs.
+ */
+export { bundleExternalRefs } from '../shared/external-refs.mjs';
+export { exampleFromSchema } from './lib/example';
+export { lintSpec, summarize, type LintIssue, type LintReport, type Severity } from './lib/lint';
+export { buildModel, parseSpec, parseText, type ApiModel, type Operation } from './lib/openapi';

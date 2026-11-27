@@ -3,7 +3,7 @@ import { CopyLinkButton } from './components/CodeBlock';
 import { ConfirmHost, confirmAction } from './components/Confirm';
 import { Select } from './components/Controls';
 import { CommandPalette } from './components/CommandPalette';
-import { AuthDialog, EnvironmentsDialog, OpenSpecDialog, RequestsDialog, VariablesDialog, type SpecSource } from './components/Dialogs';
+import { AuthDialog, EnvironmentsDialog, LintDialog, OpenSpecDialog, RequestsDialog, VariablesDialog, type SpecSource } from './components/Dialogs';
 import { asRestore, exportCollection, importFromText, loadCollection, newRequest, saveCollection, type SavedRequest } from './lib/collection';
 import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
@@ -11,7 +11,8 @@ import { LazyOperation } from './components/LazyOperation';
 import { SchemaSection } from './components/SchemaSection';
 import { SchemaLinks } from './components/SchemaView';
 import { Sidebar } from './components/Sidebar';
-import { fetchSpec, loadModel, plainServer, serverUrl, type ApiModel } from './lib/openapi';
+import { lintSpec, summarize, type LintReport } from './lib/lint';
+import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
 import { buildSearchIndex } from './lib/search';
@@ -31,7 +32,7 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; model: ApiModel };
+  | { status: 'ready'; model: ApiModel; report: LintReport | null };
 
 type Theme = 'light' | 'dark';
 
@@ -134,7 +135,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [envId, setEnvId] = useState<string | null>(null);
   const [serverVars, setServerVars] = useState<Record<string, Record<string, string>>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | 'vars' | null>(null);
+  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | 'vars' | 'lint' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   /** The section last navigated to; collapsed sections open when they are the target. */
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -175,7 +176,8 @@ export default function App({ options }: { options: KaggerOptions }) {
         }
         const text = source.kind === 'url' ? await fetchSpec(source.url) : source.text;
         const base = source.kind === 'url' ? new URL(source.url, location.href).href : location.href;
-        const model = await loadModel(text, base);
+        const { model, doc } = await loadDocument(text, base);
+        const report = optionsRef.current.lint ? lintSpec(doc, model) : null;
         if (cancelled) return;
         const preferred = optionsRef.current.defaultServer;
         let index = 0;
@@ -190,7 +192,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           }
         }
         setServerIndex(index);
-        setState({ status: 'ready', model });
+        setState({ status: 'ready', model, report });
         document.title = `${model.title} · Kagger`;
       } catch (err) {
         if (!cancelled) setState({ status: 'error', message: (err as Error).message });
@@ -202,6 +204,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   }, [source]);
 
   const model = state.status === 'ready' ? state.model : null;
+  const report = state.status === 'ready' ? state.report : null;
 
   const navigate = useCallback((id: string) => {
     setFocusId(id);
@@ -611,6 +614,16 @@ export default function App({ options }: { options: KaggerOptions }) {
                 <span className="badge">
                   {model.operations.length} {model.operations.length === 1 ? 'endpoint' : 'endpoints'}
                 </span>
+                {report && (
+                  <button
+                    type="button"
+                    className={`badge badge-button lint-${report.counts.error ? 'error' : report.counts.warning ? 'warning' : 'ok'}`}
+                    onClick={() => setDialog('lint')}
+                    data-testid="lint-open"
+                  >
+                    Spec health: {summarize(report.counts)}
+                  </button>
+                )}
               </div>
               <h1>{model.title}</h1>
               <Markdown source={model.description} className="intro-desc" headingLevel={2} />
@@ -695,6 +708,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           onClose={closeDialog}
         />
       )}
+      {dialog === 'lint' && report && <LintDialog report={report} onPick={navigate} onClose={closeDialog} />}
       {dialog === 'vars' && env && <VariablesDialog scope={`${specKey}.${env.id}`} environment={env.name} onClose={closeDialog} />}
       {dialog === 'history' && (
         <RequestsDialog

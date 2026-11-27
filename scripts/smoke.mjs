@@ -432,6 +432,17 @@ await page.click('[data-testid="send-me"]');
 await page.waitForSelector('[data-testid="live-me"]');
 check('the discovered token is sent as a bearer token', (await page.textContent('[data-testid="live-me"] .status')).startsWith('200'));
 
+// Spec health report (on in the standalone app).
+await page.goto('about:blank');
+await page.goto(base);
+await page.waitForSelector('.intro h1');
+check('the standalone app shows a spec health badge', (await page.textContent('[data-testid="lint-open"]')) === 'Spec health: 6 suggestions');
+await page.click('[data-testid="lint-open"]');
+check('the report lists issues by severity', (await page.locator('.lint-group li').count()) === 6 && (await page.textContent('.lint-group h3')).startsWith('Suggestions'));
+await page.locator('.lint-where', { hasText: 'schema InvoicePayment' }).click();
+await page.waitForTimeout(700);
+check('an issue links to its section', (await page.evaluate(() => location.hash)) === '#schema-invoicepayment' && (await page.locator('.dialog').count()) === 0);
+
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');

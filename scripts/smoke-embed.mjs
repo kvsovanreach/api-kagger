@@ -23,6 +23,7 @@ await page.goto(`${server.url}/examples/embed.html`);
 await page.waitForSelector('.intro h1');
 check('script tag exposes the Kagger global', await page.evaluate(() => typeof window.Kagger?.mount === 'function'));
 check('mount() renders the spec', (await page.textContent('.intro h1')) === 'Trailhead API');
+check('embeds do not show the spec health report by default', (await page.locator('[data-testid="lint-open"]').count()) === 0);
 check('embeds hide "Open spec" by default', (await page.locator('.topbar >> text=Open spec').count()) === 0);
 check('body margin is reset', (await page.evaluate(() => getComputedStyle(document.body).margin)) === '0px');
 

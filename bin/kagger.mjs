@@ -16,6 +16,7 @@ const HELP = `kagger — OpenAPI reference docs
 Usage
   kagger build <spec> [options]    Write a static site you can host anywhere
   kagger serve <spec> [options]    Preview the docs on a local server
+  kagger lint <spec> [options]     Report gaps that make the docs worse
 
 <spec> is a path or URL to an OpenAPI document (JSON or YAML).
 
@@ -26,7 +27,12 @@ Build options
 Serve options
   -p, --port <number>    Port to listen on (default: 4400)
 
-Appearance (both commands)
+Lint options
+      --fail-on <level>  Exit with status 1 at this level or worse: error (default),
+                         warning, info or never
+      --format <name>    text (default) or json
+
+Appearance (build and serve)
       --title <text>     Name shown in the top bar
       --page-title <t>   The page's <title> (default: the API's title)
       --logo <url>       Your logo, shown in place of the Kagger mark
@@ -59,6 +65,8 @@ function parse(argv) {
         theme: { type: 'string' },
         server: { type: 'string' },
         'no-try-it': { type: 'boolean', default: false },
+        'fail-on': { type: 'string', default: 'error' },
+        format: { type: 'string', default: 'text' },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'v', default: false },
       },
@@ -171,6 +179,38 @@ async function serve(specLocation, values) {
   });
 }
 
+/** The browser-free core (parsing, linting, examples), built by `npm run build`. */
+async function loadCore() {
+  try {
+    return await import('../dist/node/core.mjs');
+  } catch {
+    throw new Error('dist/node/core.mjs is missing. Run "npm run build" in the api-kagger package first.');
+  }
+}
+
+const LEVELS = ['error', 'warning', 'info'];
+
+async function lint(specLocation, values) {
+  const failOn = values['fail-on'];
+  if (![...LEVELS, 'never'].includes(failOn)) throw new UsageError('--fail-on must be error, warning, info or never.');
+  if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
+  const core = await loadCore();
+  const { document } = await loadDocument(specLocation);
+  // parseSpec also converts Swagger 2.0, so every format is linted the same way.
+  const report = core.lintSpec(core.parseSpec(JSON.stringify(document)));
+
+  if (values.format === 'json') console.log(JSON.stringify(report, null, 2));
+  else {
+    const mark = { error: 'error  ', warning: 'warning', info: 'info   ' };
+    for (const issue of report.issues) console.log(`${mark[issue.severity]}  ${issue.where}\n         ${issue.message}  [${issue.rule}]`);
+    console.log(`${report.issues.length ? '\n' : ''}${basename(specLocation)}: ${core.summarize(report.counts)}`);
+  }
+  const failing = failOn === 'never' ? [] : LEVELS.slice(0, LEVELS.indexOf(failOn) + 1);
+  if (failing.some((level) => report.counts[level] > 0)) process.exitCode = 1;
+}
+
+const COMMANDS = { build, serve, lint };
+
 async function main() {
   const { values, positionals } = parse(process.argv.slice(2));
   if (values.version) {
@@ -179,10 +219,10 @@ async function main() {
   }
   const [command, spec, ...extra] = positionals;
   if (values.help || !command) return console.log(HELP);
-  if (command !== 'build' && command !== 'serve') throw new UsageError(`Unknown command "${command}".`);
+  if (!COMMANDS[command]) throw new UsageError(`Unknown command "${command}".`);
   if (!spec) throw new UsageError(`Tell me which spec to ${command}: kagger ${command} openapi.yaml`);
   if (extra.length) throw new UsageError(`Unexpected argument "${extra[0]}".`);
-  await (command === 'build' ? build(spec, values) : serve(spec, values));
+  await COMMANDS[command](spec, values);
 }
 
 main().catch((err) => {
