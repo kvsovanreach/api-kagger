@@ -1,12 +1,12 @@
 // Captures the main screens in both themes for a visual check.
 // Usage: start `npm run dev`, then `node scripts/shots.mjs [outDir] [baseUrl]`.
-import { chromium } from 'playwright-core';
+import { engine, isChrome, launch } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 
 const out = process.argv[2] ?? '/tmp/kagger-shots';
 const base = process.argv[3] ?? 'http://localhost:5173/';
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await launch();
 for (const theme of ['light', 'dark']) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${base}?theme=${theme}`);

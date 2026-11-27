@@ -1,6 +1,6 @@
 // End-to-end smoke test: drives the running dev server in a real browser.
 // Usage: start `npm run dev`, then `npm run smoke [baseUrl] [screenshotDir]`.
-import { chromium } from 'playwright-core';
+import { engine, isChrome, launch } from './browser.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -25,7 +25,9 @@ page.on('console', (m) => m.type() === 'error' && !/status of 40[014]/.test(m.te
 
 const topOf = (id) => page.evaluate((x) => Math.round(document.getElementById(x).getBoundingClientRect().top), id);
 
-await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+// Only Chromium lets a test read the clipboard, so the copy checks run there.
+if (isChrome) await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+console.log(`Browser: ${engine}`);
 const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 /** Chooses from one of Kagger's custom selects: by option value, by `{ text }`, or by position. */
 const pick = async (selector, choice) => {
@@ -197,12 +199,14 @@ await page.keyboard.press('Escape');
 await page.fill('#getreservation-path\\:reservationId', 'rs_1001');
 
 // Copying: the request as sent (with the real token), and links to sections.
-await page.click('[data-testid="copy-curl-createreservation"]');
-const copiedCurl = await clipboard();
-check('"Copy as cURL" copies the request that was sent', copiedCurl.startsWith("curl -X POST 'http") && copiedCurl.includes("-H 'Authorization: Bearer demo-token'") && copiedCurl.includes('"campsite_id": "cs_pine_ridge"'));
-await page.hover('#op-createreservation .op-title');
-await page.click('#op-createreservation .op-title .copy-link');
-check('headings have a copy-link button', (await clipboard()) === `${base}#op-createreservation`, await clipboard());
+if (isChrome) {
+  await page.click('[data-testid="copy-curl-createreservation"]');
+  const copiedCurl = await clipboard();
+  check('"Copy as cURL" copies the request that was sent', copiedCurl.startsWith("curl -X POST 'http") && copiedCurl.includes("-H 'Authorization: Bearer demo-token'") && copiedCurl.includes('"campsite_id": "cs_pine_ridge"'));
+  await page.hover('#op-createreservation .op-title');
+  await page.click('#op-createreservation .op-title .copy-link');
+  check('headings have a copy-link button', (await clipboard()) === `${base}#op-createreservation`, await clipboard());
+}
 
 // OAuth 2: authorization code with PKCE runs in a popup against the mock provider.
 await page.click('[data-testid="authorize"]');
@@ -469,8 +473,11 @@ check('print styles drop the chrome and use light colours even in the dark theme
 await page.emulateMedia({ media: 'screen' });
 await page.goto(`${base}`);
 await page.waitForSelector('.intro h1');
-const pdf = await page.pdf({ format: 'A4' });
-check('the reference exports to PDF', pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 50_000, `${Math.round(pdf.length / 1024)} kB`);
+if (isChrome) {
+  // Generating a PDF from a test is a Chromium-only capability.
+  const pdf = await page.pdf({ format: 'A4' });
+  check('the reference exports to PDF', pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 50_000, `${Math.round(pdf.length / 1024)} kB`);
+}
 
 // Khmer interface.
 await page.goto(`${base}?lang=km`);

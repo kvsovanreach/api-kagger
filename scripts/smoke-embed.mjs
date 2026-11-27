@@ -1,6 +1,6 @@
 // Checks the embeddable bundle (dist/lib) through examples/embed.html.
 // Usage: `npm run build:lib`, then `npm run smoke:embed`.
-import { chromium } from 'playwright-core';
+import { engine, isChrome, launch } from './browser.mjs';
 import { fileURLToPath } from 'node:url';
 import { serve } from './serve.mjs';
 
@@ -12,12 +12,14 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
 // The guarded-server checks deliberately call a host that does not exist.
-page.on('console', (m) => m.type() === 'error' && !m.text().includes('ERR_NAME_NOT_RESOLVED') && errors.push(m.text()));
+// (each browser words that failure differently).
+const expectedFailure = /ERR_NAME_NOT_RESOLVED|prod\.invalid|hostname could not be found|access control checks/;
+page.on('pageerror', (e) => !expectedFailure.test(e.message) && errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && !expectedFailure.test(m.text()) && errors.push(m.text()));
 
 await page.goto(`${server.url}/examples/embed.html`);
 await page.waitForSelector('.intro h1');

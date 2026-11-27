@@ -313,8 +313,10 @@ export default function App({ options }: { options: KaggerOptions }) {
     } else window.scrollTo(0, 0);
 
     // Also follow hash changes made outside the app (a pasted link, an in-page anchor).
-    const onHashChange = () => {
-      const next = decodeURIComponent(location.hash.slice(1));
+    const onHashChange = (event: HashChangeEvent) => {
+      // Read the hash from the event: by now the scroll spy may already have replaced
+      // location.hash with the section that scrolled into place (Firefox does this first).
+      const next = decodeURIComponent(new URL(event.newURL).hash.slice(1));
       if (!next) return;
       setFocusId(next);
       scrollToSection(next);
@@ -331,7 +333,8 @@ export default function App({ options }: { options: KaggerOptions }) {
       frame = 0;
       let current: string | null = null;
       for (const el of document.querySelectorAll<HTMLElement>('[data-section]')) {
-        if (el.getBoundingClientRect().top > 140) break;
+        // Just below where a jump lands a section (80px), so short sections are not skipped over.
+        if (el.getBoundingClientRect().top > 100) break;
         current = el.dataset.section ?? null;
       }
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;

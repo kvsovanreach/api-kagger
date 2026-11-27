@@ -1,0 +1,41 @@
+name: Demo site
+
+# Builds the standalone app and deploys it to GitHub Pages.
+#
+# It only runs when started by hand (Actions → Demo site → Run workflow), and needs
+# Pages to be enabled first: Settings → Pages → Source → "GitHub Actions".
+#
+# The demo shows the bundled sample spec. Its "Try it" requests go to the dev server's
+# mock API, which a static site does not have, so use ?spec=<url> to point it at a real API.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:app
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/app
+      - id: deployment
+        uses: actions/deploy-pages@v4

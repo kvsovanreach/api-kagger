@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { engine, isChrome, launch } from './browser.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const cli = join(root, 'bin/kagger.mjs');
@@ -23,7 +23,7 @@ const run = (...args) =>
     ),
   );
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await launch();
 const renders = async (url) => {
   const page = await browser.newPage();
   const errors = [];

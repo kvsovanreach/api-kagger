@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App, command line and Node adapters
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Toolchains for the code-sample tests, which run every generated sample for real.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: pip install requests
+      - run: npm ci
+      - run: npm run build
+      - name: Unit tests and code samples
+        run: npm test
+      - name: Lint the sample spec
+        run: node bin/kagger.mjs lint public/sample.yaml
+      - run: npm run test:adapters
+      - run: npm run test:cli
+      - name: Start the dev server
+        run: |
+          npm run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
+          npx --yes wait-on --timeout 60000 http://localhost:5173/
+      - run: npm run smoke
+      - run: npm run smoke:embed
+      - run: npm run a11y
+      - name: Show the dev server log on failure
+        if: failure()
+        run: cat dev-server.log
+
+  browsers:
+    name: Firefox and WebKit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run build
+      - name: Start the dev server
+        run: |
+          npm run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
+          npx --yes wait-on --timeout 60000 http://localhost:5173/
+      - run: npm run smoke
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: npm run smoke:embed
+        env:
+          BROWSER: ${{ matrix.browser }}
+
+  python:
+    name: Python adapters (FastAPI, Flask, Django)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci && npm run build
+      - run: pip install "./adapters/python[test]"
+      - run: python -m pytest -q tests
+        working-directory: adapters/python
+
+  spring:
+    name: Spring Boot starter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: npm ci && npm run build
+      - run: mvn -B test
+        working-directory: adapters/spring
+
+  go:
+    name: Go adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: false
+      - run: test -z "$(gofmt -l .)" && go vet ./... && go test ./...
+        working-directory: adapters/go
+
+  laravel:
+    name: Laravel adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        run: find adapters/laravel -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php tests/page_test.php
+        working-directory: adapters/laravel
+
+  aspnet:
+    name: ASP.NET Core adapter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: npm ci && npm run build
+      - run: dotnet build -warnaserror
+        working-directory: adapters/aspnet/Kagger.AspNetCore

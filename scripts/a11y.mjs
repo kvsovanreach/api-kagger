@@ -1,7 +1,7 @@
 // Accessibility audit: runs axe-core against the main screens and dialogs in
 // both themes, then checks keyboard behaviour that axe cannot see.
 // Usage: start `npm run dev`, then `npm run a11y [baseUrl]`. Needs Chrome.
-import { chromium } from 'playwright-core';
+import { engine, isChrome, launch } from './browser.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -13,7 +13,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await launch();
 
 async function audit(page, label) {
   // Let entrance animations finish: a half-faded dialog reads as low contrast.

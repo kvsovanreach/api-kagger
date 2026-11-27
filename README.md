@@ -495,6 +495,8 @@ npm run build          # dist/app (standalone), dist/lib (embeddable), dist/type
 | `npm run test:cli`      | The command line, including opening its output from disk.                                  |
 
 The browser tests need Chrome installed, and `smoke` and `a11y` expect `npm run dev` to be running.
+Set `BROWSER=firefox` or `BROWSER=webkit` to run `smoke` and `smoke:embed` in those instead (after
+`npx playwright-core install firefox webkit`). CI runs all of this on every push.
 The Python and Spring adapters have their own tests under `adapters/`.
 
 ### Project layout
@@ -514,8 +516,9 @@ src/fonts/      the bundled Khmer Digital font and its license
 
 ## Status
 
-Kagger is young (version 0.1.0). It is tested in Chrome only so far, the packages are not published to a registry
-yet, and the PHP and C# code samples are generated but not executed by the test suite. Issues and
+Kagger is young (version 0.1.0). The browser tests run in Chrome, Firefox and WebKit (the engine
+behind Safari). The packages are not published to a registry yet, and the Laravel and ASP.NET Core
+adapters have not been run inside a real application. Issues and
 pull requests are welcome.
 
 ## Credits

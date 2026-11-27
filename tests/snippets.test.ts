@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -139,7 +139,7 @@ const has = (command: string, args: string[]) => {
 };
 const run = (command: string, args: string[]) =>
   new Promise<void>((resolve, reject) =>
-    execFile(command, args, { cwd: dir, timeout: 60_000 }, (err, _stdout, stderr) =>
+    execFile(command, args, { cwd: dir, timeout: 170_000 }, (err, _stdout, stderr) =>
       err ? reject(new Error(`${command} failed: ${stderr || err.message}`)) : resolve(),
     ),
   );
@@ -203,11 +203,19 @@ const runners: Partial<Record<Lang, { available: boolean; files: boolean; exec: 
     },
   },
   csharp: {
-    available: has('dotnet-script', ['--version']),
+    // A real console project rather than a script host, so the sample is compiled as written.
+    available: has('dotnet', ['--version']),
     files: true,
     exec: async (code) => {
-      writeFileSync(join(dir, 'sample.csx'), code);
-      await run('dotnet-script', ['sample.csx']);
+      const project = join(dir, 'csharp');
+      mkdirSync(project, { recursive: true });
+      writeFileSync(
+        join(project, 'sample.csproj'),
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup></Project>',
+      );
+      writeFileSync(join(project, 'Program.cs'), code);
+      // Run from the folder holding upload.bin, as the samples refer to it by name.
+      await run('dotnet', ['run', '--project', 'csharp']);
     },
   },
 };
@@ -241,7 +249,7 @@ for (const { id, label } of LANGS) {
         await runner.exec(renderSnippet(id, c.build()));
         expect(received).toHaveLength(1);
         c.verify(received[0]);
-      }, 90_000);
+      }, 180_000);
     }
   });
 }
