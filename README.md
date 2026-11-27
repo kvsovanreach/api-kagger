@@ -1,28 +1,114 @@
-# Kagger
+<div align="center">
 
-A well-designed OpenAPI reference and API console. Kagger does what Swagger UI does — renders your
-spec and lets people send requests from the page — with a cleaner three-pane layout, live code
-samples, endpoint search and light and dark themes.
+<a href="https://github.com/kvsovanreach/api-kagger">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg" />
+    <img src="assets/logo-light.svg" alt="Kagger" height="72" />
+  </picture>
+</a>
 
-## What it does
+### API reference docs people enjoy using
 
-- Three-pane reference: endpoints grouped by tag, documentation, and a sticky request/response panel.
-- **Try it** console with parameter and body forms, file uploads, and previews or downloads for
-  image and binary responses.
+A drop-in alternative to Swagger UI: a cleaner reference, a real request console,<br />
+and one line to add it to your backend.
+
+<p>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5746d9" /></a>
+  <img alt="OpenAPI 3.0 and 3.1" src="https://img.shields.io/badge/OpenAPI-3.0%20%7C%203.1-6ba539?logo=openapiinitiative&logoColor=white" />
+  <img alt="Swagger 2.0" src="https://img.shields.io/badge/Swagger-2.0-85ea2d?logo=swagger&logoColor=black" />
+  <img alt="WCAG 2.1 AA" src="https://img.shields.io/badge/WCAG-2.1%20AA-0b7285" />
+  <img alt="No runtime dependencies in the browser bundle" src="https://img.shields.io/badge/bundle-single%20script-16161d" />
+</p>
+
+<p>
+  <img alt="React" src="https://img.shields.io/badge/React-20232a?style=for-the-badge&logo=react&logoColor=61dafb" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178c6?style=for-the-badge&logo=typescript&logoColor=white" />
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-646cff?style=for-the-badge&logo=vite&logoColor=white" />
+  <img alt="Vitest" src="https://img.shields.io/badge/Vitest-6e9f18?style=for-the-badge&logo=vitest&logoColor=white" />
+  <img alt="Playwright" src="https://img.shields.io/badge/Playwright-2ead33?style=for-the-badge&logo=playwright&logoColor=white" />
+  <img alt="axe-core" src="https://img.shields.io/badge/axe--core-663399?style=for-the-badge&logo=axecore&logoColor=white" />
+</p>
+
+<p>
+  <img alt="Express" src="https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white" />
+  <img alt="NestJS" src="https://img.shields.io/badge/NestJS-e0234e?style=for-the-badge&logo=nestjs&logoColor=white" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-6db33f?style=for-the-badge&logo=springboot&logoColor=white" />
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-5fa04e?style=for-the-badge&logo=nodedotjs&logoColor=white" />
+</p>
+
+[Features](#features) ·
+[Quick start](#quick-start) ·
+[Options](#options) ·
+[Command line](#command-line) ·
+[Framework adapters](#framework-adapters) ·
+[Development](#development)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png" />
+  <img src="docs/screenshot-light.png" alt="Kagger showing an endpoint with its documentation, request console and code sample" width="920" />
+</picture>
+
+</div>
+
+<br />
+
+## Why Kagger
+
+Swagger UI does the job, but it is hard to read and harder to like. Kagger keeps what makes it
+useful, a reference generated from your OpenAPI document with a console to send real requests, and
+rebuilds the experience around it: a three-pane layout, code samples that follow what you type,
+search that reaches into fields and descriptions, and a console that remembers your work.
+
+It reads the specs you already have (OpenAPI 3.0, 3.1 and Swagger 2.0, including ones split across
+files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
+
+## Features
+
+**Reference**
+
+- Three-pane layout: endpoints grouped by tag, documentation, and a sticky request/response panel.
+- Schemas with nested fields, `oneOf`/`anyOf` variants, constraints and named examples.
+- A Schemas section for every named model, linked from the fields that use it.
+- Webhooks and callbacks, documented alongside the endpoints that register them.
+- Full-text search (<kbd>⌘K</kbd> / <kbd>Ctrl K</kbd>) across endpoints, parameters, fields and schemas.
+- Copyable deep links to every endpoint, group and schema.
+
+**Console**
+
+- Send requests from the page, with forms for parameters, JSON, form and file bodies.
+- Image previews and downloads for binary responses.
 - Response validation: each live response is checked against the documented status, content type
-  and schema, and any differences are listed.
-- Live code samples that follow what you type, in cURL, JavaScript, Python, Go, Java, PHP, Ruby and C#.
-- Authorize dialog for API keys, bearer and basic auth, and OAuth 2 sign-in flows.
+  and schema, and the differences are listed.
+- Authorize with API keys, bearer and basic auth, or OAuth 2 (authorization code with PKCE,
+  implicit, client credentials and password flows).
 - Environments: the spec's servers plus your own base URLs, each with its own credentials.
 - Remembers what you typed and keeps a history of sent requests, in your browser only.
-- Schemas with nested fields, `oneOf`/`anyOf` variants, named examples, callbacks and webhooks.
-- Full-text search (⌘K) across endpoints, parameters, fields and schemas; copyable deep links,
-  light and dark themes, and lazy rendering for large specs.
-- Accessible: keyboard operable throughout, screen-reader labels, and WCAG AA contrast in both themes.
+- Code samples in cURL, JavaScript, Python, Go, Java, PHP, Ruby and C#, plus "Copy as cURL" for the
+  request that was actually sent.
 
-## Embed it
+**Everything else**
 
-Build the bundle (`npm run build`), serve the two files from `dist/lib`, and mount it on a page:
+- Light and dark themes, including the code panels, and a phone layout.
+- Lazy rendering: a 600-endpoint spec is usable in a fraction of a second.
+- Accessible: keyboard operable throughout, labelled for screen readers, WCAG AA contrast.
+- Set in [Khmer Digital](#credits), so Latin and Khmer text share one typeface.
+
+## Quick start
+
+Kagger is not on npm, PyPI or Maven Central yet, so for now you build it from this repository:
+
+```sh
+git clone https://github.com/kvsovanreach/api-kagger.git
+cd api-kagger
+npm install
+npm run build
+```
+
+That produces `dist/lib/kagger.js` and `dist/lib/kagger.css`. Serve those two files and mount Kagger
+on a page:
 
 ```html
 <link rel="stylesheet" href="/kagger.css" />
@@ -43,49 +129,52 @@ mount('#docs', { url: '/openapi.json' });
 ```
 
 Kagger is a full-page experience: it scrolls with the window and uses the URL hash for deep links,
-so give it a dedicated page.
+so give it a dedicated page. `mount()` returns `{ update(options), unmount() }`.
 
-### Options
+To try it without writing anything, run `npm run dev`. It opens a sample API with a mock server
+behind it, so the console works straight away.
 
-| Option          | Type                          | Default  | What it does                                                    |
-| --------------- | ----------------------------- | -------- | --------------------------------------------------------------- |
-| `url`           | `string`                      |          | URL of an OpenAPI document (JSON or YAML).                      |
-| `spec`          | `object \| string`            |          | The document itself. Takes precedence over `url`.               |
-| `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.   |
+## Options
+
+| Option          | Type                          | Default  | What it does                                                     |
+| --------------- | ----------------------------- | -------- | ---------------------------------------------------------------- |
+| `url`           | `string`                      |          | URL of an OpenAPI document (JSON or YAML).                       |
+| `spec`          | `object \| string`            |          | The document itself. Takes precedence over `url`.                |
+| `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.    |
+| `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                       |
+| `logo`          | `string`                      |          | URL of a logo image, replacing the Kagger mark.                  |
+| `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights.                  |
+| `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.       |
+| `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.       |
+| `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.        |
+| `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
+| `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `allowOpenSpec` | `boolean`                     | `false`  | Show an "Open spec" button so visitors can load other documents. |
-| `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                      |
-| `logo`          | `string`                      |          | URL of a logo image, replacing the Kagger mark.                 |
-| `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights.                 |
-| `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.      |
-| `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.      |
-| `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                          |
-| `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.     |
-| `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.       |
 
 ### OAuth 2
 
-For `oauth2` security schemes the Authorize dialog can fetch a token itself: authorization code
+For `oauth2` security schemes the Authorize dialog can fetch a token itself. Authorization code
 (with PKCE) and implicit flows open the provider in a popup; client credentials and password flows
 call the token endpoint directly. Register the docs page's own URL (shown in the dialog) as the
 redirect URL with your provider, and make sure the token endpoint allows cross-origin requests from
 the docs page. Pasting a token still works for everything else, including OpenID Connect.
 
-`mount()` returns `{ update(options), unmount() }`.
-
-## Static docs from the command line
+## Command line
 
 ```sh
-kagger build openapi.yaml -o docs      # a folder you can host anywhere (GitHub Pages, S3, …)
+kagger build openapi.yaml -o docs        # a folder you can host anywhere (GitHub Pages, S3, …)
 kagger build openapi.yaml --single-file  # everything in one index.html
-kagger serve openapi.yaml              # local preview; edits to the file show on refresh
+kagger serve openapi.yaml                # local preview; edits to the file show on refresh
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
-when opened straight from disk.
-`--title`, `--logo`, `--accent`, `--theme`, `--server` and `--no-try-it` customise it; run
-`kagger --help` for the full list. From a checkout, run it as `node bin/kagger.mjs`.
+when opened straight from disk. `--title`, `--logo`, `--accent`, `--theme`, `--server` and
+`--no-try-it` customise it; `kagger --help` lists everything. From a checkout, run it as
+`node bin/kagger.mjs`.
 
 ## Framework adapters
+
+Each adapter serves the page together with its script and stylesheet, so there is nothing to copy.
 
 ### Express, Connect and plain Node
 
@@ -102,14 +191,13 @@ app.use('/docs', kagger({ url: '/openapi.json' }));
 app.use('/docs', kagger({ spec: openapiDocument, title: 'Acme API' }));
 ```
 
-The middleware serves the page, `kagger.js` and `kagger.css` itself, so there is nothing to copy.
 It accepts every option above, plus:
 
-| Option      | What it does                                                                     |
-| ----------- | -------------------------------------------------------------------------------- |
-| `spec`      | The document, or a function returning it (called per request).                   |
-| `pageTitle` | The page's `<title>`.                                                            |
-| `assetsUrl` | Load `kagger.js` and `kagger.css` from this URL instead of the bundled copies.   |
+| Option      | What it does                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `spec`      | The document, or a function returning it or a promise for it (called per request).                            |
+| `pageTitle` | The page's `<title>`.                                                                                         |
+| `assetsUrl` | Load `kagger.js` and `kagger.css` from this URL instead of the bundled copies.                                |
 | `basePath`  | Where the docs live when used as a plain `http` handler: `createServer(kagger({ spec, basePath: '/docs' }))`. |
 
 CommonJS works as well: `const { kagger } = require('api-kagger/express')`.
@@ -146,22 +234,61 @@ Add the starter and open `/docs`. It reads the document from `/v3/api-docs`, whe
 publishes it, and is configured through `kagger.*` properties. See
 [adapters/spring](adapters/spring/README.md).
 
-## Develop
+## Supported specs
+
+| Format        | Notes                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------- |
+| OpenAPI 3.1   | Including webhooks, type arrays, `const` and schema `examples`.                        |
+| OpenAPI 3.0   | Including callbacks, named examples, `oneOf`/`anyOf`/`allOf` and `nullable`.           |
+| Swagger 2.0   | Converted on load.                                                                     |
+| External refs | `$ref`s to other files and URLs are fetched and bundled, including cycles across files. |
+
+## Development
 
 ```sh
 npm install
-npm run dev          # standalone app with a sample spec and a mock API
-npm run build        # dist/app (standalone), dist/lib (embeddable), dist/types
-npm test             # unit tests; also runs the generated code samples in every language installed
-npm run smoke        # browser test against the dev server (needs Chrome)
-npm run smoke:embed  # browser test of the embeddable bundle
-npm run a11y         # accessibility audit (axe plus keyboard checks) against the dev server
-npm run test:adapters  # Node adapter tests (after a build)
-npm run test:cli     # command-line tests (after a build, needs Chrome)
+npm run dev            # standalone app with a sample spec and a mock API
+npm run build          # dist/app (standalone), dist/lib (embeddable), dist/types, adapter assets
+```
+
+| Command                 | What it checks                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `npm test`              | Unit tests. Also runs the generated code samples in every language installed on the machine. |
+| `npm run smoke`         | The app end to end in Chrome, against the dev server.                                      |
+| `npm run smoke:embed`   | The embeddable bundle in Chrome.                                                           |
+| `npm run a11y`          | An axe-core audit in both themes and on a phone viewport, plus keyboard checks.            |
+| `npm run test:adapters` | The Node adapters against real servers.                                                    |
+| `npm run test:cli`      | The command line, including opening its output from disk.                                  |
+
+The browser tests need Chrome installed, and `smoke` and `a11y` expect `npm run dev` to be running.
+The Python and Spring adapters have their own tests under `adapters/`.
+
+### Project layout
+
+```text
+src/            the app: components, spec parsing, request building, code samples
+shared/         code used by both the browser bundle and the command line
+bin/            the kagger command line
+adapters/       node (Express, NestJS), python (FastAPI, Starlette), spring (Spring Boot)
+public/         the sample spec used by the dev server
+tests/          unit tests and fixtures
+scripts/        browser tests and build helpers
+assets/         logo files
 ```
 
 ## Status
 
-Kagger reads OpenAPI 3.x and Swagger 2.0 (converted on load), including specs split across files
-or URLs with external `$ref`s. The package is not published to npm
-yet; build it from this repository.
+Kagger is young. It is tested in Chrome only so far, the packages are not published to a registry
+yet, and the PHP and C# code samples are generated but not executed by the test suite. Issues and
+pull requests are welcome.
+
+## Credits
+
+The interface is set in **Khmer Digital**, the typeface of Cambodia's Ministry of Post and
+Telecommunications (MPTC), published by Suon Pisey at
+[pisey-suon/mptc-khmerDigitalFont](https://github.com/pisey-suon/mptc-khmerDigitalFont) under the
+[SIL Open Font License 1.1](src/fonts/OFL.txt).
+
+## License
+
+[MIT](LICENSE)
