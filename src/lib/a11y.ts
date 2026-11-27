@@ -46,7 +46,9 @@ export function useModalFocus(ref: RefObject<HTMLElement>): void {
       document.removeEventListener('keydown', onKeyDown);
       // Only hand focus back if it is still ours to give (it may have moved on purpose).
       if (previous?.isConnected && (container.contains(document.activeElement) || document.activeElement === document.body)) {
-        previous.focus();
+        // Without preventScroll, returning focus would yank the page back to the trigger,
+        // undoing a jump the dialog just made (choosing a search result, for example).
+        previous.focus({ preventScroll: true });
       }
     };
   }, [ref, previous]);

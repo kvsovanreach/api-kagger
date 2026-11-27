@@ -34,107 +34,106 @@
   --sans: 'Khmer Digital', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
-  --topbar-h: 56px;
-  --sidebar-w: 288px;
-  --radius: 10px;
-  --radius-sm: 6px;
+  --topbar-h: 52px;
+  --sidebar-w: 280px;
+  /* Corners are barely rounded on purpose: the layout reads as a document, not a set of cards. */
+  --radius: 4px;
+  --radius-sm: 3px;
+  --radius-lg: 6px;
 
-  --bg: #ffffff;
-  --bg-subtle: #f8f8fa;
-  --bg-inset: #f1f1f4;
-  --border: #e7e7ec;
-  --border-strong: #d5d5dd;
-  --text: #16161d;
-  --text-2: #55556a;
-  --text-3: #68687d;
-  --accent: #5746d9;
-  --accent-hover: #4a3ac4;
-  --accent-soft: #efedff;
-  --accent-text: #4a3ac4;
+  /* Warm paper neutrals with a single ink-navy accent. */
+  --bg: #fdfcfa;
+  --bg-subtle: #f6f4ef;
+  --bg-inset: #edeae3;
+  --border: #dedad1;
+  --border-strong: #bcb7ab;
+  --text: #1b1a17;
+  --text-2: #4d4a43;
+  --text-3: #66625a;
+  --accent: #1b2559;
+  --accent-hover: #0f173e;
+  --accent-soft: #e7eaf5;
+  --accent-text: #24348f;
   --on-accent: #ffffff;
 
-  /* Chosen to keep 4.5:1 contrast on white, on the subtle background and on their own tint. */
-  --get: #07704a;
-  --post: #1d55c2;
-  --put: #8f5600;
-  --patch: #7038c4;
-  --delete: #bd2836;
-  --neutral: #62627a;
+  /* Chosen to keep 4.5:1 contrast on every background they appear on. */
+  --get: #086443;
+  --post: #1a4fb5;
+  --put: #855000;
+  --patch: #6732b8;
+  --delete: #b32331;
+  --neutral: #5e5b53;
 
-  --ok: #07704a;
-  --warn: #8f5600;
-  --danger: #bd2836;
-  --info: #1d55c2;
+  --ok: #086443;
+  --warn: #855000;
+  --danger: #b32331;
+  --info: #1a4fb5;
 
   /* Code panels follow the theme: light here, dark in the dark theme. */
-  --code-bg: #f7f7fa;
-  --code-head: #eeeef3;
-  --code-border: #dfdfe7;
-  --code-text: #1c1c28;
-  --code-dim: #5d5d74;
-  --code-hover: rgb(20 20 50 / 0.07);
-  --code-active-bg: #ffffff;
-  --code-active-text: #16161d;
-  --code-active-shadow: 0 1px 2px rgb(20 20 50 / 0.14);
-  --code-scrollbar: #c5c5d2;
-  --code-check-a: #e4e4ec;
-  --code-check-b: #f4f4f8;
-  --tk-key: #1d55c2;
-  --tk-str: #07704a;
-  --tk-num: #8f5600;
-  --tk-lit: #7038c4;
+  --code-bg: #f4f2ed;
+  --code-head: #ebe8e1;
+  --code-border: #d6d2c8;
+  --code-text: #1b1a17;
+  --code-dim: #5b574f;
+  --code-hover: rgb(40 30 10 / 0.08);
+  --code-active-text: #1b1a17;
+  --code-scrollbar: #c2bdb1;
+  --code-check-a: #e2ded5;
+  --code-check-b: #f1eee8;
+  --tk-key: #1a4fb5;
+  --tk-str: #086443;
+  --tk-num: #855000;
+  --tk-lit: #6732b8;
 
-  --shadow: 0 1px 2px rgb(20 20 40 / 0.05), 0 8px 24px rgb(20 20 40 / 0.08);
-  --shadow-lg: 0 24px 64px rgb(10 10 30 / 0.28);
+  --shadow: 0 1px 0 rgb(30 25 10 / 0.04), 0 8px 20px -12px rgb(30 25 10 / 0.3);
+  --shadow-lg: 0 0 0 1px rgb(30 25 10 / 0.06), 0 24px 48px -20px rgb(30 25 10 / 0.5);
   color-scheme: light;
 }
 
 .kagger[data-theme='dark'] {
-  --bg: #0f0f14;
-  --bg-subtle: #15151c;
-  --bg-inset: #1c1c25;
-  --border: #25252f;
-  --border-strong: #353543;
-  --text: #ececf3;
-  --text-2: #a6a6b9;
-  --text-3: #9090a6;
-  --accent: #8876ff;
-  --accent-hover: #9a8bff;
-  --accent-soft: #211e3d;
-  --accent-text: #a99cff;
-  --on-accent: #0f0f14;
+  --bg: #111210;
+  --bg-subtle: #161715;
+  --bg-inset: #1f211e;
+  --border: #2b2d29;
+  --border-strong: #454841;
+  --text: #ecebe6;
+  --text-2: #b3b1a9;
+  --text-3: #95938b;
+  --accent: #cfd6ff;
+  --accent-hover: #e4e8ff;
+  --accent-soft: #1e2138;
+  --accent-text: #b3bcff;
+  --on-accent: #10122a;
 
-  --get: #3ecf97;
-  --post: #6ea0ff;
-  --put: #e5a84b;
-  --patch: #b48cff;
-  --delete: #ff7480;
-  --neutral: #9a9ab0;
+  --get: #4fd6a0;
+  --post: #7aa7ff;
+  --put: #e6ad55;
+  --patch: #bb96ff;
+  --delete: #ff7b86;
+  --neutral: #a3a199;
 
-  --ok: #3ecf97;
-  --warn: #e5a84b;
-  --danger: #ff7480;
-  --info: #6ea0ff;
+  --ok: #4fd6a0;
+  --warn: #e6ad55;
+  --danger: #ff7b86;
+  --info: #7aa7ff;
 
-  --code-bg: #0a0a0e;
-  --code-head: #121218;
-  --code-border: #22222c;
-  --code-text: #e3e3ee;
-  --code-dim: #9a9ab0;
+  --code-bg: #0b0c0a;
+  --code-head: #141513;
+  --code-border: #272925;
+  --code-text: #e6e5df;
+  --code-dim: #a3a199;
   --code-hover: rgb(255 255 255 / 0.08);
-  --code-active-bg: rgb(255 255 255 / 0.1);
   --code-active-text: #ffffff;
-  --code-active-shadow: none;
-  --code-scrollbar: #3a3a4a;
-  --code-check-a: #2a2a36;
-  --code-check-b: #1c1c25;
+  --code-scrollbar: #454841;
+  --code-check-a: #2b2d29;
+  --code-check-b: #1f211e;
   --tk-key: #9db8ff;
   --tk-str: #9fe0b0;
   --tk-num: #f2b880;
   --tk-lit: #d7a6ff;
 
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.6);
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 8px 20px -12px rgb(0 0 0 / 0.8);
+  --shadow-lg: 0 0 0 1px rgb(255 255 255 / 0.04), 0 24px 48px -20px rgb(0 0 0 / 0.9);
   color-scheme: dark;
 }
 
@@ -180,6 +179,11 @@ html.kagger-page body {
 :where(.kagger) a {
   color: var(--accent-text);
   text-decoration: none;
+}
+.kagger .md a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 :where(.kagger) a:hover {
   text-decoration: underline;
@@ -234,7 +238,7 @@ html.kagger-page body {
   font-size: 11px;
   color: var(--text-3);
   border: 1px solid var(--border-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   padding: 1px 5px;
   background: var(--bg);
 }
@@ -244,15 +248,15 @@ html.kagger-page body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid transparent;
   background: none;
   font-size: 13.5px;
-  font-weight: 550;
+  font-weight: 600;
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  transition: background 0.1s, border-color 0.1s, color 0.1s;
 }
 .btn-sm {
   height: 30px;
@@ -271,12 +275,14 @@ html.kagger-page body {
 }
 .btn-outline {
   border-color: var(--border-strong);
+  background: var(--bg);
   color: var(--text);
 }
 .btn-outline:hover {
   background: var(--bg-subtle);
 }
 .btn-soft {
+  border-color: var(--accent-text);
   background: var(--accent-soft);
   color: var(--accent-text);
 }
@@ -294,7 +300,7 @@ html.kagger-page body {
   width: 34px;
   height: 34px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
 }
@@ -327,18 +333,15 @@ html.kagger-page body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
   color: var(--text-2);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.6;
+  font: 500 11.5px/1.7 var(--mono);
+  letter-spacing: 0.01em;
 }
 .badge-accent {
-  background: var(--accent-soft);
-  border-color: transparent;
+  border-color: var(--accent-text);
   color: var(--accent-text);
 }
 .badge-warn {
@@ -356,9 +359,10 @@ html.kagger-page body {
   flex: none;
 }
 .method.pill {
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--m) 13%, transparent);
+  padding: 5px 7px;
+  border: 1px solid color-mix(in srgb, var(--m) 45%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--m) 8%, transparent);
 }
 .m-get {
   --m: var(--get);
@@ -421,7 +425,7 @@ html.kagger-page body {
   height: 26px;
   margin-left: 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-3);
   vertical-align: middle;
@@ -469,7 +473,7 @@ html.kagger-page body {
   gap: 6px;
   padding: 4px 10px;
   border: 1px solid var(--code-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--code-text);
   font-size: 12.5px;
@@ -485,7 +489,7 @@ html.kagger-page body {
   left: 8px;
   z-index: 100;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
@@ -514,9 +518,8 @@ html.kagger-page body {
   align-items: center;
   gap: 16px;
   padding: 0 20px;
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: saturate(1.6) blur(12px);
-  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .brand {
@@ -544,15 +547,15 @@ html.kagger-page body {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: min(340px, 30vw);
-  height: 34px;
+  width: min(320px, 30vw);
+  height: 32px;
   padding: 0 8px 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
   color: var(--text-3);
   font-size: 13.5px;
-  transition: border-color 0.12s, color 0.12s;
+  transition: border-color 0.1s, color 0.1s;
 }
 .search-trigger:hover:not(:disabled) {
   border-color: var(--border-strong);
@@ -579,7 +582,7 @@ html.kagger-page body {
   height: 34px;
   padding-left: 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: 13px;
 }
 .server-picker span {
@@ -617,15 +620,16 @@ html.kagger-page body {
   left: 0;
   z-index: 20;
   width: var(--sidebar-w);
-  padding: 16px 12px 40px;
+  padding: 16px 0 40px;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--bg-subtle);
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border-strong);
+  scrollbar-width: thin;
 }
 
 .sidebar-filter {
-  margin-bottom: 14px;
+  margin: 0 14px 14px;
 }
 .sidebar-filter input {
   font-size: 13px;
@@ -637,11 +641,10 @@ html.kagger-page body {
 
 .nav-group-title {
   display: block;
-  padding: 4px 10px;
+  padding: 4px 20px;
   color: var(--text-3);
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
+  font: 600 11px/1.6 var(--mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .nav-group-title:hover {
@@ -654,11 +657,11 @@ html.kagger-page body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 10px;
-  border-radius: 7px;
+  padding: 5px 20px 5px 18px;
+  border-left: 2px solid transparent;
   color: var(--text-2);
   font-size: 13.5px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .nav-link:hover {
   background: var(--bg-inset);
@@ -666,9 +669,10 @@ html.kagger-page body {
   text-decoration: none;
 }
 .nav-link.is-active {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-weight: 550;
+  border-left-color: var(--accent);
+  background: var(--bg-inset);
+  color: var(--text);
+  font-weight: 600;
 }
 .nav-link.is-deprecated .nav-label {
   text-decoration: line-through;
@@ -685,7 +689,7 @@ html.kagger-page body {
   font-weight: 550;
 }
 .nav-empty {
-  padding: 16px 10px;
+  padding: 16px 20px;
   color: var(--text-3);
   font-size: 13px;
 }
@@ -737,21 +741,21 @@ html.kagger-page body {
   margin-bottom: 16px;
 }
 .intro h1 {
-  font-size: 38px;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  font-weight: 720;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-weight: 700;
   margin-bottom: 18px;
 }
 
 .group-head {
-  padding: 40px 0 8px;
-  border-top: 1px solid var(--border);
+  padding: 28px 0 8px;
+  border-top: 2px solid var(--text);
   max-width: 760px;
 }
 .group-head h2 {
-  font-size: 26px;
-  letter-spacing: -0.02em;
+  font-size: 24px;
+  letter-spacing: -0.015em;
   font-weight: 700;
 }
 .group-desc {
@@ -793,7 +797,7 @@ html.kagger-page body {
 .chip {
   font-size: 0.86em;
   padding: 1.5px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--bg-inset);
   border: 1px solid var(--border);
   color: var(--text);
@@ -849,7 +853,7 @@ html.kagger-page body {
   font-size: 22px;
   line-height: 1.3;
   letter-spacing: -0.015em;
-  font-weight: 680;
+  font-weight: 700;
 }
 .op-title a {
   color: inherit;
@@ -875,15 +879,17 @@ html.kagger-page body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  color: var(--text);
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border-strong);
+  font: 600 11.5px/1.6 var(--mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-2);
 }
 .block-aside {
   margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
   font: 500 12px var(--mono);
   color: var(--text-3);
 }
@@ -966,19 +972,17 @@ html.kagger-page body {
 .expander {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 10px;
-  padding: 3px 10px 3px 6px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 500;
+  gap: 3px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
 }
 .expander:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
+  text-decoration: underline;
 }
 .expander svg {
   transition: transform 0.15s;
@@ -1006,23 +1010,24 @@ html.kagger-page body {
 .variant-tabs {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 8px;
-  background: var(--bg-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 .variant-tab {
   border: 0;
-  background: none;
-  padding: 3px 10px;
-  border-radius: 6px;
+  border-radius: 0;
+  background: var(--bg);
+  padding: 4px 11px;
   font: 500 12.5px var(--mono);
   color: var(--text-2);
 }
+.variant-tab + .variant-tab {
+  border-left: 1px solid var(--border-strong);
+}
 .variant-tab.is-active {
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  background: var(--text);
+  color: var(--bg);
 }
 
 .kagger .type-link {
@@ -1184,14 +1189,13 @@ html.kagger-page body {
 }
 
 .console {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg);
   flex: none;
 }
 .console.is-open {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow);
+  border-color: var(--text);
 }
 .console-bar {
   display: flex;
@@ -1321,7 +1325,7 @@ html.kagger-page body {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 8px 0 6px;
   background: var(--code-head);
   border-bottom: 1px solid var(--code-border);
@@ -1398,20 +1402,20 @@ html.kagger-page body {
 .tab {
   border: 0;
   background: none;
-  padding: 5px 9px;
-  border-radius: 6px;
+  padding: 0 9px;
+  height: 40px;
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--code-dim);
   white-space: nowrap;
+  box-shadow: inset 0 -2px 0 transparent;
 }
 .tab:hover {
   color: var(--code-text);
 }
 .tab.is-active {
-  background: var(--code-active-bg);
   color: var(--code-active-text);
-  box-shadow: var(--code-active-shadow);
+  box-shadow: inset 0 -2px 0 var(--accent-text);
 }
 .tab .status-text {
   color: var(--s);
@@ -1484,14 +1488,14 @@ html.kagger-page body {
 .live-binary img {
   max-width: 100%;
   max-height: 320px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   /* A checkerboard shows through transparent images. */
   background: repeating-conic-gradient(var(--code-check-a) 0% 25%, var(--code-check-b) 0% 50%) 0 0 / 16px 16px;
 }
 .kagger .live-download {
   padding: 5px 12px;
   border: 1px solid var(--code-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--code-text);
   font-weight: 550;
 }
@@ -1551,9 +1555,8 @@ html.kagger-page body {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgb(12 12 24 / 0.45);
-  backdrop-filter: blur(3px);
-  animation: fade 0.12s ease-out;
+  background: rgb(20 18 12 / 0.55);
+  animation: fade 0.1s ease-out;
 }
 .overlay-top {
   place-items: start center;
@@ -1571,8 +1574,8 @@ html.kagger-page body {
   max-height: min(720px, 100%);
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
@@ -1846,7 +1849,7 @@ html.kagger-page body {
   width: 100%;
   padding: 9px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: none;
   text-align: left;
 }
@@ -1891,8 +1894,8 @@ html.kagger-page body {
   letter-spacing: 0.02em;
 }
 .kagger .palette mark {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: inherit;
+  background: color-mix(in srgb, var(--warn) 24%, transparent);
+  color: var(--text);
   border-radius: 2px;
 }
 .palette-kind {
