@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_RULES, checkLintConfig, lintSpec, summarize, type LintConfig } from '../src/lib/lint';
+import { locate } from '../src/lib/locate';
 import { parseSpec } from '../src/lib/openapi';
 
 const rules = (doc: unknown) => lintSpec(doc).issues.map((i) => `${i.severity}:${i.rule}`);
@@ -133,5 +134,42 @@ describe('lint config', () => {
     const source = readFileSync(new URL('../src/lib/lint.ts', import.meta.url), 'utf8');
     const used = new Set([...source.matchAll(/add\('(?:error|warning|info)', '([a-z-]+)'/g)].map((m) => m[1]));
     expect([...used].sort()).toEqual(Object.keys(BUILT_IN_RULES).sort());
+  });
+});
+
+describe('locate', () => {
+  const yaml = `openapi: 3.0.3
+info:
+  title: Shop
+paths:
+  /orders/{id}:
+    get:
+      summary: One
+    delete:
+      responses:
+        '204': { description: gone }
+components:
+  schemas:
+    Order:
+      type: object
+`;
+  it('finds a key in YAML, and the nearest parent when the key is missing', () => {
+    expect(locate(yaml, ['paths', '/orders/{id}', 'delete'])).toEqual({ line: 8, column: 5, endColumn: 11 });
+    expect(locate(yaml, ['paths', '/orders/{id}', 'delete', 'responses', '204'])?.line).toBe(10);
+    expect(locate(yaml, ['components', 'schemas', 'Order', 'properties', 'id'])?.line).toBe(13);
+    expect(locate(yaml, ['servers'])).toEqual({ line: 1, column: 1, endColumn: 2 });
+  });
+
+  it('finds keys in JSON and in Swagger 2.0 documents', () => {
+    const json = JSON.stringify({ swagger: '2.0', info: { title: 'Old' }, paths: { '/a': { get: {} } }, definitions: { Pet: { type: 'object' } } }, null, 2);
+    expect(locate(json, ['paths', '/a', 'get'])?.line).toBe(8);
+    expect(locate(json, ['components', 'schemas', 'Pet'])?.line).toBe(12);
+  });
+
+  it('gives every finding a pointer that resolves', () => {
+    const report = lintSpec(parseSpec(yaml));
+    expect(report.issues.find((i) => i.rule === 'responses')!.pointer).toEqual(['paths', '/orders/{id}', 'get']);
+    expect(locate(yaml, report.issues.find((i) => i.rule === 'schema-unused')!.pointer)?.line).toBe(13);
+    expect(report.issues.every((i) => Array.isArray(i.pointer))).toBe(true);
   });
 });

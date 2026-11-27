@@ -10,5 +10,6 @@ export { BUILT_IN_RULES, checkLintConfig, lintSpec, summarize, type CustomRule, 
 export { importFromText, type SavedRequest } from './lib/collection';
 export { runCollection, type RunReport, type StepResult } from './lib/runner';
 export { verifyServer, type VerifyReport, type VerifyResult } from './lib/verify';
+export { locate, type Position } from './lib/locate';
 export { mockResponse, type MockRequest, type MockResponse } from './lib/mock';
 export { buildModel, parseSpec, parseText, type ApiModel, type Operation } from './lib/openapi';

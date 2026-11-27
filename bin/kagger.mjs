@@ -171,7 +171,7 @@ async function loadDocument(location) {
   }
   const { documents, problems } = await bundleExternalRefs(document, base, { fetchText: readText, parse: parseText });
   for (const problem of problems) console.warn(`warning: ${problem}`);
-  return { title: document.info?.title || 'API', document, externalDocuments: documents.length };
+  return { title: document.info?.title || 'API', document, text, externalDocuments: documents.length };
 }
 
 function mountOptions(values) {
@@ -386,14 +386,16 @@ async function lint(specLocation, values) {
   if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
   const core = await loadCore();
   const config = await loadLintConfig(core, values);
-  const { document } = await loadDocument(specLocation);
+  const { document, text } = await loadDocument(specLocation);
   // parseSpec also converts Swagger 2.0, so every format is linted the same way.
   const report = core.lintSpec(core.parseSpec(JSON.stringify(document)), undefined, config);
+  // Say where in the file each finding is, so an editor or a CI annotation can point at it.
+  for (const issue of report.issues) issue.line = core.locate(text, issue.pointer)?.line;
 
   if (values.format === 'json') console.log(JSON.stringify(report, null, 2));
   else {
     const mark = { error: 'error  ', warning: 'warning', info: 'info   ' };
-    for (const issue of report.issues) console.log(`${mark[issue.severity]}  ${issue.where}\n         ${issue.message}  [${issue.rule}]`);
+    for (const issue of report.issues) console.log(`${mark[issue.severity]}  ${issue.where}${issue.line ? `  (line ${issue.line})` : ''}\n         ${issue.message}  [${issue.rule}]`);
     console.log(`${report.issues.length ? '\n' : ''}${basename(specLocation)}: ${core.summarize(report.counts)}`);
   }
   const failing = failOn === 'never' ? [] : LEVELS.slice(0, LEVELS.indexOf(failOn) + 1);

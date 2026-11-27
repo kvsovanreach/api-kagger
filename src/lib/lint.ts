@@ -21,6 +21,8 @@ export interface LintIssue {
   where: string;
   /** Section of the rendered page to jump to, when there is one. */
   sectionId?: string;
+  /** Keys leading to the thing in the document, e.g. `['paths', '/pets', 'get']`. See `locate`. */
+  pointer: string[];
 }
 
 export interface LintReport {
@@ -193,19 +195,23 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
   const ignoredEverywhere = rawDoc?.[IGNORE];
   /** `x-kagger-lint-ignore` of the thing being checked right now. */
   let ignoredHere: unknown;
+  /** Where in the document the thing being checked right now lives. */
+  let here: string[] = ['info'];
   const ignored = (rule: string) => [ignoredEverywhere, ignoredHere].some((mark) => mark === true || (Array.isArray(mark) && mark.includes(rule)));
   const add = (severity: Severity, rule: string, where: string, message: string, sectionId?: string) => {
     const at = level(rule, severity);
-    if (at && !ignored(rule)) issues.push({ severity: at, rule, where, message, sectionId });
+    if (at && !ignored(rule)) issues.push({ severity: at, rule, where, message, sectionId, pointer: here });
   };
 
   // ── The document as a whole ──
   if (blank(rawDoc?.info?.title)) add('error', 'info-title', 'info', 'The API has no title.', 'intro');
   if (blank(rawDoc?.info?.version)) add('warning', 'info-version', 'info', 'The API has no version.', 'intro');
   if (blank(rawDoc?.info?.description)) add('warning', 'info-description', 'info', 'The API has no description, so the reference opens without an introduction.', 'intro');
+  here = ['servers'];
   if (!Array.isArray(rawDoc?.servers) || !rawDoc.servers.length) {
     add('warning', 'servers', 'servers', 'No servers are listed, so requests from the console go to the docs page\'s own origin.', 'intro');
   }
+  here = ['paths'];
   if (!model.operations.length) add('error', 'no-operations', 'paths', 'The spec defines no endpoints.');
 
   const declaredTags = new Set((Array.isArray(rawDoc?.tags) ? rawDoc.tags : []).map((t: any) => t?.name));
@@ -219,6 +225,7 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
     const section = `op-${op.id}`;
     const raw = op.kind === 'webhook' ? rawDoc?.webhooks?.[op.path]?.[op.method] : rawDoc?.paths?.[op.path]?.[op.method];
     ignoredHere = raw?.[IGNORE];
+    here = [op.kind === 'webhook' ? 'webhooks' : 'paths', op.path, op.method];
 
     if (blank(op.summary)) add('warning', 'operation-summary', where, 'No summary. The sidebar and search fall back to the raw path.', section);
     if (blank(op.description)) add('info', 'operation-description', where, 'No description.', section);
@@ -272,6 +279,7 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
     }
   }
   ignoredHere = undefined;
+  here = ['tags'];
   for (const tag of undeclaredTags) add('info', 'tag-declared', `tag ${tag}`, 'Used by endpoints but not declared under "tags", so it has no description and no fixed position.', undefined);
 
   // ── Schemas ──
@@ -280,6 +288,7 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
     const where = `schema ${entry.name}`;
     const section = `schema-${entry.slug}`;
     ignoredHere = entry.schema?.[IGNORE];
+    here = ['components', 'schemas', entry.name];
     const uses = text.split(`"#/components/schemas/${entry.name}"`).length - 1;
     if (!uses) add('info', 'schema-unused', where, 'Defined but never referenced.', section);
     const properties = Object.entries<any>(entry.schema.properties ?? {});
@@ -295,6 +304,7 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
     }
   }
   ignoredHere = undefined;
+  here = ['components', 'securitySchemes'];
   if (!model.securitySchemes.length && model.operations.some((o) => o.kind === 'operation')) {
     add('info', 'security-schemes', 'security', 'No security schemes are defined. If the API needs credentials, the console cannot offer to send them.');
   }
@@ -307,22 +317,23 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
     const pathFilter = rule.when?.path !== undefined ? new RegExp(rule.when.path) : null;
     const applies = (op: Operation) =>
       (!methods.length || methods.includes(op.method)) && (!tags.length || op.tags.some((tag) => tags.includes(tag))) && (!pathFilter || pathFilter.test(op.path));
-    const check = (subject: any, fallbackField: string, where: string, sectionId?: string, ignore?: unknown) => {
+    const check = (subject: any, fallbackField: string, where: string, pointer: string[], sectionId?: string, ignore?: unknown) => {
       const field = rule.field ?? fallbackField;
       const problem = failure(rule, dig(subject, field), field);
       if (!problem) return;
       ignoredHere = ignore;
+      here = pointer;
       const value = dig(subject, field);
       const message = rule.message?.replace(/\{field\}/g, field).replace(/\{value\}/g, value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value));
       add(rule.severity ?? 'warning', rule.id, where, message ?? problem, sectionId);
     };
 
-    if (rule.target === 'info') check(rawDoc?.info ?? {}, 'title', 'info', 'intro');
-    if (rule.target === 'tag') for (const tag of Array.isArray(rawDoc?.tags) ? rawDoc.tags : []) check(tag, 'name', `tag ${tag?.name}`);
+    if (rule.target === 'info') check(rawDoc?.info ?? {}, 'title', 'info', ['info'], 'intro');
+    if (rule.target === 'tag') for (const [index, tag] of (Array.isArray(rawDoc?.tags) ? rawDoc.tags : []).entries()) check(tag, 'name', `tag ${tag?.name}`, ['tags', String(index)]);
     if (rule.target === 'path') {
       for (const path of Object.keys(rawDoc?.paths ?? {})) {
         if (pathFilter && !pathFilter.test(path)) continue;
-        check({ path, ...rawDoc.paths[path] }, 'path', path, undefined, rawDoc.paths[path]?.[IGNORE]);
+        check({ path, ...rawDoc.paths[path] }, 'path', path, ['paths', path], undefined, rawDoc.paths[path]?.[IGNORE]);
       }
     }
     if (['operation', 'parameter', 'response'].includes(rule.target)) {
@@ -331,23 +342,24 @@ export function lintSpec(rawDoc: any, model: ApiModel = buildModel(rawDoc, 'http
         const raw = rawDoc?.paths?.[op.path]?.[op.method] ?? {};
         const where = label(op);
         const section = `op-${op.id}`;
-        if (rule.target === 'operation') check({ ...raw, method: op.method, path: op.path }, 'operationId', where, section, raw[IGNORE]);
+        const at = ['paths', op.path, op.method];
+        if (rule.target === 'operation') check({ ...raw, method: op.method, path: op.path }, 'operationId', where, at, section, raw[IGNORE]);
         if (rule.target === 'parameter') {
           for (const p of op.parameters) {
             if (places.length && !places.includes(p.in)) continue;
-            check(p, 'name', `${where}, parameter "${p.name}"`, section, raw[IGNORE]);
+            check(p, 'name', `${where}, parameter "${p.name}"`, at, section, raw[IGNORE]);
           }
         }
-        if (rule.target === 'response') for (const r of op.responses) check(r, 'description', `${where}, response ${r.status}`, section, raw[IGNORE]);
+        if (rule.target === 'response') for (const r of op.responses) check(r, 'description', `${where}, response ${r.status}`, [...at, 'responses', r.status], section, raw[IGNORE]);
       }
     }
     if (rule.target === 'schema' || rule.target === 'property') {
       for (const entry of model.schemas) {
         const section = `schema-${entry.slug}`;
-        if (rule.target === 'schema') check({ ...entry.schema, name: entry.name }, 'name', `schema ${entry.name}`, section, entry.schema?.[IGNORE]);
+        if (rule.target === 'schema') check({ ...entry.schema, name: entry.name }, 'name', `schema ${entry.name}`, ['components', 'schemas', entry.name], section, entry.schema?.[IGNORE]);
         else {
           for (const [name, property] of Object.entries<any>(entry.schema?.properties ?? {})) {
-            check({ ...property, name }, 'name', `schema ${entry.name}.${name}`, section, entry.schema?.[IGNORE]);
+            check({ ...property, name }, 'name', `schema ${entry.name}.${name}`, ['components', 'schemas', entry.name, 'properties', name], section, entry.schema?.[IGNORE]);
           }
         }
       }
