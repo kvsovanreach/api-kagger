@@ -53,6 +53,8 @@ const describe = (value: unknown) => {
 class Collector {
   issues: Issue[] = [];
   count = 0;
+  /** A request body may omit read-only properties; a response may omit write-only ones. */
+  constructor(readonly direction: 'request' | 'response' = 'response') {}
   add(path: string, message: string) {
     this.count++;
     if (this.issues.length < MAX_ISSUES) this.issues.push({ path, message });
@@ -65,8 +67,8 @@ function matchesType(value: unknown, type: string): boolean {
 }
 
 /** Number of issues `schema` would raise for `value`, without recording them. */
-function probe(value: unknown, schema: Schema, depth: number): number {
-  const scratch = new Collector();
+function probe(value: unknown, schema: Schema, depth: number, direction: Collector['direction']): number {
+  const scratch = new Collector(direction);
   check(value, schema, '', scratch, depth);
   return scratch.count;
 }
@@ -81,7 +83,7 @@ function check(value: unknown, schema: Schema | undefined, path: string, out: Co
   for (const key of ['anyOf', 'oneOf'] as const) {
     const variants: Schema[] | undefined = Array.isArray(schema[key]) ? schema[key] : undefined;
     if (!variants?.length) continue;
-    const scores = variants.map((v) => probe(value, v, depth + 1));
+    const scores = variants.map((v) => probe(value, v, depth + 1, out.direction));
     const passing = scores.filter((n) => n === 0).length;
     if (passing === 0) {
       // Report against the closest variant, which is usually the intended one.
@@ -150,7 +152,8 @@ function check(value: unknown, schema: Schema | undefined, path: string, out: Co
     const at = (key: string) => (path ? `${path}.${key}` : key);
     for (const key of Array.isArray(schema.required) ? (schema.required as string[]) : []) {
       // A write-only property is never sent back, even when required on the way in.
-      if (!(key in object) && !properties[key]?.writeOnly) out.add(at(key), 'is required but missing');
+      const exempt = out.direction === 'response' ? properties[key]?.writeOnly : properties[key]?.readOnly;
+      if (!(key in object) && !exempt) out.add(at(key), 'is required but missing');
     }
     for (const [key, child] of Object.entries(object)) {
       if (properties[key]) check(child, properties[key], at(key), out, depth + 1);
@@ -163,8 +166,12 @@ function check(value: unknown, schema: Schema | undefined, path: string, out: Co
 }
 
 /** Validates a parsed JSON value against a (dereferenced) schema. */
-export function validateSchema(value: unknown, schema: Schema | undefined): { issues: Issue[]; total: number } {
-  const out = new Collector();
+export function validateSchema(
+  value: unknown,
+  schema: Schema | undefined,
+  direction: 'request' | 'response' = 'response',
+): { issues: Issue[]; total: number } {
+  const out = new Collector(direction);
   check(value, schema, '', out, 0);
   return { issues: out.issues, total: out.count };
 }

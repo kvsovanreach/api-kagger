@@ -82,6 +82,8 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
 - Send requests from the page, with forms for parameters, JSON, form and file bodies.
 - Its own controls instead of the browser's: selects you can type to search, a file picker with
   drag and drop, and a calendar for `date` and `date-time` fields.
+- A JSON body editor with syntax highlighting, a live check against the schema, and property-name
+  completion (as you type a name, or <kbd>Ctrl Space</kbd>).
 - [Asks before anything that cannot be undone](#confirmation-prompts), such as sending a DELETE.
 - Image previews and downloads for binary responses.
 - Response validation: each live response is checked against the documented status, content type

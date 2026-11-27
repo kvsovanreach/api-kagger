@@ -150,6 +150,26 @@ check('date-time fields get an ISO timestamp', /^\d{4}-\d{2}-\d{2}T14:05:00Z$/.t
 await page.click('#op-uploadcampsitephoto .file-clear');
 check('a chosen file can be removed', (await page.locator('#op-uploadcampsitephoto .file-list').count()) === 0 && (await page.textContent('#op-uploadcampsitephoto .code-card .code-body')).includes('photo=@file'));
 
+// JSON body editor: highlighting, live validation and property-name completion.
+check('the JSON editor highlights the body', (await page.locator('#op-createreservation .json-editor-highlight .tk-key').count()) > 5 && (await page.textContent('#op-createreservation .json-editor-status')).includes('fits the documented schema'));
+await page.fill('#createreservation-body', '{\n  "campsite_id": "cs_pine_ridge",\n  "guests": "three"\n}');
+const editorStatus = await page.textContent('#op-createreservation .json-editor-status');
+check('the body is checked against the schema while typing', editorStatus.includes('guests expected integer, got string') && editorStatus.includes('check_in is required but missing'), editorStatus);
+await page.fill('#createreservation-body', '{\n  "campsite_id": "cs_pine_ridge",\n  "guests": 2,\n}');
+check('invalid JSON is located', (await page.textContent('#op-createreservation .json-editor-status')).includes('unexpected "}" at line 4, column 1'));
+await page.fill('#createreservation-body', '{\n  "campsite_id": "cs_pine_ridge",\n  "check_in": "2026-07-03",\n  "check_out": "2026-07-06",\n  "guests": 2\n}');
+await page.focus('#createreservation-body');
+await page.evaluate(() => { const el = document.querySelector('#createreservation-body'); const at = el.value.lastIndexOf('2') + 1; el.setSelectionRange(at, at); });
+await page.keyboard.type(',');
+await page.keyboard.press('Enter');
+await page.keyboard.type('"no');
+await page.waitForSelector('#op-createreservation .json-suggest');
+check('property names are suggested from the schema', (await page.locator('#op-createreservation .json-suggest code').first().textContent()) === 'notes');
+await page.keyboard.press('Enter');
+await page.keyboard.type('late');
+check('accepting a suggestion completes the property', (await page.inputValue('#createreservation-body')).includes('  "guests": 2,\n  "notes": "late"\n}') && (await page.textContent('#op-createreservation .json-editor-status')).includes('fits the documented schema'), JSON.stringify(await page.inputValue('#createreservation-body')));
+await shot(page, '3f-editor');
+
 // Request chaining: save a value from one response and use it in another request.
 await page.click('[data-testid="capture-open-createreservation"]');
 await pick('[data-testid="capture-path-createreservation"]', 'id');

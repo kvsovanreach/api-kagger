@@ -30,6 +30,7 @@ import {
 } from '../lib/storage';
 import { CodeCard, CopyLinkButton, CopyTextButton, Tabs } from './CodeBlock';
 import { CaptureForm } from './Capture';
+import { JsonEditor } from './JsonEditor';
 import { confirmAction } from './Confirm';
 import { DatePicker, FilePicker, Select } from './Controls';
 import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
@@ -679,6 +680,13 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       name="the request body"
                       files={values.bodyFile ? [values.bodyFile] : []}
                       onChange={(files) => change((v) => ({ ...v, bodyFile: files[0] ?? null }))}
+                    />
+                  ) : /json/i.test(values.contentType ?? '') ? (
+                    <JsonEditor
+                      id={`${op.id}-body`}
+                      value={values.body}
+                      schema={bodyMedia?.schema}
+                      onChange={(text) => change((v) => ({ ...v, body: text }))}
                     />
                   ) : (
                     <textarea

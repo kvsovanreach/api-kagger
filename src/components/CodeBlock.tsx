@@ -4,7 +4,7 @@ import { CheckIcon, CopyIcon, LinkIcon } from './Icons';
 
 const JSON_TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
 
-function highlightJson(code: string): ReactNode[] {
+export function highlightJson(code: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let key = 0;
