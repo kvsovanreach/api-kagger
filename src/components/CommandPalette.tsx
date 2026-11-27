@@ -1,64 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Operation } from '../lib/openapi';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { searchIndex, type SearchItem } from '../lib/search';
 import { SearchIcon } from './Icons';
 import { PathText } from './OperationView';
 
 interface Props {
-  operations: Operation[];
+  index: SearchItem[];
   onSelect: (sectionId: string) => void;
   onClose: () => void;
 }
 
-/** Ranks by where the words hit: summary first, then path, then description. */
-function search(operations: Operation[], query: string): Operation[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return operations.slice(0, 50);
-  const scored: { op: Operation; score: number }[] = [];
-  for (const op of operations) {
-    const summary = (op.summary ?? '').toLowerCase();
-    const path = `${op.method} ${op.path} ${op.operationId ?? ''}`.toLowerCase();
-    const rest = `${op.tags.join(' ')} ${op.description ?? ''}`.toLowerCase();
-    let score = 0;
-    let matchedAll = true;
-    for (const w of words) {
-      if (summary.includes(w)) score += summary.startsWith(w) ? 4 : 3;
-      else if (path.includes(w)) score += 2;
-      else if (rest.includes(w)) score += 1;
-      else {
-        matchedAll = false;
-        break;
-      }
-    }
-    if (matchedAll) scored.push({ op, score });
-  }
-  return scored
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 50)
-    .map((s) => s.op);
+/** Wraps each occurrence of the query words in <mark>. */
+function highlight(text: string, words: string[]): ReactNode {
+  if (!words.length) return text;
+  const pattern = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return text.split(pattern).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
 }
 
-export function CommandPalette({ operations, onSelect, onClose }: Props) {
+export function CommandPalette({ index, onSelect, onClose }: Props) {
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
+  const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
-  const results = useMemo(() => search(operations, query), [operations, query]);
+  const results = useMemo(() => searchIndex(index, query), [index, query]);
+  const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
 
-  useEffect(() => setIndex(0), [query]);
+  useEffect(() => setActive(0), [query]);
   useEffect(() => {
-    listRef.current?.children[index]?.scrollIntoView({ block: 'nearest' });
-  }, [index]);
+    listRef.current?.children[active]?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose();
     else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setIndex((i) => Math.min(i + 1, results.length - 1));
+      setActive((i) => Math.min(i + 1, results.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setIndex((i) => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter' && results[index]) {
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter' && results[active]) {
       e.preventDefault();
-      onSelect(`op-${results[index].id}`);
+      onSelect(results[active].item.sectionId);
     }
   };
 
@@ -68,7 +48,7 @@ export function CommandPalette({ operations, onSelect, onClose }: Props) {
         className="palette"
         role="dialog"
         aria-modal="true"
-        aria-label="Search endpoints"
+        aria-label="Search the reference"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
@@ -77,8 +57,8 @@ export function CommandPalette({ operations, onSelect, onClose }: Props) {
           <input
             autoFocus
             type="text"
-            placeholder="Search endpoints by name, path or method"
-            aria-label="Search endpoints"
+            placeholder="Search endpoints, parameters, fields and schemas"
+            aria-label="Search the reference"
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -86,27 +66,38 @@ export function CommandPalette({ operations, onSelect, onClose }: Props) {
           <kbd>Esc</kbd>
         </div>
         <div className="palette-list" ref={listRef} role="listbox">
-          {results.map((op, i) => (
+          {results.map(({ item, context }, i) => (
             <button
-              key={op.id}
+              key={item.sectionId}
               type="button"
               role="option"
-              aria-selected={i === index}
-              className={`palette-item ${i === index ? 'is-active' : ''}`}
-              onMouseMove={() => setIndex(i)}
-              onClick={() => onSelect(`op-${op.id}`)}
+              aria-selected={i === active}
+              className={`palette-item ${i === active ? 'is-active' : ''}`}
+              onMouseMove={() => setActive(i)}
+              onClick={() => onSelect(item.sectionId)}
             >
-              <span className={`method m-${op.method}`}>{op.method}</span>
+              {item.kind === 'operation' ? (
+                <span className={`method m-${item.method}`}>{item.method}</span>
+              ) : (
+                <span className="method palette-kind">{'{ }'}</span>
+              )}
               <span className="palette-main">
-                <span className="palette-title">{op.summary || op.operationId || op.path}</span>
-                <code className="palette-path">
-                  <PathText path={op.path} />
-                </code>
+                <span className="palette-title">{highlight(item.title, words)}</span>
+                {context ? (
+                  <span className="palette-context">
+                    <span className="palette-context-label">{context.label}</span>
+                    {highlight(context.excerpt, words)}
+                  </span>
+                ) : (
+                  <code className="palette-path">
+                    {item.kind === 'operation' ? <PathText path={item.subtitle} /> : item.subtitle}
+                  </code>
+                )}
               </span>
-              <span className="palette-tag">{op.tags[0]}</span>
+              <span className="palette-tag">{item.group}</span>
             </button>
           ))}
-          {!results.length && <p className="palette-empty">No endpoints match “{query}”.</p>}
+          {!results.length && <p className="palette-empty">Nothing matches “{query}”.</p>}
         </div>
       </div>
     </div>

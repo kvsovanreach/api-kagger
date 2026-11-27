@@ -10,6 +10,7 @@ import { Sidebar } from './components/Sidebar';
 import { fetchSpec, loadModel, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
+import { buildSearchIndex } from './lib/search';
 import {
   addToHistory,
   loadEnvironments,
@@ -368,6 +369,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     () => new Map(showSchemas ? model?.schemas.map((s) => [s.name, `schema-${s.slug}`] as const) : []),
     [model, showSchemas],
   );
+  const searchItems = useMemo(() => (model ? buildSearchIndex(model, showSchemas) : []), [model, showSchemas]);
   const lazy = (model?.operations.length ?? 0) > LAZY_THRESHOLD;
   const eagerIds = useMemo(
     () => new Set(model?.groups.flatMap((g) => g.operations).slice(0, EAGER_SECTIONS).map((op) => op.id)),
@@ -392,7 +394,7 @@ export default function App({ options }: { options: KaggerOptions }) {
 
         <button type="button" className="search-trigger" onClick={() => setDialog('search')} disabled={!model}>
           <SearchIcon />
-          <span>Search endpoints</span>
+          <span>Search</span>
           <kbd>{IS_MAC ? '⌘K' : 'Ctrl K'}</kbd>
         </button>
 
@@ -546,7 +548,7 @@ export default function App({ options }: { options: KaggerOptions }) {
       </SchemaLinks.Provider>
 
       {dialog === 'search' && model && (
-        <CommandPalette operations={model.operations} onSelect={navigate} onClose={closeDialog} />
+        <CommandPalette index={searchItems} onSelect={navigate} onClose={closeDialog} />
       )}
       {dialog === 'auth' && model && (
         <AuthDialog

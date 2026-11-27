@@ -1735,6 +1735,32 @@ html.kagger-page body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.palette-context {
+  font-size: 12.5px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-context-label {
+  margin-right: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--bg-inset);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.kagger .palette mark {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+.palette-kind {
+  letter-spacing: 0;
+  text-transform: none;
+}
 .palette-tag {
   font-size: 12px;
   color: var(--text-3);

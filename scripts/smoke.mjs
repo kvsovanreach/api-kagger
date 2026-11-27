@@ -182,9 +182,16 @@ await page.locator('#op-listcampsites .code-card .tab', { hasText: 'cURL' }).cli
 
 // Search palette.
 await page.keyboard.press('ControlOrMeta+k');
-await page.fill('.palette input', 'cancel');
-check('search finds an endpoint', (await page.locator('.palette-item').count()) === 1);
+await page.fill('.palette input', 'purchase_order');
+const fieldHits = await page.locator('.palette-item').allTextContents();
+check('search finds fields inside bodies and schemas', fieldHits.some((t) => t.includes('InvoicePayment') && t.includes('field')) && fieldHits.some((t) => t.includes('Create a reservation')), fieldHits.join(' | '));
+check('search highlights the match', (await page.locator('.palette-item mark').first().textContent()) === 'purchase_order');
+await page.fill('.palette input', 'settles');
+check('search finds words in descriptions', (await page.textContent('.palette-item .palette-context')).includes('once payment settles'));
+await page.waitForTimeout(300); // let the dialog finish fading in before the screenshot
 await shot(page, '4-search');
+await page.fill('.palette input', 'cancel');
+check('search ranks the endpoint with a matching title first', (await page.locator('.palette-item .palette-title').first().textContent()) === 'Cancel a reservation');
 await page.keyboard.press('Enter');
 await page.waitForFunction(() => location.hash === '#op-cancelreservation');
 check('search jumps to the endpoint', true);
