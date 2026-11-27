@@ -189,8 +189,9 @@ export default function App({ options }: { options: KaggerOptions }) {
 
   const openSpec = (next: SpecSource) => {
     const params = new URLSearchParams(location.search);
-    if (next.kind === 'url' && next.url !== sampleUrl) params.set('url', next.url);
-    else params.delete('url');
+    params.delete('url');
+    if (next.kind === 'url' && next.url !== sampleUrl) params.set('spec', next.url);
+    else params.delete('spec');
     const query = params.toString();
     history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
     setSource(next);
@@ -300,7 +301,7 @@ export default function App({ options }: { options: KaggerOptions }) {
             <section className="intro" id="intro" data-section="intro">
               <div className="intro-eyebrow">
                 {model.version && <span className="badge badge-accent">v{model.version.replace(/^v/i, '')}</span>}
-                <span className="badge">OpenAPI {model.specVersion}</span>
+                <span className="badge">{model.specVersion}</span>
                 <span className="badge">
                   {model.operations.length} {model.operations.length === 1 ? 'endpoint' : 'endpoints'}
                 </span>

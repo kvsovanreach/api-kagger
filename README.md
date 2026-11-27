@@ -124,6 +124,7 @@ publishes it, and is configured through `kagger.*` properties. See
 npm install
 npm run dev          # standalone app with a sample spec and a mock API
 npm run build        # dist/app (standalone), dist/lib (embeddable), dist/types
+npm test             # unit tests
 npm run smoke        # browser test against the dev server (needs Chrome)
 npm run smoke:embed  # browser test of the embeddable bundle
 npm run test:adapters  # Node adapter tests (after a build)
@@ -132,4 +133,5 @@ npm run test:cli     # command-line tests (after a build, needs Chrome)
 
 ## Status
 
-Kagger reads OpenAPI 3.x. The package is not published to npm yet; build it from this repository.
+Kagger reads OpenAPI 3.x and Swagger 2.0 (converted on load). The package is not published to npm
+yet; build it from this repository.

@@ -1,0 +1,114 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Library API", "version": "2.1.0", "description": "Borrow and return books." },
+  "host": "library.example",
+  "basePath": "/api/",
+  "schemes": ["https", "http"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "tags": [{ "name": "Books", "description": "The catalogue." }],
+  "securityDefinitions": {
+    "basicAuth": { "type": "basic" },
+    "key": { "type": "apiKey", "name": "X-Key", "in": "header" },
+    "oauth": {
+      "type": "oauth2",
+      "flow": "accessCode",
+      "authorizationUrl": "https://library.example/oauth/authorize",
+      "tokenUrl": "https://library.example/oauth/token",
+      "scopes": { "books:read": "Read books" }
+    }
+  },
+  "security": [{ "key": [] }],
+  "parameters": {
+    "Limit": { "name": "limit", "in": "query", "type": "integer", "default": 20, "maximum": 100 },
+    "BookBody": { "name": "book", "in": "body", "required": true, "schema": { "$ref": "#/definitions/Book" } }
+  },
+  "responses": {
+    "NotFound": { "description": "No such book.", "schema": { "$ref": "#/definitions/Error" } }
+  },
+  "paths": {
+    "/books": {
+      "get": {
+        "tags": ["Books"],
+        "operationId": "listBooks",
+        "summary": "List books",
+        "parameters": [
+          { "$ref": "#/parameters/Limit" },
+          { "name": "genre", "in": "query", "type": "array", "items": { "type": "string" }, "collectionFormat": "multi" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Books.",
+            "schema": { "type": "array", "items": { "$ref": "#/definitions/Book" } },
+            "examples": { "application/json": [{ "id": 1, "title": "Dune" }] },
+            "headers": { "X-Total": { "type": "integer", "description": "Total count." } }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Books"],
+        "operationId": "addBook",
+        "summary": "Add a book",
+        "consumes": ["application/json", "application/xml"],
+        "parameters": [{ "$ref": "#/parameters/BookBody" }],
+        "responses": { "201": { "description": "Created.", "schema": { "$ref": "#/definitions/Book" } } }
+      }
+    },
+    "/books/{bookId}": {
+      "parameters": [{ "name": "bookId", "in": "path", "required": true, "type": "integer", "format": "int64" }],
+      "get": {
+        "tags": ["Books"],
+        "operationId": "getBook",
+        "summary": "Get a book",
+        "security": [],
+        "responses": {
+          "200": { "description": "The book.", "schema": { "$ref": "#/definitions/Book" } },
+          "404": { "$ref": "#/responses/NotFound" }
+        }
+      }
+    },
+    "/books/{bookId}/cover": {
+      "post": {
+        "tags": ["Books"],
+        "operationId": "uploadCover",
+        "summary": "Upload a cover",
+        "consumes": ["multipart/form-data"],
+        "parameters": [
+          { "name": "bookId", "in": "path", "required": true, "type": "integer" },
+          { "name": "caption", "in": "formData", "type": "string", "description": "Alt text." },
+          { "name": "image", "in": "formData", "type": "file", "required": true }
+        ],
+        "responses": { "204": { "description": "Stored." } }
+      }
+    },
+    "/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Log in",
+        "consumes": ["application/x-www-form-urlencoded"],
+        "parameters": [
+          { "name": "username", "in": "formData", "type": "string", "required": true },
+          { "name": "password", "in": "formData", "type": "string", "required": true }
+        ],
+        "responses": { "200": { "description": "A session.", "schema": { "type": "file" } } }
+      }
+    }
+  },
+  "definitions": {
+    "Book": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "integer", "format": "int64" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string", "x-nullable": true },
+        "author": { "$ref": "#/definitions/Author" }
+      }
+    },
+    "Author": {
+      "type": "object",
+      "properties": { "name": { "type": "string" }, "books": { "type": "array", "items": { "$ref": "#/definitions/Book" } } }
+    },
+    "Error": { "type": "object", "properties": { "message": { "type": "string" } } }
+  }
+}

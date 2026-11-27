@@ -1,4 +1,5 @@
 import YAML from 'yaml';
+import { convertSwagger2 } from './swagger2';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Schema = Record<string, any>;
@@ -104,12 +105,13 @@ export function parseSpec(text: string): any {
     throw new Error('This does not look like an OpenAPI document.');
   }
   if (doc.swagger) {
-    throw new Error(
-      `This is a Swagger ${doc.swagger} document. Kagger reads OpenAPI 3.x for now; convert it first (for example with swagger2openapi).`,
-    );
+    if (!String(doc.swagger).startsWith('2')) {
+      throw new Error(`Swagger ${doc.swagger} documents are not supported. Kagger reads Swagger 2.0 and OpenAPI 3.x.`);
+    }
+    return convertSwagger2(doc);
   }
   if (typeof doc.openapi !== 'string') {
-    throw new Error('Missing the "openapi" version field, so this does not look like an OpenAPI 3 document.');
+    throw new Error('Missing the "openapi" (or "swagger") version field, so this does not look like an OpenAPI document.');
   }
   return doc;
 }
@@ -285,7 +287,7 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
     title: doc.info?.title ?? 'Untitled API',
     version: String(doc.info?.version ?? ''),
     description: doc.info?.description,
-    specVersion: doc.openapi,
+    specVersion: typeof doc['x-kagger-source'] === 'string' ? doc['x-kagger-source'] : `OpenAPI ${doc.openapi}`,
     servers: resolveServers(doc, baseUrl),
     groups: [...groups.values()].filter((g) => g.operations.length),
     operations,
