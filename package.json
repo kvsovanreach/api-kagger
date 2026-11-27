@@ -24,6 +24,11 @@
       "types": "./adapters/node/index.d.ts",
       "import": "./adapters/node/index.mjs",
       "require": "./adapters/node/index.cjs"
+    },
+    "./nestjs": {
+      "types": "./adapters/node/nestjs.d.ts",
+      "import": "./adapters/node/nestjs.mjs",
+      "require": "./adapters/node/nestjs.cjs"
     }
   },
   "files": [

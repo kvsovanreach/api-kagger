@@ -74,6 +74,19 @@ It accepts every option above, plus:
 
 CommonJS works as well: `const { kagger } = require('api-kagger/express')`.
 
+### NestJS
+
+Call it where you would call `SwaggerModule.setup()`. It works on both the Express and the Fastify
+platform:
+
+```ts
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { KaggerModule } from 'api-kagger/nestjs';
+
+const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Acme API').build());
+KaggerModule.setup('docs', app, document, { title: 'Acme API' });
+```
+
 ### FastAPI and Starlette
 
 ```python
