@@ -355,6 +355,15 @@ paths:
       operationId: getCurrentGuest
       summary: Get the current guest
       description: Returns the profile of the guest the credentials belong to.
+      x-codeSamples:
+        - lang: JavaScript
+          label: Trailhead SDK
+          source: |
+            import { Trailhead } from '@trailhead/sdk';
+
+            const trailhead = new Trailhead({ token: process.env.TRAILHEAD_TOKEN });
+            const guest = await trailhead.guests.me();
+            console.log(guest.name);
       security:
         - bearerAuth: []
         - apiKey: []

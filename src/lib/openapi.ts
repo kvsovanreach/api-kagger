@@ -86,6 +86,8 @@ export interface Operation {
   path: string;
   /** Shown instead of the HTTP method for formats that have no methods (`query`, `pub`, …). */
   verb?: string;
+  /** Hand-written samples from the spec (`x-codeSamples`), typically calls through an SDK. */
+  codeSamples: { label: string; lang: string; source: string }[];
   /** The path to call when it is not `path` (GraphQL operations all share one endpoint). */
   requestPath?: string;
   operationId?: string;
@@ -386,6 +388,9 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
         path,
         verb: typeof op['x-kagger-verb'] === 'string' ? op['x-kagger-verb'] : undefined,
         requestPath: typeof op['x-kagger-request-path'] === 'string' ? op['x-kagger-request-path'] : undefined,
+        codeSamples: (Array.isArray(op['x-codeSamples'] ?? op['x-code-samples']) ? (op['x-codeSamples'] ?? op['x-code-samples']) : [])
+          .filter((sample: any) => sample && typeof sample.source === 'string')
+          .map((sample: any) => ({ lang: String(sample.lang ?? ''), label: String(sample.label ?? sample.lang ?? 'Sample'), source: sample.source })),
         operationId: op.operationId,
         summary: op.summary,
         description: op.description,

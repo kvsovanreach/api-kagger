@@ -80,11 +80,15 @@ const mini = (title, version, path) => ({ openapi: '3.0.3', info: { title, versi
 await page.evaluate((o) => window.instance.update({
   persist: false,
   specs: [{ name: 'Orders v1', spec: o.a }, { name: 'Orders v2', spec: o.b }],
-  pages: [{ title: 'Getting started', content: 'Welcome.\n\n## Errors\n\n| Code | Meaning |\n| --- | --- |\n| `429` | Slow down, **please** |\n\n> Tokens expire after an hour.\n\n---\n\nDone.' }],
+  pages: [{ title: 'Getting started', content: 'Welcome.\n\n@try get-orders\n\n@try nope\n\n## Errors\n\n| Code | Meaning |\n| --- | --- |\n| `429` | Slow down, **please** |\n\n> Tokens expire after an hour.\n\n---\n\nDone.' }],
 }), { a: mini('Orders', '1.0', '/orders'), b: mini('Orders', '2.0', '/v2/orders') });
 await page.waitForSelector('#page-getting-started');
 check('guide pages render before the endpoints, in the sidebar too', (await page.textContent('.sidebar .nav-group')).startsWith('Guides') && (await page.textContent('#page-getting-started h2')).startsWith('Getting started') && (await page.locator('#page-getting-started h3').textContent()) === 'Errors');
 check('guide Markdown supports tables, quotes and rules', (await page.locator('#page-getting-started td').allTextContents()).join('|') === '429|Slow down, please' && (await page.locator('#page-getting-started blockquote').count()) === 1 && (await page.locator('#page-getting-started hr').count()) === 1);
+check('a guide can embed a runnable endpoint', (await page.textContent('.try-card')).includes('Get /orders') && (await page.textContent('.try-missing')).includes('nope'));
+await page.click('[data-testid="guide-try-get-orders"]');
+await page.waitForSelector('[data-testid="send-get-orders"]');
+check('its button opens that endpoint\'s console', (await page.evaluate(() => location.hash)) === '#op-get-orders');
 await page.keyboard.press('ControlOrMeta+k');
 await page.fill('.palette input', 'expire');
 check('guide pages are searchable', (await page.textContent('.palette-item')).includes('Getting started') && (await page.textContent('.palette-context')).includes('Tokens expire'));

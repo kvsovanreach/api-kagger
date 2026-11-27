@@ -34,11 +34,14 @@ const BULLET = /^\s*[-*+]\s+/;
 const ORDERED = /^\s*\d+[.)]\s+/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const FENCE = /^\s*```/;
+const DIRECTIVE = /^@([a-z][\w-]*)\s+(.+)$/;
 const RULE = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
 const QUOTE = /^\s*>\s?/;
 const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
-function blocks(source: string, baseLevel: number): ReactNode[] {
+type Directive = (name: string, argument: string) => ReactNode;
+
+function blocks(source: string, baseLevel: number, directive?: Directive): ReactNode[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   // The author's shallowest heading becomes `baseLevel`, so levels never skip under the page's own headings.
   const levels = lines.map((l) => HEADING.exec(l)?.[1].length ?? 0).filter(Boolean);
@@ -65,6 +68,16 @@ function blocks(source: string, baseLevel: number): ReactNode[] {
       );
       continue;
     }
+    // A line such as `@try listPets` hands over to the host, which may render something richer.
+    const call = directive ? DIRECTIVE.exec(line) : null;
+    if (call) {
+      const rendered = directive!(call[1], call[2].trim());
+      if (rendered !== null && rendered !== undefined) {
+        out.push(<div key={key++}>{rendered}</div>);
+        i++;
+        continue;
+      }
+    }
     if (RULE.test(line)) {
       out.push(<hr key={key++} />);
       i++;
@@ -73,7 +86,7 @@ function blocks(source: string, baseLevel: number): ReactNode[] {
     if (QUOTE.test(line)) {
       const quoted: string[] = [];
       while (i < lines.length && QUOTE.test(lines[i])) quoted.push(lines[i++].replace(QUOTE, ''));
-      out.push(<blockquote key={key++}>{blocks(quoted.join('\n'), baseLevel)}</blockquote>);
+      out.push(<blockquote key={key++}>{blocks(quoted.join('\n'), baseLevel, directive)}</blockquote>);
       continue;
     }
     if (line.includes('|') && TABLE_RULE.test(lines[i + 1] ?? '')) {
@@ -158,9 +171,14 @@ interface Props {
   className?: string;
   /** Heading level for the text's top-level headings, one below the heading it sits under. Default 5. */
   headingLevel?: 2 | 3 | 4 | 5 | 6;
+  /**
+   * Renders lines of the form `@name argument`. Return null to leave a line
+   * as ordinary text. Only guide pages use this.
+   */
+  directive?: Directive;
 }
 
-export const Markdown = memo(function Markdown({ source, className, headingLevel = 5 }: Props) {
+export const Markdown = memo(function Markdown({ source, className, headingLevel = 5, directive }: Props) {
   if (!source?.trim()) return null;
-  return <div className={`md ${className ?? ''}`}>{blocks(source, headingLevel)}</div>;
+  return <div className={`md ${className ?? ''}`}>{blocks(source, headingLevel, directive)}</div>;
 });

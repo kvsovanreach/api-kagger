@@ -341,6 +341,12 @@ check('the chosen environment survives a reload', (await page.textContent('#op-l
 await pick('[data-testid="environment"]', 0);
 check('switching back restores the credentials', (await page.textContent('[data-testid="authorize"]')).trim() === 'Authorized' && (await page.textContent('#op-listreservations .code-card .code-body')).includes('Bearer demo-token'));
 
+// A sample written in the spec is shown first, with the generated ones still a tab away.
+check('spec-provided code samples come first', (await page.textContent('#op-getcurrentguest [aria-label="Language"] .tab.is-active')) === 'Trailhead SDK' && (await page.textContent('#op-getcurrentguest .code-card .code-body')).includes("trailhead.guests.me()"));
+await page.locator('#op-getcurrentguest [aria-label="Language"] .tab', { hasText: 'Python' }).click();
+check('a generated language can still be chosen on that endpoint', (await page.textContent('#op-getcurrentguest .code-card .code-body')).includes('requests.get('));
+await page.locator('#op-getcurrentguest [aria-label="Language"] .tab', { hasText: 'cURL' }).click();
+
 // Code samples: eight languages, and the choice applies everywhere and is remembered.
 check('eight sample languages are offered', (await page.locator('#op-listcampsites [aria-label="Language"] .tab').allTextContents()).join(',') === 'cURL,JavaScript,Python,Go,Java,PHP,Ruby,C#');
 await page.locator('#op-listcampsites .code-card .tab', { hasText: 'Go' }).click();

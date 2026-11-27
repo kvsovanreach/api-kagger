@@ -16,7 +16,7 @@ import {
   type TryValues,
 } from '../lib/request';
 import { setLanguage, useLanguage } from '../lib/prefs';
-import { LANGS, renderSnippet } from '../lib/snippets';
+import { LANGS, renderSnippet, type Lang } from '../lib/snippets';
 import { useT } from '../lib/i18n';
 import { checksFrom, type Check } from '../lib/runner';
 import { validateResponse, type Validation } from '../lib/validate';
@@ -312,6 +312,8 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     if (storageKey) saveCaptureRules(storageKey, op.id, next);
   };
   const snippet = useMemo(() => renderSnippet(lang, preview), [lang, preview]);
+  // A sample written in the spec is shown first when there is one; choosing a generated language leaves it.
+  const [sampleIndex, setSampleIndex] = useState<number | null>(op.codeSamples.length ? 0 : null);
 
   const needsAuth = op.security.length > 0;
   const hasCredentials = op.security.some((keys) => keys.every((k) => auth[k]?.trim()));
@@ -826,7 +828,22 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             />
           )
         ) : (
-          <CodeCard header={<Tabs items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={lang} onChange={setLanguage} label="Language" />} code={snippet} />
+          <CodeCard
+            header={
+              <Tabs
+                // Samples written in the spec (usually SDK calls) come first, then the generated ones.
+                items={[...op.codeSamples.map((sample, i) => ({ id: `sample-${i}`, label: sample.label })), ...LANGS.map((l) => ({ id: l.id as string, label: l.label }))]}
+                value={sampleIndex !== null ? `sample-${sampleIndex}` : lang}
+                onChange={(id) => {
+                  if (id.startsWith('sample-')) return setSampleIndex(Number(id.slice(7)));
+                  setSampleIndex(null);
+                  setLanguage(id as Lang);
+                }}
+                label="Language"
+              />
+            }
+            code={sampleIndex !== null ? op.codeSamples[sampleIndex].source : snippet}
+          />
         )}
 
         {live.kind === 'error' && (

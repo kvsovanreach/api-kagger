@@ -72,9 +72,10 @@ export interface KaggerOptions {
   /**
    * The previous version of this API, as a URL or a document. When given, the
    * introduction gains a "what changed" section comparing it with the current
-   * spec, with breaking changes first.
+   * spec, with breaking changes first. Give a list, newest first, to show a
+   * changelog across several releases.
    */
-  previous?: string | object;
+  previous?: string | object | (string | object)[];
   /**
    * Show a "spec health" report in the introduction: missing descriptions,
    * undocumented responses and similar gaps. Meant for the people writing the

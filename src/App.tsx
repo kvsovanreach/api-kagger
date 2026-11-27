@@ -15,7 +15,7 @@ import { CHANGE_HEADINGS, diffModels, summarizeDiff, type DiffReport } from './l
 import { INTROSPECTION_QUERY } from './lib/formats';
 import { lintSpec, summarize, type LintReport } from './lib/lint';
 import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
-import { LOCALES, saveLocale, savedLocale, setLocale, useT } from './lib/i18n';
+import { LOCALES, saveLocale, savedLocale, setLocale, translate, useT } from './lib/i18n';
 import type { KaggerOptions } from './lib/options';
 import { mockResponse } from './lib/mock';
 import { refreshOAuthToken, type OAuthGrant } from './lib/oauth';
@@ -301,22 +301,32 @@ export default function App({ options }: { options: KaggerOptions }) {
   const model = state.status === 'ready' ? state.model : null;
 
   // Compare with the previous version, when one was given.
-  const [changes, setChanges] = useState<DiffReport | { error: string } | null>(null);
-  const previousKey = typeof options.previous === 'string' ? options.previous : options.previous ? JSON.stringify(options.previous) : '';
+  // One report per step back in time: current vs previous, previous vs the one before, …
+  const [changeLog, setChangeLog] = useState<DiffReport[]>([]);
+  const [changesError, setChangesError] = useState<string | null>(null);
+  const previousKey = options.previous === undefined ? '' : JSON.stringify(options.previous);
   useEffect(() => {
-    setChanges(null);
+    setChangeLog([]);
+    setChangesError(null);
     if (!model || !previousKey) return;
     let cancelled = false;
     (async () => {
       try {
-        const previous = optionsRef.current.previous!;
-        const isUrl = typeof previous === 'string' && !/^\s*[{\n]|^\s*(openapi|swagger)\s*:/.test(previous);
-        const text = isUrl ? await fetchSpec(previous) : typeof previous === 'string' ? previous : JSON.stringify(previous);
-        const base = isUrl ? new URL(previous, location.href).href : location.href;
-        const report = diffModels((await loadDocument(text, base)).model, model);
-        if (!cancelled) setChanges(report);
+        const given = optionsRef.current.previous!;
+        const list = Array.isArray(given) ? given : [given];
+        const reports: DiffReport[] = [];
+        let newer = model;
+        for (const previous of list) {
+          const isUrl = typeof previous === 'string' && !/^\s*[{\n]|^\s*(openapi|swagger)\s*:/.test(previous);
+          const text = isUrl ? await fetchSpec(previous) : typeof previous === 'string' ? previous : JSON.stringify(previous);
+          const base = isUrl ? new URL(previous, location.href).href : location.href;
+          const older = (await loadDocument(text, base)).model;
+          reports.push(diffModels(older, newer));
+          newer = older;
+        }
+        if (!cancelled) setChangeLog(reports);
       } catch (err) {
-        if (!cancelled) setChanges({ error: (err as Error).message });
+        if (!cancelled) setChangesError((err as Error).message);
       }
     })();
     return () => {
@@ -736,6 +746,43 @@ export default function App({ options }: { options: KaggerOptions }) {
     window.dispatchEvent(new Event('beforeprint'));
     setTimeout(() => window.print(), 400);
   };
+  /** `@try operationId` in a guide page: a card that opens that endpoint's console. */
+  const guideDirective = useCallback(
+    (name: string, argument: string) => {
+      if (name !== 'try' || !model) return null;
+      const op = model.operations.find((o) => o.operationId === argument || o.id === argument);
+      if (!op) return <p className="try-card try-missing">No endpoint named “{argument}” in this API.</p>;
+      return (
+        <div className="try-card">
+          <span className={`method pill m-${op.method}`}>{op.verb ?? op.method}</span>
+          <span className="try-main">
+            <strong>{op.summary ?? op.path}</strong>
+            <code>{op.path}</code>
+          </span>
+          {tryIt && op.kind === 'operation' ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid={`guide-try-${op.id}`}
+              onClick={() => {
+                // Restoring an empty request opens the console with the spec's examples.
+                setRestore({ id: `guide-${Date.now()}`, opId: op.id, method: op.method, path: op.path, url: '', time: Date.now(), status: 0, statusText: '', ms: 0, size: 0, contentType: '', body: '', values: { params: {}, body: '', contentType: null, form: {} } });
+                navigate(`op-${op.id}`);
+              }}
+            >
+              {translate('Try it')}
+            </button>
+          ) : (
+            <a className="btn btn-outline btn-sm" href={`#op-${op.id}`}>
+              View
+            </a>
+          )}
+        </div>
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [model, tryIt],
+  );
   const showSchemas = options.schemas !== false;
   const schemaLinks = useMemo(
     () => new Map(showSchemas ? model?.schemas.map((s) => [s.name, `schema-${s.slug}`] as const) : []),
@@ -933,16 +980,16 @@ export default function App({ options }: { options: KaggerOptions }) {
               </div>
               <h1>{model.title}</h1>
               <Markdown source={model.description} className="intro-desc" headingLevel={2} />
-              {changes && 'error' in changes && (
+              {changesError && (
                 <p className="changes-error" role="status">
-                  The previous version could not be loaded for comparison: {changes.error}
+                  The previous version could not be loaded for comparison: {changesError}
                 </p>
               )}
-              {changes && !('error' in changes) && (
-                <details className="changes" open={changes.counts.breaking > 0} data-testid="changes">
+              {changeLog.map((changes, step) => (
+                <details className="changes" key={step} open={step === 0 && changes.counts.breaking > 0} data-testid={step === 0 ? 'changes' : `changes-${step}`}>
                   <summary>
                     <strong>
-                      {t('What changed')}{changes.from ? ` · ${changes.from} → ${changes.to}` : ''}
+                      {step === 0 ? t('What changed') : (changes.to || t('What changed'))}{changes.from ? ` · ${changes.from} → ${changes.to}` : ''}
                     </strong>
                     <span className={changes.counts.breaking ? 'changes-breaking' : ''}>{summarizeDiff(changes.counts)}</span>
                   </summary>
@@ -972,7 +1019,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     );
                   })}
                 </details>
-              )}
+              ))}
             </section>
 
             {pages.map((page) => (
@@ -981,7 +1028,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                   {page.title}
                   <CopyLinkButton sectionId={`page-${page.slug}`} what="this page" />
                 </h2>
-                <Markdown source={page.markdown} className="page-body" headingLevel={3} />
+                <Markdown source={page.markdown} className="page-body" headingLevel={3} directive={guideDirective} />
               </section>
             ))}
 

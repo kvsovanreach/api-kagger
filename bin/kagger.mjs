@@ -55,7 +55,8 @@ Diff options
 Content (build and serve)
       --page <file>      Add a Markdown guide page before the endpoints (repeatable).
                          Its title is the file's first heading.
-      --previous <spec>  The previous version of the spec, to show what changed (build)
+      --previous <spec>  The previous version of the spec, to show what changed (build).
+                         Repeat it, newest first, for a changelog across releases.
 
 Appearance (build and serve)
       --title <text>     Name shown in the top bar
@@ -96,7 +97,7 @@ function parse(argv) {
         auth: { type: 'string', multiple: true },
         var: { type: 'string', multiple: true },
         bail: { type: 'boolean', default: false },
-        previous: { type: 'string' },
+        previous: { type: 'string', multiple: true },
         'fail-on-breaking': { type: 'boolean', default: false },
         delay: { type: 'string', default: '0' },
         format: { type: 'string', default: 'text' },
@@ -203,7 +204,7 @@ async function build(specLocations, values) {
   const content = {
     ...(loaded.length > 1 ? { specs } : { spec: document }),
     ...(await loadPages(values)),
-    ...(values.previous ? { previous: (await loadDocument(values.previous)).document } : {}),
+    ...(values.previous?.length ? { previous: await Promise.all(values.previous.map(async (location) => (await loadDocument(location)).document)) } : {}),
   };
   const out = resolve(values.out);
   const js = readAsset('kagger.js');

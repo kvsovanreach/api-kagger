@@ -64,7 +64,7 @@ check('multi-file spec renders from file://', page.title === 'Multi-file API' &&
 
 // several specs in one site, with guide pages and a comparison
 writeFileSync(join(tmp, 'guide.md'), '# Authentication\n\nSend a **bearer** token.\n');
-res = await run('build', previous, sample, '-o', 'multi-site', '--page', 'guide.md', '--previous', previous);
+res = await run('build', previous, sample, '-o', 'multi-site', '--page', 'guide.md', '--previous', previous, '--previous', previous);
 check('build accepts several specs and --page', res.code === 0 && res.stdout.includes('Built docs for 2 APIs'), res.stdout + res.stderr);
 {
   const p = await browser.newPage();
@@ -74,7 +74,7 @@ check('build accepts several specs and --page', res.code === 0 && res.stdout.inc
   await p.click('[data-testid="api-switch"]');
   const options = await p.locator('.select-menu [role="option"]').allTextContents();
   await p.keyboard.press('Escape');
-  check('the built site has a switcher, a guide page and a comparison', first.trim() === 'Trailhead API 1.3.0' && options.join('|') === 'Trailhead API 1.3.0|Trailhead API 1.4.0' && (await p.textContent('#page-authentication')).includes('Send a bearer token.') && (await p.locator('[data-testid="changes"]').count()) === 1, `${first} / ${options}`);
+  check('the built site has a switcher, a guide page and a comparison', first.trim() === 'Trailhead API 1.3.0' && options.join('|') === 'Trailhead API 1.3.0|Trailhead API 1.4.0' && (await p.textContent('#page-authentication')).includes('Send a bearer token.') && (await p.locator('[data-testid="changes"]').count()) === 1 && (await p.locator('[data-testid="changes-1"]').count()) === 1, `${first} / ${options}`);
   await p.close();
 }
 

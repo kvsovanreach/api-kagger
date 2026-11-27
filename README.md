@@ -83,6 +83,8 @@ Boot, Go, Laravel and ASP.NET Core.
 - Webhooks and callbacks, documented alongside the endpoints that register them.
 - Full-text search (<kbd>⌘K</kbd> / <kbd>Ctrl K</kbd>) across endpoints, parameters, fields and schemas.
 - Copyable deep links to every endpoint, group and schema.
+- Your own code samples from the spec (`x-codeSamples`, for example SDK calls) shown ahead of the
+  generated ones.
 - A "what changed" section comparing the spec with its previous version, breaking changes first.
 
 **Console**
@@ -211,7 +213,8 @@ Kagger.mount('#docs', {
 The switcher sits in the top bar and keeps the choice in the page URL (`?api=v1`), so links can
 point at a specific version. Saved inputs, history and credentials are kept separately per API.
 Guide pages are listed in the sidebar under "Guides", included in search, and support headings,
-lists, links, code, tables, block quotes and rules.
+lists, links, code, tables, block quotes and rules. A line reading `@try operationId` becomes a card
+for that endpoint with a button that opens its console, so a guide can walk through real requests.
 
 On the command line, `kagger build v1.yaml v2.yaml --page guide.md` does the same.
 
@@ -399,7 +402,8 @@ kagger diff v1.yaml v2.yaml --format markdown    # a changelog entry to paste
 ```
 
 Pass the older spec as the `previous` option and the page shows the same comparison in its
-introduction, with each change linking to its endpoint.
+introduction, with each change linking to its endpoint. Give a list of older specs, newest first
+(or repeat `--previous` on the command line), and it becomes a changelog with one entry per release.
 
 ### Mock server
 
