@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Kagger command line: build static docs from a spec, or preview them locally.
 import { createServer } from 'node:http';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -17,6 +17,7 @@ Usage
   kagger build <spec> [options]    Write a static site you can host anywhere
   kagger serve <spec> [options]    Preview the docs on a local server
   kagger lint <spec> [options]     Report gaps that make the docs worse
+  kagger mock <spec> [options]     Serve example responses from the spec
 
 <spec> is a path or URL to an OpenAPI document (JSON or YAML).
 
@@ -26,6 +27,11 @@ Build options
 
 Serve options
   -p, --port <number>    Port to listen on (default: 4400)
+      --mock             Also mock the API (under /_mock) and point the console at it
+
+Mock options
+  -p, --port <number>    Port to listen on (default: 4010)
+      --delay <ms>       Wait this long before each response
 
 Lint options
       --fail-on <level>  Exit with status 1 at this level or worse: error (default),
@@ -56,7 +62,7 @@ function parse(argv) {
       options: {
         out: { type: 'string', short: 'o', default: 'kagger-docs' },
         'single-file': { type: 'boolean', default: false },
-        port: { type: 'string', short: 'p', default: '4400' },
+        port: { type: 'string', short: 'p' },
         title: { type: 'string' },
         'page-title': { type: 'string' },
         logo: { type: 'string' },
@@ -66,6 +72,8 @@ function parse(argv) {
         server: { type: 'string' },
         'no-try-it': { type: 'boolean', default: false },
         'fail-on': { type: 'string', default: 'error' },
+        mock: { type: 'boolean', default: false },
+        delay: { type: 'string', default: '0' },
         format: { type: 'string', default: 'text' },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'v', default: false },
@@ -160,22 +168,82 @@ async function build(specLocation, values) {
 }
 
 async function serve(specLocation, values) {
-  const port = Number(values.port);
+  const port = Number(values.port ?? 4400);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be a number between 0 and 65535.');
   const { title } = await loadDocument(specLocation);
-  const handler = kagger({
+  const mockHandler = values.mock ? await createMockHandler(specLocation, values, '/_mock') : null;
+  const docs = kagger({
     ...mountOptions(values),
+    ...(mockHandler ? { defaultServer: '/_mock' } : {}),
     pageTitle: values['page-title'] ?? `${title} reference`,
     // Re-read on every request so edits (to the spec or the files it references) show up on refresh.
     spec: async () => (await loadDocument(specLocation)).document,
   });
+  const handler = (req, res) => (mockHandler && req.url.startsWith('/_mock') ? mockHandler(req, res) : docs(req, res));
+  listen(handler, port, (actual) => {
+    console.log(`Serving docs for "${title}" (${basename(specLocation)}) at http://localhost:${actual}/`);
+    if (mockHandler) console.log(`Mock API at http://localhost:${actual}/_mock (selected in the console)`);
+  });
+}
+
+function listen(handler, port, onReady) {
   const server = createServer(handler);
   server.on('error', (err) => {
     console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use. Pick another with --port.` : err.message);
     process.exit(1);
   });
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`Serving docs for "${title}" (${basename(specLocation)}) at http://localhost:${server.address().port}/`);
+  server.listen(port, '127.0.0.1', () => onReady(server.address().port));
+}
+
+/**
+ * A request handler that answers from the spec's examples. The spec is read
+ * again when the file changes, so edits show without a restart. Every response
+ * allows cross-origin calls, so a front end on another port can use it.
+ */
+async function createMockHandler(specLocation, values, prefix = '') {
+  const delay = Number(values.delay);
+  if (!Number.isFinite(delay) || delay < 0) throw new UsageError('--delay must be a number of milliseconds.');
+  const core = await loadCore();
+  const build = async () => core.buildModel(core.parseSpec(JSON.stringify((await loadDocument(specLocation)).document)), 'http://localhost/');
+  let model = await build();
+  let stamp = isUrl(specLocation) ? 0 : (await stat(resolve(specLocation))).mtimeMs;
+
+  return async (req, res) => {
+    if (!isUrl(specLocation)) {
+      const now = (await stat(resolve(specLocation)).catch(() => null))?.mtimeMs ?? stamp;
+      if (now !== stamp) {
+        stamp = now;
+        model = await build().catch((err) => (console.warn(`warning: could not reload the spec (${err.message}); still serving the previous version.`), model));
+      }
+    }
+    const cors = {
+      'Access-Control-Allow-Origin': req.headers.origin ?? '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] ?? '*',
+      'Access-Control-Expose-Headers': '*',
+    };
+    if (req.method === 'OPTIONS' && req.headers['access-control-request-method']) {
+      res.writeHead(204, cors).end();
+      return;
+    }
+    req.resume(); // the body is not needed to pick an example
+    const url = req.url.slice(prefix.length) || '/';
+    const response = core.mockResponse(model, { method: req.method, url, headers: req.headers });
+    if (delay) await new Promise((done) => setTimeout(done, delay));
+    res.writeHead(response.status, { ...cors, ...response.headers });
+    res.end(req.method === 'HEAD' ? undefined : response.body);
+    console.log(`${req.method} ${url} → ${response.status}${response.operation ? '' : ' (no matching endpoint)'}`);
+  };
+}
+
+async function mock(specLocation, values) {
+  const port = Number(values.port ?? 4010);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be a number between 0 and 65535.');
+  const { title } = await loadDocument(specLocation);
+  const handler = await createMockHandler(specLocation, values);
+  listen(handler, port, (actual) => {
+    console.log(`Mocking "${title}" (${basename(specLocation)}) at http://localhost:${actual}/`);
+    console.log('Send "Prefer: code=404" to get a documented status, or "Prefer: example=<name>" for a named example.');
   });
 }
 
@@ -209,7 +277,7 @@ async function lint(specLocation, values) {
   if (failing.some((level) => report.counts[level] > 0)) process.exitCode = 1;
 }
 
-const COMMANDS = { build, serve, lint };
+const COMMANDS = { build, serve, lint, mock };
 
 async function main() {
   const { values, positionals } = parse(process.argv.slice(2));

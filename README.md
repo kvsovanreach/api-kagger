@@ -260,6 +260,7 @@ kagger build openapi.yaml -o docs        # a folder you can host anywhere (GitHu
 kagger build openapi.yaml --single-file  # everything in one index.html
 kagger serve openapi.yaml                # local preview; edits to the file show on refresh
 kagger lint openapi.yaml                 # report gaps that make the docs worse
+kagger mock openapi.yaml                 # serve example responses, before the API exists
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
@@ -281,6 +282,20 @@ kagger lint openapi.yaml --format json      # machine-readable
 ```
 
 The same report is available in the page with the `lint` option; the standalone app turns it on.
+
+### Mock server
+
+`kagger mock openapi.yaml` answers every endpoint in the spec with its documented example, or one
+generated from the schema, using the first success status the endpoint documents.
+
+- Endpoints that require credentials answer 401 until a credential is sent (any value is accepted).
+- Missing required query or header parameters answer 400.
+- `Prefer: code=404` returns that documented status; `Prefer: example=<name>` picks a named example.
+- Cross-origin requests are allowed, so a front end on another port can call it.
+- The spec is re-read when the file changes.
+
+`kagger serve openapi.yaml --mock` serves the docs and the mock together and points the console at
+the mock, so "Try it" works for an API that is not built yet.
 
 ## Framework adapters
 

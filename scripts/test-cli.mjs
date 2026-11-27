@@ -90,6 +90,50 @@ check('--help prints usage', res.code === 0 && res.stdout.includes('kagger build
 res = await run('--version');
 check('--version prints the version', /^\d+\.\d+\.\d+/.test(res.stdout));
 
+// mock
+const startServer = (args) =>
+  new Promise((resolve) => {
+    const proc = spawn(process.execPath, [cli, ...args], { cwd: tmp });
+    let out = '';
+    const done = (value) => resolve({ proc, url: value, log: () => out });
+    proc.stdout.on('data', (d) => {
+      out += d;
+      const m = /http:\/\/localhost:\d+\//.exec(out);
+      if (m) done(m[0]);
+    });
+    proc.on('exit', () => done(null));
+    setTimeout(() => done(null), 8000);
+  });
+{
+  const { proc, url, log } = await startServer(['mock', sample, '--port', '0']);
+  if (!url) check('mock starts', false, log());
+  else {
+    let r = await fetch(`${url}v1/campsites/cs_1`);
+    check('mock answers with an example from the spec', r.status === 200 && (await r.json()).name === 'Pine Ridge' && r.headers.get('access-control-allow-origin') === '*');
+    r = await fetch(`${url}reservations`);
+    check('mock asks for credentials where the spec does', r.status === 401);
+    r = await fetch(`${url}reservations`, { method: 'POST', headers: { Authorization: 'Bearer x', 'Content-Type': 'application/json' }, body: '{}' });
+    check('mock uses the documented success status', r.status === 201);
+    r = await fetch(`${url}campsites/x`, { headers: { Prefer: 'code=404' } });
+    check('mock honours Prefer: code', r.status === 404);
+    r = await fetch(`${url}reservations`, { method: 'OPTIONS', headers: { Origin: 'http://localhost:3000', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization' } });
+    check('mock answers CORS preflights', r.status === 204 && r.headers.get('access-control-allow-origin') === 'http://localhost:3000' && r.headers.get('access-control-allow-headers') === 'authorization');
+    r = await fetch(`${url}nowhere`);
+    check('mock returns 404 for paths outside the spec', r.status === 404);
+  }
+  proc.kill();
+}
+{
+  const { proc, url, log } = await startServer(['serve', sample, '--port', '0', '--mock']);
+  if (!url) check('serve --mock starts', false, log());
+  else {
+    const html = await (await fetch(url)).text();
+    const r = await fetch(`${url}_mock/campsites`);
+    check('serve --mock serves docs and a mock, with the console pointed at it', html.includes('"defaultServer":"/_mock"') && r.status === 200 && Array.isArray((await r.json()).data));
+  }
+  proc.kill();
+}
+
 // serve
 const child = spawn(process.execPath, [cli, 'serve', sample, '--port', '0', '--accent', '#e11d48'], { cwd: tmp });
 const url = await new Promise((resolve, reject) => {

@@ -6,4 +6,5 @@
 export { bundleExternalRefs } from '../shared/external-refs.mjs';
 export { exampleFromSchema } from './lib/example';
 export { lintSpec, summarize, type LintIssue, type LintReport, type Severity } from './lib/lint';
+export { mockResponse, type MockRequest, type MockResponse } from './lib/mock';
 export { buildModel, parseSpec, parseText, type ApiModel, type Operation } from './lib/openapi';
