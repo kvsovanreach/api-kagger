@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CopyLinkButton } from './components/CodeBlock';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
 import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
@@ -499,7 +500,10 @@ export default function App({ options }: { options: KaggerOptions }) {
             {model.groups.map((group) => (
               <div className="group" key={group.slug}>
                 <header className="group-head" id={`tag-${group.slug}`} data-section={`tag-${group.slug}`}>
-                  <h2>{group.name}</h2>
+                  <h2>
+                    {group.name}
+                    <CopyLinkButton sectionId={`tag-${group.slug}`} what="this group" />
+                  </h2>
                   <Markdown source={group.description} className="group-desc" />
                 </header>
                 {group.operations.map((op) => (

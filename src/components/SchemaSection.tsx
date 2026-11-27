@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import type { SchemaEntry } from '../lib/openapi';
+import { CopyLinkButton } from './CodeBlock';
 import { ChevronIcon } from './Icons';
 import { Markdown } from './Markdown';
 import { SchemaView } from './SchemaView';
@@ -41,6 +42,7 @@ export const SchemaSection = memo(function SchemaSection({ entry, defaultOpen, f
           <code>{entry.name}</code>
           <span className="field-type">{kindOf(schema)}</span>
         </button>
+        <CopyLinkButton sectionId={id} what="this schema" />
       </h3>
       {open && (
         <div className="schema-section-body">

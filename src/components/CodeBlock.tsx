@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CheckIcon, CopyIcon } from './Icons';
+import { CheckIcon, CopyIcon, LinkIcon } from './Icons';
 
 const JSON_TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
 
@@ -36,14 +36,15 @@ function highlightJson(code: string): ReactNode[] {
   return out;
 }
 
-export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+/** Copies text to the clipboard and reports "copied" for a moment afterwards. */
+function useCopy(text: string | (() => string)): [boolean, () => void] {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(typeof text === 'function' ? text() : text);
       setCopied(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setCopied(false), 1400);
@@ -51,10 +52,36 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
       /* clipboard unavailable (e.g. insecure context) */
     }
   };
+  return [copied, copy];
+}
 
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [copied, copy] = useCopy(text);
   return (
     <button type="button" className="icon-btn on-dark" onClick={copy} aria-label={copied ? 'Copied' : label} title={label}>
       {copied ? <CheckIcon /> : <CopyIcon />}
+    </button>
+  );
+}
+
+/** A labelled copy button for use on the dark code panels. */
+export function CopyTextButton({ text, label, testId }: { text: string | (() => string); label: string; testId?: string }) {
+  const [copied, copy] = useCopy(text);
+  return (
+    <button type="button" className="copy-text" onClick={copy} data-testid={testId}>
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      <span aria-live="polite">{copied ? 'Copied' : label}</span>
+    </button>
+  );
+}
+
+/** Copies a link to a section of the page; sits next to headings. */
+export function CopyLinkButton({ sectionId, what }: { sectionId: string; what: string }) {
+  const [copied, copy] = useCopy(() => `${location.origin}${location.pathname}${location.search}#${sectionId}`);
+  const label = copied ? 'Link copied' : `Copy link to ${what}`;
+  return (
+    <button type="button" className={`copy-link ${copied ? 'is-copied' : ''}`} onClick={copy} aria-label={label} title={label}>
+      {copied ? <CheckIcon /> : <LinkIcon />}
     </button>
   );
 }

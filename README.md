@@ -16,7 +16,7 @@ samples, endpoint search and light and dark themes.
 - Environments: the spec's servers plus your own base URLs, each with its own credentials.
 - Remembers what you typed and keeps a history of sent requests, in your browser only.
 - Schemas with nested fields, `oneOf`/`anyOf` variants, named examples, callbacks and webhooks.
-- Full-text search (⌘K) across endpoints, parameters, fields and schemas; deep links, light and dark themes, and lazy rendering for large specs.
+- Full-text search (⌘K) across endpoints, parameters, fields and schemas; copyable deep links, light and dark themes, and lazy rendering for large specs.
 
 ## Embed it
 

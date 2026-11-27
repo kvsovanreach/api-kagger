@@ -25,6 +25,9 @@ page.on('console', (m) => m.type() === 'error' && !/status of 40[014]/.test(m.te
 
 const topOf = (id) => page.evaluate((x) => Math.round(document.getElementById(x).getBoundingClientRect().top), id);
 
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
 await page.goto(base);
 await page.waitForSelector('.intro h1');
 check('renders the spec title', (await page.textContent('.intro h1')) === 'Trailhead API');
@@ -112,6 +115,14 @@ await page.click('[data-testid="send-downloadreceipt"]');
 await page.waitForSelector('#op-downloadreceipt .live-binary');
 const [download] = await Promise.all([page.waitForEvent('download'), page.click('#op-downloadreceipt .live-download')]);
 check('binary responses can be downloaded under their filename', download.suggestedFilename() === 'receipt-rs_1001.pdf' && (await page.textContent('#op-downloadreceipt .live-binary')).includes('application/pdf'));
+
+// Copying: the request as sent (with the real token), and links to sections.
+await page.click('[data-testid="copy-curl-createreservation"]');
+const copiedCurl = await clipboard();
+check('"Copy as cURL" copies the request that was sent', copiedCurl.startsWith("curl -X POST 'http") && copiedCurl.includes("-H 'Authorization: Bearer demo-token'") && copiedCurl.includes('"campsite_id": "cs_pine_ridge"'));
+await page.hover('#op-createreservation .op-title');
+await page.click('#op-createreservation .op-title .copy-link');
+check('headings have a copy-link button', (await clipboard()) === `${base}#op-createreservation`, await clipboard());
 
 // OAuth 2: authorization code with PKCE runs in a popup against the mock provider.
 await page.click('[data-testid="authorize"]');

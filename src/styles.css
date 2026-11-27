@@ -360,6 +360,72 @@ html.kagger-page body {
   color: var(--accent-text);
 }
 
+/* Copy-link buttons sit beside headings and show when the heading is hovered or focused. */
+.copy-link {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-3);
+  vertical-align: middle;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+:is(h2, h3, .schema-heading):hover > .copy-link,
+.copy-link:focus-visible,
+.copy-link.is-copied {
+  opacity: 1;
+}
+.copy-link:hover {
+  background: var(--bg-inset);
+  color: var(--text);
+}
+.copy-link.is-copied {
+  color: var(--ok);
+}
+@media (hover: none) {
+  .copy-link {
+    opacity: 1;
+  }
+}
+.schema-heading {
+  display: flex;
+  align-items: center;
+}
+.schema-heading .schema-toggle {
+  flex: 1;
+  min-width: 0;
+}
+.schema-heading .copy-link {
+  margin: 0 10px 0 0;
+}
+
+.live-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 10px;
+  border-top: 1px solid var(--code-border);
+}
+.copy-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--code-border);
+  border-radius: 7px;
+  background: none;
+  color: var(--code-text);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.copy-text:hover {
+  background: rgb(255 255 255 / 0.07);
+}
+
 /* ───────── Top bar ───────── */
 .topbar {
   position: sticky;

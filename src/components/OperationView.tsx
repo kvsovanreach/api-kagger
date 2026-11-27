@@ -11,6 +11,7 @@ import {
   paramKey,
   sendRequest,
   type AuthValues,
+  type BuiltRequest,
   type LiveResponse,
   type TryValues,
 } from '../lib/request';
@@ -26,7 +27,7 @@ import {
   type HistoryEntry,
   type SavedValues,
 } from '../lib/storage';
-import { CodeCard, Tabs } from './CodeBlock';
+import { CodeCard, CopyLinkButton, CopyTextButton, Tabs } from './CodeBlock';
 import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
 import { Markdown } from './Markdown';
 import { Field, SchemaView } from './SchemaView';
@@ -159,7 +160,7 @@ function ValidationNotice({ validation }: { validation: Validation }) {
 type Live =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'done'; res: LiveResponse; fromHistory?: number }
+  | { kind: 'done'; res: LiveResponse; fromHistory?: number; request?: BuiltRequest }
   | { kind: 'error'; message: string };
 
 interface Props {
@@ -299,7 +300,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     try {
       const request = buildRequest(op, serverUrl, values, schemes, auth, false);
       const res = await sendRequest(request);
-      setLive({ kind: 'done', res });
+      setLive({ kind: 'done', res, request });
       if (storageKey) {
         saveValues(storageKey, op.id, toSaved(values));
         onSent(historyEntry(op, request.url, values, res));
@@ -328,6 +329,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         </div>
         <h3 className={`op-title ${op.deprecated ? 'is-deprecated' : ''}`}>
           <a href={`#op-${op.id}`}>{op.summary || op.operationId || op.path}</a>
+          <CopyLinkButton sectionId={`op-${op.id}`} what="this endpoint" />
         </h3>
         <div className="op-meta">
           {op.deprecated && <span className="badge badge-warn">Deprecated</span>}
@@ -712,6 +714,13 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 }
                 footer={
                   live.fromHistory ? undefined : (
+                  <>
+                  {live.request && (
+                    <div className="live-actions">
+                      {/* The request exactly as it was sent, credentials included. */}
+                      <CopyTextButton text={renderSnippet('curl', live.request)} label="Copy as cURL" testId={`copy-curl-${op.id}`} />
+                    </div>
+                  )}
                   <details className="live-headers">
                     <summary>Response headers ({live.res.headers.length})</summary>
                     <dl>
@@ -723,6 +732,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       ))}
                     </dl>
                   </details>
+                  </>
                   )
                 }
               />
