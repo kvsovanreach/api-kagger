@@ -387,6 +387,19 @@ export default function App({ options }: { options: KaggerOptions }) {
   const openAuth = useCallback(() => setDialog('auth'), []);
   const closeDialog = useCallback(() => setDialog(null), []);
 
+  // Which requests ask before sending: DELETE everywhere by default, plus anything
+  // that changes data on a server the integrator marked (e.g. "production").
+  const rules = options.confirmRequests;
+  const guardMethods = useMemo(
+    () => new Set(rules === false ? [] : (rules?.methods ?? ['delete']).map((m) => m.toLowerCase())),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rules === false ? 'off' : (rules?.methods ?? ['delete']).join(',')],
+  );
+  const guardedServer =
+    rules && env && (rules.servers ?? []).some((needle) => `${env.name} ${env.url}`.toLowerCase().includes(needle.toLowerCase()))
+      ? env.name
+      : null;
+  const guard = useMemo(() => ({ methods: guardMethods, guardedServer }), [guardMethods, guardedServer]);
   const showSchemas = options.schemas !== false;
   const schemaLinks = useMemo(
     () => new Map(showSchemas ? model?.schemas.map((s) => [s.name, `schema-${s.slug}`] as const) : []),
@@ -562,6 +575,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     auth={auth}
                     onAuthorize={openAuth}
                     tryIt={tryIt}
+                    guard={guard}
                     storageKey={storageKey}
                     onSent={recordSent}
                     restore={restore?.opId === op.id ? restore : null}

@@ -16,7 +16,8 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+// The guarded-server checks deliberately call a host that does not exist.
+page.on('console', (m) => m.type() === 'error' && !m.text().includes('ERR_NAME_NOT_RESOLVED') && errors.push(m.text()));
 
 await page.goto(`${server.url}/examples/embed.html`);
 await page.waitForSelector('.intro h1');
@@ -70,6 +71,25 @@ check('title option replaces the brand name', (await page.textContent('.brand'))
 check('accentColor option sets the accent', (await page.evaluate(() => getComputedStyle(document.querySelector('.kagger')).getPropertyValue('--accent').trim())) === '#e11d48');
 check('defaultServer adds and selects an unlisted URL', (await page.textContent('.code-body')).includes('https://staging.example/v2/ping'));
 check('tryIt: false hides the console and Authorize', (await page.locator('.console, [data-testid="authorize"]').count()) === 0);
+
+// confirmRequests: guarded servers ask for anything that changes data; false never asks.
+const guardedSpec = { openapi: '3.0.3', info: { title: 'Guarded', version: '1' }, servers: [{ url: 'https://prod.invalid', description: 'Production' }], paths: { '/things': { post: { summary: 'Create', responses: { 201: { description: 'ok' } } }, get: { summary: 'List', responses: { 200: { description: 'ok' } } }, delete: { summary: 'Wipe', responses: { 204: { description: 'ok' } } } } } };
+await page.evaluate((spec) => window.instance.update({ spec, confirmRequests: { servers: ['production'] }, persist: false }), guardedSpec);
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Guarded');
+await page.click('[data-testid="try-post-things"]');
+await page.click('[data-testid="send-post-things"]');
+await page.waitForSelector('.confirm');
+check('a guarded server asks before a POST', (await page.textContent('.confirm h2')) === 'Send this POST to Production?');
+await page.click('[data-testid="confirm-cancel"]');
+await page.click('[data-testid="try-get-things"]');
+await page.click('[data-testid="send-get-things"]');
+await page.waitForSelector('#op-get-things .live-error, [data-testid="live-get-things"]');
+check('a guarded server does not ask for a GET', (await page.locator('.confirm').count()) === 0);
+await page.evaluate((spec) => window.instance.update({ spec, confirmRequests: false, persist: false }), guardedSpec);
+await page.waitForTimeout(200);
+await page.click('[data-testid="send-delete-things"]', { timeout: 2000 }).catch(async () => { await page.click('[data-testid="try-delete-things"]'); await page.click('[data-testid="send-delete-things"]'); });
+await page.waitForSelector('#op-delete-things .live-error, [data-testid="live-delete-things"]');
+check('confirmRequests: false never asks, even for DELETE', (await page.locator('.confirm').count()) === 0);
 await page.evaluate(() => window.instance.unmount());
 check('unmount() removes the UI', (await page.locator('.kagger').count()) === 0);
 

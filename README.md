@@ -160,6 +160,7 @@ behind it, so the console works straight away.
 | `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.        |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
+| `confirmRequests` | `false \| { methods?, servers? }` | DELETE asks | Which requests ask before sending; see [Confirmation prompts](#confirmation-prompts). |
 | `allowOpenSpec` | `boolean`                     | `false`  | Show an "Open spec" button so visitors can load other documents. |
 
 ### Branding
@@ -198,6 +199,21 @@ Kagger asks, in its own dialog, before:
 - resetting a console that holds something you typed.
 
 Destructive prompts name exactly what is affected, and Cancel has the default focus.
+
+Which requests ask is yours to decide:
+
+```js
+Kagger.mount('#docs', {
+  url: '/openapi.json',
+  confirmRequests: {
+    methods: ['DELETE', 'PUT'],         // always ask for these (default: ['DELETE'])
+    servers: ['production', 'api.acme.com'], // on these, ask for anything that changes data
+  },
+});
+```
+
+`servers` entries are matched against the environment's name and URL. `confirmRequests: false`
+turns the request prompts off.
 
 ### What is kept in the browser
 

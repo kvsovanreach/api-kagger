@@ -41,6 +41,7 @@ Every option:
 | `try_it`          | `True`         | `False` for read-only docs with no request console.                 |
 | `schemas`         | `True`         | `False` hides the Schemas section.                                  |
 | `persist`         | `True`         | `False` stops remembering inputs and history in the browser.        |
+| `confirm_requests`| DELETE asks    | `False`, or `{"methods": [...], "servers": [...]}`; see the main README. |
 | `oauth`           |                | Sign-in defaults, e.g. `{"clientId": "...", "scopes": ["read"]}`.   |
 | `allow_open_spec` | `False`        | Show an "Open spec" button for loading other documents.             |
 

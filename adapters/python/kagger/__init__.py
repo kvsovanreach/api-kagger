@@ -34,6 +34,7 @@ _OPTION_NAMES = {
     "oauth": "oauth",
     "persist": "persist",
     "schemas": "schemas",
+    "confirm_requests": "confirmRequests",
 }
 
 

@@ -39,6 +39,22 @@ export interface KaggerOptions {
    * browser (localStorage). Credentials and files are never stored. Default `true`.
    */
   persist?: boolean;
+  /**
+   * Which requests ask for confirmation before they are sent. By default only
+   * `DELETE` does. Pass `false` to never ask.
+   */
+  confirmRequests?:
+    | false
+    | {
+        /** Methods that always ask, e.g. `['DELETE', 'PUT']`. Default `['DELETE']`. */
+        methods?: string[];
+        /**
+         * Servers where every request that can change data (anything but GET,
+         * HEAD and OPTIONS) asks first. Each entry is matched against the
+         * environment's name and URL, ignoring case: `['production', 'api.acme.com']`.
+         */
+        servers?: string[];
+      };
   /** Defaults for the OAuth 2 sign-in form in the Authorize dialog. */
   oauth?: {
     /** Client ID to pre-fill. */

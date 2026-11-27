@@ -174,6 +174,8 @@ interface Props {
   auth: AuthValues;
   onAuthorize: () => void;
   tryIt: boolean;
+  /** When and why sending needs a confirmation; see `confirmRequests`. */
+  guard: RequestGuard;
   /** Storage namespace for this spec; `null` turns remembering off. */
   storageKey: string | null;
   /** Called after each request that got a response, to record it in the history. */
@@ -181,6 +183,15 @@ interface Props {
   /** A history entry to load into this console. A new object each time it is picked. */
   restore: HistoryEntry | null;
 }
+
+export interface RequestGuard {
+  /** Lower-case methods that always ask. */
+  methods: ReadonlySet<string>;
+  /** Set when the current server is a guarded one: its name, for the prompt. */
+  guardedServer: string | null;
+}
+
+const READ_ONLY = new Set(['get', 'head', 'options']);
 
 /** Saved inputs, laid over the spec's defaults so new parameters still get theirs. */
 function startingValues(op: Operation, saved: SavedValues | null): TryValues {
@@ -200,7 +211,7 @@ function startingValues(op: Operation, saved: SavedValues | null): TryValues {
   };
 }
 
-export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, storageKey, onSent, restore }: Props) {
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, storageKey, onSent, restore }: Props) {
   const [values, setValues] = useState<TryValues>(() =>
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
   );
@@ -301,14 +312,20 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     }
     setProblem(null);
     const request = buildRequest(op, serverUrl, values, schemes, auth, false);
-    if (op.method === 'delete') {
+    const verb = op.method.toUpperCase();
+    const onGuardedServer = guard.guardedServer !== null && !READ_ONLY.has(op.method);
+    if (guard.methods.has(op.method) || onGuardedServer) {
       const confirmed = await confirmAction({
-        title: 'Send this DELETE request?',
-        message: 'It is sent to the real server and may permanently delete data there.',
-        subject: `DELETE ${request.url}`,
-        confirmLabel: 'Send DELETE',
+        title: onGuardedServer ? `Send this ${verb} to ${guard.guardedServer}?` : `Send this ${verb} request?`,
+        message:
+          op.method === 'delete'
+            ? 'It is sent to the real server and may permanently delete data there.'
+            : 'It is sent to the real server and may change data there.',
+        subject: `${verb} ${request.url}`,
+        confirmLabel: `Send ${verb}`,
         tone: 'danger',
-        rememberAs: 'send-delete',
+        // Remembered per method, and separately for each guarded server.
+        rememberAs: onGuardedServer ? `send-${op.method}@${guard.guardedServer}` : `send-${op.method}`,
       });
       if (!confirmed) return;
     }
