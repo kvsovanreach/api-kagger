@@ -112,6 +112,26 @@ check('OAuth client credentials flow returns a token', secondToken.startsWith('o
 await shot(page, '2b-oauth');
 await page.click('.dialog button[type="submit"]');
 
+// History: a past request can be loaded back, and typed values survive a reload.
+await page.click('[data-testid="history"]');
+const historyRows = await page.locator('.history-item').allTextContents();
+check('history lists sent requests, newest first', historyRows.length >= 6 && historyRows[0].includes('/receipt'), `${historyRows.length} entries`);
+await page.locator('.history-item', { hasText: 'cs_lakeshore' }).first().click();
+await page.waitForFunction(() => location.hash === '#op-getcampsite');
+await page.waitForSelector('[data-testid="live-getcampsite"] .live-meta:has-text("just now")');
+check('picking a history entry restores inputs and response', (await page.inputValue('#getcampsite-path\\:campsiteId')) === 'cs_lakeshore' && (await page.textContent('#op-getcampsite .code-card:last-child .code-body')).includes('"Lakeshore"') && (await page.textContent('[data-testid="live-getcampsite"] .live-meta')).includes('just now'));
+await page.fill('#getcampsite-path\\:campsiteId', 'cs_summit');
+await page.waitForTimeout(600);
+await page.reload();
+await page.waitForSelector('.intro h1');
+await page.click('[data-testid="try-getcampsite"]');
+check('typed values survive a reload', (await page.inputValue('#getcampsite-path\\:campsiteId')) === 'cs_summit');
+await page.locator('#op-getcampsite .console-actions button', { hasText: 'Reset' }).click();
+check('reset returns to the spec example', (await page.inputValue('#getcampsite-path\\:campsiteId')) === 'cs_pine_ridge');
+await page.click('[data-testid="history"]');
+check('history survives a reload', (await page.locator('.history-item').count()) >= 6);
+await page.keyboard.press('Escape');
+
 // Search palette.
 await page.keyboard.press('ControlOrMeta+k');
 await page.fill('.palette input', 'cancel');
@@ -126,6 +146,7 @@ await page.locator('#op-createreservation .expander').first().click();
 check('nested schema shows variants', (await page.locator('#op-createreservation .variant-tab').count()) === 2);
 
 // Named examples and callbacks.
+await page.click('[data-testid="try-createreservation"]');
 await page.selectOption('#op-createreservation .example-select', 'invoice');
 check('picking a named example fills the body', (await page.inputValue('#createreservation-body')).includes('"purchase_order": "PO-7731"'));
 await page.locator('#op-createreservation .response-head', { hasText: 'reservationConfirmed' }).click();

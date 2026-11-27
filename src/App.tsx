@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
-import { AuthDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
-import { FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
+import { AuthDialog, HistoryDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
+import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
 import { LazyOperation } from './components/LazyOperation';
 import { Sidebar } from './components/Sidebar';
 import { fetchSpec, loadModel, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
+import { addToHistory, loadHistory, saveHistory, specStorageKey, type HistoryEntry } from './lib/storage';
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -92,7 +93,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [serverIndex, setServerIndex] = useState(0);
   const [auth, setAuth] = useState<AuthValues>(loadAuth);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | null>(null);
+  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
 
   // Follow option changes made through `instance.update()`.
@@ -245,6 +246,39 @@ export default function App({ options }: { options: KaggerOptions }) {
     setDialog(null);
   };
 
+  // Remembered inputs and history are kept per spec.
+  const storageKey = useMemo(() => {
+    if (options.persist === false || !model) return null;
+    return specStorageKey(source.kind === 'url' ? new URL(source.url, location.href).href : `inline:${model.title}`);
+  }, [options.persist, model, source]);
+  const [sent, setSent] = useState<HistoryEntry[]>([]);
+  const [restore, setRestore] = useState<HistoryEntry | null>(null);
+  useEffect(() => {
+    setSent(storageKey ? loadHistory(storageKey) : []);
+    setRestore(null);
+  }, [storageKey]);
+  const recordSent = useCallback(
+    (entry: HistoryEntry) => {
+      if (!storageKey) return;
+      setSent((prev) => {
+        const next = addToHistory(prev, entry);
+        saveHistory(storageKey, next);
+        return next;
+      });
+    },
+    [storageKey],
+  );
+  const pickHistory = (entry: HistoryEntry) => {
+    // A copy, so picking the same entry twice still counts as a new request to restore.
+    setRestore({ ...entry });
+    navigate(`op-${entry.opId}`);
+  };
+  const clearHistory = () => {
+    setSent([]);
+    if (storageKey) saveHistory(storageKey, []);
+    setDialog(null);
+  };
+
   const openAuth = useCallback(() => setDialog('auth'), []);
   const closeDialog = useCallback(() => setDialog(null), []);
 
@@ -298,6 +332,18 @@ export default function App({ options }: { options: KaggerOptions }) {
             <button type="button" className={`btn ${authCount ? 'btn-soft' : 'btn-outline'}`} onClick={openAuth} data-testid="authorize">
               <LockIcon />
               <span className="btn-label">{authCount ? 'Authorized' : 'Authorize'}</span>
+            </button>
+          )}
+          {tryIt && storageKey && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setDialog('history')}
+              aria-label={`Request history (${sent.length})`}
+              title="Request history"
+              data-testid="history"
+            >
+              <ClockIcon />
             </button>
           )}
           {options.allowOpenSpec && (
@@ -372,6 +418,9 @@ export default function App({ options }: { options: KaggerOptions }) {
                     auth={auth}
                     onAuthorize={openAuth}
                     tryIt={tryIt}
+                    storageKey={storageKey}
+                    onSent={recordSent}
+                    restore={restore?.opId === op.id ? restore : null}
                   />
                 ))}
               </div>
@@ -391,6 +440,14 @@ export default function App({ options }: { options: KaggerOptions }) {
           auth={auth}
           oauthDefaults={options.oauth}
           onSave={saveAuth}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === 'history' && (
+        <HistoryDialog
+          entries={sent.filter((e) => model?.operations.some((op) => op.id === e.opId))}
+          onPick={pickHistory}
+          onClear={clearHistory}
           onClose={closeDialog}
         />
       )}

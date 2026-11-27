@@ -3,6 +3,8 @@ import { FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/o
 import type { SecurityScheme } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
+import type { HistoryEntry } from '../lib/storage';
+import { statusClass, timeAgo } from './OperationView';
 import { CloseIcon, FileIcon } from './Icons';
 
 export type SpecSource = { kind: 'url'; url: string } | { kind: 'text'; text: string; name: string };
@@ -246,6 +248,54 @@ export function AuthDialog({
           </button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+export function HistoryDialog({
+  entries,
+  onPick,
+  onClear,
+  onClose,
+}: {
+  entries: HistoryEntry[];
+  onPick: (entry: HistoryEntry) => void;
+  onClear: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog title="Request history" onClose={onClose}>
+      <div className="dialog-body">
+        {entries.length ? (
+          <>
+            <p className="dialog-lead">
+              Requests you sent from this page, newest first. Pick one to load its inputs and response back into the
+              console. Kept in this browser only.
+            </p>
+            <ul className="history">
+              {entries.map((entry) => (
+                <li key={entry.id}>
+                  <button type="button" className="history-item" onClick={() => onPick(entry)}>
+                    <span className={`method m-${entry.method}`}>{entry.method}</span>
+                    <code className="history-url" title={entry.url}>
+                      {entry.url.replace(/^https?:\/\/[^/]+/, '')}
+                    </code>
+                    <span className={`status ${statusClass(entry.status)}`}>{entry.status}</span>
+                    <span className="history-time">{timeAgo(entry.time)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="dialog-actions">
+              <button type="button" className="btn btn-ghost" onClick={onClear}>
+                Clear history
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="dialog-lead">Nothing yet. Requests you send with “Try it” will be listed here.</p>
+        )}
+      </div>
     </Dialog>
   );
 }

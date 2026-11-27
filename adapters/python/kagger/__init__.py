@@ -31,6 +31,7 @@ _OPTION_NAMES = {
     "try_it": "tryIt",
     "allow_open_spec": "allowOpenSpec",
     "oauth": "oauth",
+    "persist": "persist",
 }
 
 

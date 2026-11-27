@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { exampleFromSchema } from '../lib/example';
 import type { Callback, Operation, Param, SecurityScheme } from '../lib/openapi';
 import {
@@ -15,6 +15,15 @@ import {
   type TryValues,
 } from '../lib/request';
 import { LANGS, renderSnippet, type Lang } from '../lib/snippets';
+import {
+  historyEntry,
+  loadValues,
+  responseFromHistory,
+  saveValues,
+  toSaved,
+  type HistoryEntry,
+  type SavedValues,
+} from '../lib/storage';
 import { CodeCard, Tabs } from './CodeBlock';
 import { ChevronIcon, LockIcon, PlayIcon } from './Icons';
 import { Markdown } from './Markdown';
@@ -50,6 +59,14 @@ const PARAM_GROUPS: { in: Param['in']; title: string }[] = [
 
 const formatSize = (bytes: number) =>
   bytes < 1000 ? `${bytes} B` : bytes < 1e6 ? `${(bytes / 1000).toFixed(1)} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
+
+export function timeAgo(time: number): string {
+  const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
+  if (seconds < 45) return 'just now';
+  if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} min ago`;
+  if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
+  return `${Math.round(seconds / 86400)} d ago`;
+}
 
 function prettyBody(res: LiveResponse): { text: string; json: boolean } {
   if (!res.body) return { text: '', json: false };
@@ -112,7 +129,7 @@ function CallbackItem({ callback }: { callback: Callback }) {
 type Live =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'done'; res: LiveResponse }
+  | { kind: 'done'; res: LiveResponse; fromHistory?: number }
   | { kind: 'error'; message: string };
 
 interface Props {
@@ -122,14 +139,65 @@ interface Props {
   auth: AuthValues;
   onAuthorize: () => void;
   tryIt: boolean;
+  /** Storage namespace for this spec; `null` turns remembering off. */
+  storageKey: string | null;
+  /** Called after each request that got a response, to record it in the history. */
+  onSent: (entry: HistoryEntry) => void;
+  /** A history entry to load into this console. A new object each time it is picked. */
+  restore: HistoryEntry | null;
 }
 
-export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt }: Props) {
-  const [values, setValues] = useState<TryValues>(() => initialValues(op));
-  const [consoleOpen, setConsoleOpen] = useState(false);
+/** Saved inputs, laid over the spec's defaults so new parameters still get theirs. */
+function startingValues(op: Operation, saved: SavedValues | null): TryValues {
+  const fresh = initialValues(op);
+  if (!saved) return fresh;
+  const contentType = op.requestBody?.content.some((m) => m.contentType === saved.contentType)
+    ? saved.contentType
+    : fresh.contentType;
+  const body = contentType === fresh.contentType ? fresh : { ...fresh, ...bodyValues(op, contentType) };
+  const known = (stored: Record<string, string> | undefined, defaults: Record<string, string>) =>
+    Object.fromEntries(Object.keys(defaults).map((k) => [k, stored?.[k] ?? defaults[k]]));
+  return {
+    ...body,
+    params: known(saved.params, fresh.params),
+    form: known(saved.form, body.form),
+    body: typeof saved.body === 'string' && contentType === saved.contentType ? saved.body : body.body,
+  };
+}
+
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, storageKey, onSent, restore }: Props) {
+  const [values, setValues] = useState<TryValues>(() =>
+    restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
+  );
+  const [consoleOpen, setConsoleOpen] = useState(Boolean(restore));
   const [lang, setLang] = useState<Lang>('curl');
-  const [live, setLive] = useState<Live>({ kind: 'idle' });
+  const [live, setLive] = useState<Live>(() =>
+    restore ? { kind: 'done', res: responseFromHistory(restore), fromHistory: restore.time } : { kind: 'idle' },
+  );
   const [problem, setProblem] = useState<string | null>(null);
+
+  // Load a history entry picked while this section is already on screen.
+  const applied = useRef(restore);
+  useEffect(() => {
+    if (!restore || applied.current === restore) return;
+    applied.current = restore;
+    setValues(startingValues(op, restore.values));
+    setLive({ kind: 'done', res: responseFromHistory(restore), fromHistory: restore.time });
+    setProblem(null);
+    setConsoleOpen(true);
+  }, [restore, op]);
+
+  // Remember what was typed, shortly after the last keystroke.
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!storageKey || !touched.current) return;
+    const timer = window.setTimeout(() => saveValues(storageKey, op.id, toSaved(values)), 400);
+    return () => window.clearTimeout(timer);
+  }, [values, storageKey, op.id]);
+  const change: typeof setValues = (next) => {
+    touched.current = true;
+    setValues(next);
+  };
 
   const successStatus = op.responses.find((r) => r.status.startsWith('2'))?.status ?? op.responses[0]?.status;
   const [openStatus, setOpenStatus] = useState<string | undefined>(successStatus);
@@ -183,7 +251,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
   useEffect(() => () => void (blobUrl && URL.revokeObjectURL(blobUrl)), [blobUrl]);
 
   const setParam = (key: string, value: string) =>
-    setValues((v) => ({ ...v, params: { ...v.params, [key]: value } }));
+    change((v) => ({ ...v, params: { ...v.params, [key]: value } }));
 
   const send = async () => {
     const missing = missingRequired(op, values);
@@ -194,8 +262,13 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     setProblem(null);
     setLive({ kind: 'loading' });
     try {
-      const res = await sendRequest(buildRequest(op, serverUrl, values, schemes, auth, false));
+      const request = buildRequest(op, serverUrl, values, schemes, auth, false);
+      const res = await sendRequest(request);
       setLive({ kind: 'done', res });
+      if (storageKey) {
+        saveValues(storageKey, op.id, toSaved(values));
+        onSent(historyEntry(op, request.url, values, res));
+      }
     } catch (err) {
       setLive({ kind: 'error', message: (err as Error).message });
     }
@@ -205,6 +278,8 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     setValues(initialValues(op));
     setLive({ kind: 'idle' });
     setProblem(null);
+    touched.current = false;
+    if (storageKey) saveValues(storageKey, op.id, null);
   };
 
   return (
@@ -411,7 +486,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                         defaultValue=""
                         onChange={(e) => {
                           const picked = bodyMedia.examples.find((x) => x.name === e.target.value);
-                          if (picked) setValues((v) => ({ ...v, body: toCode(picked.value).code }));
+                          if (picked) change((v) => ({ ...v, body: toCode(picked.value).code }));
                         }}
                       >
                         <option value="" disabled>
@@ -429,7 +504,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                         aria-label="Content type"
                         value={values.contentType ?? ''}
                         onChange={(e) =>
-                          setValues((v) => ({ ...v, ...bodyValues(op, e.target.value) }))
+                          change((v) => ({ ...v, ...bodyValues(op, e.target.value) }))
                         }
                       >
                         {body.content.map((m) => (
@@ -459,14 +534,14 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                                 type="file"
                                 multiple={field.multiple}
                                 onChange={(e) =>
-                                  setValues((v) => ({ ...v, files: { ...v.files, [field.name]: [...(e.target.files ?? [])] } }))
+                                  change((v) => ({ ...v, files: { ...v.files, [field.name]: [...(e.target.files ?? [])] } }))
                                 }
                               />
                             ) : options ? (
                               <select
                                 id={fieldId}
                                 value={values.form[field.name] ?? ''}
-                                onChange={(e) => setValues((v) => ({ ...v, form: { ...v.form, [field.name]: e.target.value } }))}
+                                onChange={(e) => change((v) => ({ ...v, form: { ...v.form, [field.name]: e.target.value } }))}
                               >
                                 <option value="">{field.required ? 'Select…' : 'None'}</option>
                                 {options.map((o) => (
@@ -483,7 +558,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                                 autoComplete="off"
                                 placeholder={field.schema.type ?? 'value'}
                                 value={values.form[field.name] ?? ''}
-                                onChange={(e) => setValues((v) => ({ ...v, form: { ...v.form, [field.name]: e.target.value } }))}
+                                onChange={(e) => change((v) => ({ ...v, form: { ...v.form, [field.name]: e.target.value } }))}
                               />
                             )}
                           </div>
@@ -494,7 +569,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                     <input
                       id={`${op.id}-body`}
                       type="file"
-                      onChange={(e) => setValues((v) => ({ ...v, bodyFile: e.target.files?.[0] ?? null }))}
+                      onChange={(e) => change((v) => ({ ...v, bodyFile: e.target.files?.[0] ?? null }))}
                     />
                   ) : (
                     <textarea
@@ -502,7 +577,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       spellCheck={false}
                       rows={Math.min(14, Math.max(4, values.body.split('\n').length))}
                       value={values.body}
-                      onChange={(e) => setValues((v) => ({ ...v, body: e.target.value }))}
+                      onChange={(e) => change((v) => ({ ...v, body: e.target.value }))}
                     />
                   )}
                 </div>
@@ -575,6 +650,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       {live.res.status} {live.res.statusText}
                     </span>
                     <span className="live-meta">
+                      {live.fromHistory ? `${timeAgo(live.fromHistory)} · ` : ''}
                       {live.res.ms} ms · {formatSize(live.res.size)}
                     </span>
                   </div>
@@ -599,6 +675,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                   )
                 }
                 footer={
+                  live.fromHistory ? undefined : (
                   <details className="live-headers">
                     <summary>Response headers ({live.res.headers.length})</summary>
                     <dl>
@@ -610,6 +687,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                       ))}
                     </dl>
                   </details>
+                  )
                 }
               />
             );

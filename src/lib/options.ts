@@ -24,6 +24,11 @@ export interface KaggerOptions {
   defaultServer?: string | number;
   /** Let visitors send requests from the page. Set to `false` for read-only docs. Default `true`. */
   tryIt?: boolean;
+  /**
+   * Remember console inputs and a history of sent requests in the visitor's
+   * browser (localStorage). Credentials and files are never stored. Default `true`.
+   */
+  persist?: boolean;
   /** Defaults for the OAuth 2 sign-in form in the Authorize dialog. */
   oauth?: {
     /** Client ID to pre-fill. */
