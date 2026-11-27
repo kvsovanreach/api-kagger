@@ -5,14 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "api-kagger"
 version = "0.1.0"
-description = "Serve the Kagger API reference (a Swagger UI alternative) from FastAPI or Starlette."
+description = "Serve the Kagger API reference (a Swagger UI alternative) from FastAPI, Starlette, Flask or Django."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.8"
-dependencies = ["starlette>=0.27"]
+# No hard dependencies: each integration imports its framework when it is used.
+dependencies = []
 
 [project.optional-dependencies]
-test = ["fastapi", "httpx", "pytest"]
+test = ["fastapi", "httpx", "flask", "django", "pytest"]
 
 [project.urls]
 Repository = "https://github.com/kvsovanreach/api-kagger"

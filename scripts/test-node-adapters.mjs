@@ -2,6 +2,8 @@
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import express from 'express';
+import Fastify from 'fastify';
+import { kaggerFastify } from 'api-kagger/fastify';
 import { kagger, renderHtml } from 'api-kagger/express';
 
 const require = createRequire(import.meta.url);
@@ -68,6 +70,32 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   res = await fetch(`${server.url}/api/docs`, { method: 'HEAD' });
   check('http: HEAD has no body', res.status === 200 && (await res.text()) === '');
   server.close();
+}
+
+// ── Fastify ──
+{
+  const app = Fastify();
+  await app.register(kaggerFastify, { routePrefix: '/docs', spec: async () => document, title: 'Acme' });
+  await app.register(async (scope) => scope.register(kaggerFastify, { routePrefix: 'reference', url: '/static/openapi.yaml', tryIt: false }), { prefix: '/v2' });
+  app.get('/health', async () => 'ok');
+  let res = await app.inject({ url: '/docs' });
+  check('fastify: serves the page', res.statusCode === 200 && res.headers['content-type'].startsWith('text/html') && res.body.includes('"url":"/docs/openapi.json"') && res.body.includes('src="/docs/kagger.js"'));
+  res = await app.inject({ url: '/docs/openapi.json' });
+  check('fastify: serves a spec from an async function', res.statusCode === 200 && res.json().info.title === document.info.title);
+  res = await app.inject({ url: '/docs/kagger.js' });
+  check('fastify: serves kagger.js', res.statusCode === 200 && res.headers['content-type'].startsWith('text/javascript') && res.body.includes('Kagger'));
+  res = await app.inject({ url: '/docs/kagger.css' });
+  check('fastify: serves kagger.css', res.statusCode === 200 && res.headers['content-type'].startsWith('text/css'));
+  res = await app.inject({ url: '/v2/reference' });
+  check('fastify: respects the prefix it is registered under', res.statusCode === 200 && res.body.includes('src="/v2/reference/kagger.js"') && res.body.includes('"url":"/static/openapi.yaml"') && res.body.includes('"tryIt":false'));
+  res = await app.inject({ url: '/v2/reference/openapi.json' });
+  check('fastify: no spec route without the spec option', res.statusCode === 404);
+  res = await app.inject({ url: '/health' });
+  check('fastify: other routes are untouched', res.body === 'ok');
+  let rejected = false;
+  await Fastify().register(kaggerFastify, {}).ready().catch(() => (rejected = true));
+  check('fastify: missing url and spec is rejected', rejected);
+  await app.close();
 }
 
 // ── Module formats ──

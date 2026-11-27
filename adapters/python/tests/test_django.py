@@ -1,0 +1,60 @@
+import django
+import pytest
+from django.conf import settings
+
+if not settings.configured:
+    settings.configure(DEBUG=True, SECRET_KEY="test", ROOT_URLCONF=__name__, ALLOWED_HOSTS=["*"], MIDDLEWARE=[], INSTALLED_APPS=[])
+    django.setup()
+
+from django.http import JsonResponse  # noqa: E402
+from django.test import Client  # noqa: E402
+from django.urls import path  # noqa: E402
+
+from kagger.django import kagger_urls  # noqa: E402
+
+
+def schema(request):
+    return JsonResponse({"openapi": "3.0.3", "info": {"title": "Acme", "version": "1"}, "paths": {}})
+
+
+urlpatterns = [
+    path("api/schema/", schema),
+    *kagger_urls("docs/", openapi_url="/api/schema/", title="Acme </script>", accent_color="#e11d48"),
+    *kagger_urls("reference", openapi_url="https://specs.example/acme.yaml", assets_url="https://cdn.example/kagger/", try_it=False),
+]
+
+
+def test_serves_page_with_and_without_trailing_slash():
+    c = Client()
+    for url in ("/docs/", "/docs"):
+        page = c.get(url)
+        assert page.status_code == 200, url
+        assert page["Content-Type"].startswith("text/html")
+    html = c.get("/docs/").content.decode()
+    assert '"url": "/api/schema/"' in html and '"accentColor": "#e11d48"' in html
+    assert 'src="/docs/kagger.js"' in html
+    assert "\\u003c/script>" in html and '</script>"' not in html
+
+
+def test_serves_assets():
+    c = Client()
+    js = c.get("/docs/kagger.js")
+    assert js.status_code == 200 and js["Content-Type"].startswith("text/javascript") and b"Kagger" in js.content
+    assert js["Cache-Control"] == "public, max-age=3600"
+    assert c.get("/docs/kagger.css")["Content-Type"].startswith("text/css")
+    assert c.get("/api/schema/").json()["info"]["title"] == "Acme"
+
+
+def test_external_spec_and_assets():
+    c = Client()
+    html = c.get("/reference/").content.decode()
+    assert '"url": "https://specs.example/acme.yaml"' in html and '"tryIt": false' in html
+    assert 'src="https://cdn.example/kagger/kagger.js"' in html
+    assert c.get("/reference/kagger.js").status_code == 404
+
+
+def test_script_prefix_and_bad_options():
+    html = Client().get("/docs/", SCRIPT_NAME="/app").content.decode()
+    assert '"url": "/app/api/schema/"' in html and 'src="/app/docs/kagger.js"' in html
+    with pytest.raises(TypeError):
+        kagger_urls(colour="red")

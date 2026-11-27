@@ -1,0 +1,54 @@
+'use strict';
+/**
+ * Fastify plugin:
+ *
+ *   await app.register(require('api-kagger/fastify'), { routePrefix: '/docs', url: '/openapi.json' });
+ *
+ * With @fastify/swagger, hand it the generated document:
+ *
+ *   await app.register(kagger, { routePrefix: '/docs', spec: () => app.swagger() });
+ */
+const { renderHtml, readAsset } = require('./index.cjs');
+
+const ASSETS = {
+  'kagger.js': 'text/javascript; charset=utf-8',
+  'kagger.css': 'text/css; charset=utf-8',
+};
+
+function kaggerFastify(fastify, config, done) {
+  const { routePrefix = '/docs', spec, assetsUrl, pageTitle, ...options } = config;
+  if (spec === undefined && !options.url && !(Array.isArray(options.specs) && options.specs.length)) {
+    return done(new Error('Kagger: pass `url`, `spec` or `specs` to the plugin.'));
+  }
+  const base = `/${String(routePrefix).replace(/^\/+|\/+$/g, '')}`.replace(/\/$/, '');
+  // The plugin may itself be registered under a prefix; links must include it.
+  const mount = `${fastify.prefix ?? ''}${base}`;
+
+  const page = (_request, reply) =>
+    reply.type('text/html; charset=utf-8').send(
+      renderHtml({
+        assetsUrl: assetsUrl ?? (mount || '/'),
+        pageTitle,
+        options: spec === undefined ? options : { ...options, url: `${mount}/openapi.json` },
+      }),
+    );
+  fastify.get(base || '/', page);
+  if (base) fastify.get(`${base}/`, page);
+
+  if (spec !== undefined) {
+    fastify.get(`${base}/openapi.json`, async (request, reply) => {
+      const document = typeof spec === 'function' ? await spec(request) : spec;
+      return reply.type('application/json; charset=utf-8').send(typeof document === 'string' ? document : JSON.stringify(document));
+    });
+  }
+  if (assetsUrl === undefined) {
+    for (const [name, type] of Object.entries(ASSETS)) {
+      fastify.get(`${base}/${name}`, (_request, reply) => reply.header('Cache-Control', 'public, max-age=3600').type(type).send(readAsset(name)));
+    }
+  }
+  done();
+}
+
+module.exports = kaggerFastify;
+module.exports.default = kaggerFastify;
+module.exports.kaggerFastify = kaggerFastify;

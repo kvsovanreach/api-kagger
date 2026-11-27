@@ -1,4 +1,38 @@
-# Kagger for FastAPI and Starlette
+# Kagger for Python web frameworks
+
+One package, with an integration each for FastAPI and Starlette, Flask, and Django. It has no hard
+dependencies; each integration imports its framework when you use it.
+
+## Flask
+
+```python
+from flask import Flask
+from kagger.flask import init_kagger
+
+app = Flask(__name__)
+init_kagger(app, openapi_url="/openapi.json")   # docs at /docs
+```
+
+`openapi_url` is where your OpenAPI document is served (for example by flask-smorest, APIFlask or
+your own route). `init_kagger(app, "/reference", ...)` serves it elsewhere.
+
+## Django (and Django REST framework)
+
+```python
+# urls.py
+from kagger.django import kagger_urls
+
+urlpatterns = [
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),  # drf-spectacular
+    *kagger_urls("docs/", openapi_url="/api/schema/"),
+]
+```
+
+Both take the same keyword options as the FastAPI integration below (`title`, `logo`,
+`accent_color`, `try_it`, …), plus `page_title` and `assets_url`, and both follow the script prefix
+when the app is mounted under one.
+
+## FastAPI and Starlette
 
 ```python
 from fastapi import FastAPI

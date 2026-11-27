@@ -1,0 +1,47 @@
+import pytest
+from flask import Flask
+
+from kagger.flask import init_kagger
+
+
+def client(**kwargs):
+    app = Flask("acme")
+
+    @app.get("/openapi.json")
+    def spec():
+        return {"openapi": "3.0.3", "info": {"title": "Acme", "version": "1"}, "paths": {}}
+
+    init_kagger(app, **kwargs)
+    return app.test_client()
+
+
+def test_serves_page_and_assets():
+    c = client()
+    page = c.get("/docs")
+    assert page.status_code == 200
+    assert page.mimetype == "text/html"
+    html = page.get_data(as_text=True)
+    assert "Kagger.mount('#kagger', {\"url\": \"/openapi.json\"})" in html
+    assert 'src="/docs/kagger.js"' in html and "<title>acme reference</title>" in html
+    js = c.get("/docs/kagger.js")
+    assert js.status_code == 200 and js.content_type.startswith("text/javascript") and b"Kagger" in js.data
+    assert c.get("/docs/kagger.css").content_type.startswith("text/css")
+    assert c.get("/docs/other.js").status_code == 404
+    assert c.get("/openapi.json").json["info"]["title"] == "Acme"
+
+
+def test_options_path_and_script_root():
+    c = client(path="reference/", openapi_url="/spec.yaml", title="Acme </script>", try_it=False, logo_layout="cobrand")
+    html = c.get("/reference").get_data(as_text=True)
+    assert '"tryIt": false' in html and '"logoLayout": "cobrand"' in html
+    assert "\\u003c/script>" in html and '</script>"' not in html
+    mounted = c.get("/reference", base_url="http://localhost/api").get_data(as_text=True)
+    assert '"url": "/api/spec.yaml"' in mounted and 'src="/api/reference/kagger.js"' in mounted
+
+
+def test_external_assets_and_bad_options():
+    c = client(assets_url="https://cdn.example/kagger")
+    assert 'src="https://cdn.example/kagger/kagger.js"' in c.get("/docs").get_data(as_text=True)
+    assert c.get("/docs/kagger.js").status_code == 404
+    with pytest.raises(TypeError):
+        init_kagger(Flask("x"), colour="red")
