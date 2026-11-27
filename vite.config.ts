@@ -246,5 +246,6 @@ export default defineConfig({
   base: './',
   plugins: [react(), sampleApiMock()],
   define: { __KAGGER_VERSION__: JSON.stringify(pkg.version) },
-  build: { outDir: 'dist/app', emptyOutDir: true },
+  // Fonts are small; inlining them keeps the stylesheet self-contained.
+  build: { outDir: 'dist/app', emptyOutDir: true, assetsInlineLimit: 64 * 1024 },
 });

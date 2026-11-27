@@ -17,6 +17,8 @@ export default defineConfig({
   build: {
     outDir: 'dist/lib',
     emptyOutDir: true,
+    // Inline the fonts so kagger.css stays the only stylesheet file to serve.
+    assetsInlineLimit: 64 * 1024,
     lib: {
       entry: 'src/kagger.tsx',
       name: 'Kagger',
