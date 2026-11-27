@@ -534,6 +534,8 @@ export default function App({ options }: { options: KaggerOptions }) {
     },
     [storageKey],
   );
+  // A request picked for one spec must not be restored into another.
+  useEffect(() => setRestore(null), [model]);
   const pickHistory = (entry: HistoryEntry) => {
     // A copy, so picking the same entry twice still counts as a new request to restore.
     setRestore({ ...entry });
