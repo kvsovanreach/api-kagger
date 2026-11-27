@@ -1,0 +1,40 @@
+# Kagger Spring Boot Starter
+
+Serves the Kagger API reference from a Spring Boot 3 (Spring MVC) application. Add the starter and
+open `/docs`; it reads the OpenAPI document from `/v3/api-docs`, which is where
+[springdoc-openapi](https://springdoc.org) publishes it.
+
+```xml
+<dependency>
+  <groupId>io.github.kvsovanreach</groupId>
+  <artifactId>kagger-spring-boot-starter</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+## Configuration
+
+```properties
+kagger.path=/docs                  # where the page is served
+kagger.spec-url=/v3/api-docs       # where the OpenAPI document is served
+kagger.title=Acme API              # name in the top bar
+kagger.logo=/logo.svg
+kagger.accent-color=#e11d48
+kagger.theme=auto                  # light, dark or auto
+kagger.try-it=true                 # false for read-only docs
+kagger.default-server=https://staging.acme.dev
+kagger.page-title=API reference    # the page's <title>
+kagger.assets-url=                 # load kagger.js/css from elsewhere instead of the bundled copies
+kagger.enabled=true
+```
+
+## Install
+
+The starter is not on Maven Central yet. From a checkout of the repository:
+
+```sh
+npm install && npm run build       # builds the bundle and copies it into this module
+cd adapters/spring && mvn install  # installs the starter into your local Maven repository
+```
+
+Requires Java 17+ and Spring Boot 3. WebFlux applications are not supported.

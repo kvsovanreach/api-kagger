@@ -100,6 +100,12 @@ setup_kagger(app)  # replaces the built-in Swagger UI at /docs
 Options are keyword arguments in snake case (`accent_color="#e11d48"`, `try_it=False`, …). See
 [adapters/python](adapters/python/README.md) for installation and the full list.
 
+### Spring Boot
+
+Add the starter and open `/docs`. It reads the document from `/v3/api-docs`, where springdoc-openapi
+publishes it, and is configured through `kagger.*` properties. See
+[adapters/spring](adapters/spring/README.md).
+
 ## Develop
 
 ```sh

@@ -7,3 +7,5 @@ __pycache__
 adapters/python/kagger/static/
 .pytest_cache
 build/
+adapters/spring/src/main/resources/META-INF/resources/webjars/kagger/
+adapters/spring/target/
