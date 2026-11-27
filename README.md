@@ -391,6 +391,7 @@ kagger lint openapi.yaml                 # report gaps that make the docs worse
 kagger mock openapi.yaml                 # serve example responses, before the API exists
 kagger diff v1.yaml v2.yaml              # list what changed, breaking changes first
 kagger run openapi.yaml requests.json    # run saved requests and check the responses
+kagger verify openapi.yaml --server URL  # call a running server and report where it departs from the spec
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
@@ -412,6 +413,36 @@ A request saved while a response is on screen keeps that response's status as a 
 are passed on to the requests that follow, so a "create" can feed the "read" after it. The command
 exits with status 1 when any request fails; `--var name=value` sets starting variables and `--bail`
 stops at the first failure.
+
+### Checking a server against its spec
+
+`kagger verify` calls each endpoint of a running server with the examples the spec gives, and
+compares the answers with what the spec documents: the status, the content type and the shape of
+the body. It finds drift without anyone writing tests.
+
+```sh
+kagger verify openapi.yaml --server https://staging.acme.dev --auth bearerAuth=$TOKEN
+```
+
+```text
+ok       GET /campsites  → 200 in 41 ms
+DRIFT    GET /campsites/{campsiteId}  → 200 in 18 ms
+         1 difference from the documented 200 response.
+         price_per_night: expected number, got string
+skipped  POST /reservations
+         It changes data. Pass --unsafe to call it.
+```
+
+- Only `GET`, `HEAD` and `OPTIONS` are called unless you pass `--unsafe`. Point that at a test
+  environment: it really sends the `POST`s and `DELETE`s.
+- An endpoint is skipped when a required parameter has no example. Add one to the spec, or pass
+  `--param campsiteId=cs_1`. File uploads and event streams are always skipped.
+- A documented error counts as a match (the server did what the spec says). `--strict` treats a 4xx
+  or 5xx answer as drift, on the grounds that the spec's examples should describe a request that works.
+- `--operation getCampsite` or `--operation "GET /campsites"` checks only those; `--bail` stops at
+  the first problem; `--format json` prints the full report.
+
+The exit status is 1 when something drifted or could not be reached, so it can gate a deploy.
 
 ### Linting
 

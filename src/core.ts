@@ -9,5 +9,6 @@ export { exampleFromSchema } from './lib/example';
 export { BUILT_IN_RULES, checkLintConfig, lintSpec, summarize, type CustomRule, type LintConfig, type LintIssue, type LintReport, type Severity } from './lib/lint';
 export { importFromText, type SavedRequest } from './lib/collection';
 export { runCollection, type RunReport, type StepResult } from './lib/runner';
+export { verifyServer, type VerifyReport, type VerifyResult } from './lib/verify';
 export { mockResponse, type MockRequest, type MockResponse } from './lib/mock';
 export { buildModel, parseSpec, parseText, type ApiModel, type Operation } from './lib/openapi';

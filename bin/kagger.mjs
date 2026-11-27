@@ -20,6 +20,7 @@ Usage
   kagger mock <spec> [options]     Serve example responses from the spec
   kagger diff <old> <new> [options]  List what changed between two versions
   kagger run <spec> <collection> [options]  Run saved requests and check the responses
+  kagger verify <spec> [options]   Call a running server and report where it departs from the spec
 
 <spec> is a path or URL to an OpenAPI document (JSON or YAML). Give build several
 specs to put them in one site with a switcher between them.
@@ -42,6 +43,17 @@ Lint options
       --format <name>    text (default) or json
       --config <file>    Rules of your own (default: .kagger-lint.yaml, when present)
       --preset <name>    recommended (default), strict or minimal
+
+Verify options
+      --server <url>     The server to call (default: the spec's first server)
+      --auth <key=value> A credential for a security scheme (repeatable)
+      --param <name=value>  A value for a parameter the spec gives no example for (repeatable)
+      --operation <id>   Only this endpoint: an operationId or "GET /path" (repeatable)
+      --unsafe           Also call endpoints that change data (POST, PUT, PATCH, DELETE)
+      --strict           Count a documented 4xx or 5xx answer as drift
+      --timeout <ms>     Give up on a request after this long (default: 15000)
+      --bail             Stop at the first problem
+      --format <name>    text (default) or json
 
 Run options (the collection is a file exported from the page's Requests dialog)
       --server <url>     Base URL to send the requests to (default: the spec's first server)
@@ -101,6 +113,11 @@ function parse(argv) {
         auth: { type: 'string', multiple: true },
         var: { type: 'string', multiple: true },
         bail: { type: 'boolean', default: false },
+        param: { type: 'string', multiple: true },
+        operation: { type: 'string', multiple: true },
+        unsafe: { type: 'boolean', default: false },
+        strict: { type: 'boolean', default: false },
+        timeout: { type: 'string', default: '15000' },
         previous: { type: 'string', multiple: true },
         'fail-on-breaking': { type: 'boolean', default: false },
         delay: { type: 'string', default: '0' },
@@ -447,7 +464,43 @@ async function runSaved(specLocation, collectionLocation, values) {
   if (report.failed) process.exitCode = 1;
 }
 
-const COMMANDS = { build, serve, lint, mock, diff, run: runSaved };
+async function verify(specLocation, values) {
+  if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
+  const timeout = Number(values.timeout);
+  if (!Number.isFinite(timeout) || timeout <= 0) throw new UsageError('--timeout must be a number of milliseconds.');
+  const core = await loadCore();
+  const model = core.buildModel(core.parseSpec(JSON.stringify((await loadDocument(specLocation)).document)), isUrl(specLocation) ? specLocation : 'http://localhost/');
+  const serverUrl = (values.server ?? model.servers[0]?.url ?? '').replace(/\/+$/, '');
+  if (!/^https?:\/\//.test(serverUrl)) throw new UsageError('Say which server to call with --server https://…');
+
+  const text = values.format === 'text';
+  const mark = { ok: 'ok     ', drift: 'DRIFT  ', skipped: 'skipped', error: 'ERROR  ' };
+  const report = await core.verifyServer({
+    model,
+    serverUrl,
+    auth: pairs(values.auth, '--auth'),
+    params: pairs(values.param, '--param'),
+    only: values.operation,
+    unsafe: values.unsafe,
+    strict: values.strict,
+    bail: values.bail,
+    timeout,
+    onResult: (result) => {
+      if (!text) return;
+      console.log(`${mark[result.outcome]}  ${result.method} ${result.path}${result.status ? `  → ${result.status} in ${result.ms} ms` : ''}`);
+      if (result.outcome !== 'ok') console.log(`         ${result.detail}`);
+      for (const issue of result.issues) console.log(`         ${issue.path}: ${issue.message}`);
+    },
+  });
+  if (values.operation?.length && !report.results.length) throw new UsageError(`No endpoint matches --operation ${values.operation.join(', ')}.`);
+  if (text) {
+    const { ok, drift, skipped, error } = report.counts;
+    console.log(`\n${serverUrl}: ${ok} match the spec, ${drift} drifted, ${error} could not be reached, ${skipped} skipped`);
+  } else console.log(JSON.stringify(report, null, 2));
+  if (report.counts.drift || report.counts.error) process.exitCode = 1;
+}
+
+const COMMANDS = { build, serve, lint, mock, diff, run: runSaved, verify };
 
 async function main() {
   const { values, positionals } = parse(process.argv.slice(2));

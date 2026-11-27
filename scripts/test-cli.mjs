@@ -1,6 +1,7 @@
 // Tests the `kagger` command line. Usage: `npm run build:lib && npm run test:cli` (needs Chrome).
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -180,6 +181,45 @@ const startServer = (args) =>
     check('run rejects a server that is not a URL', res.code === 2);
   }
   proc.kill();
+}
+
+// verify: the mock agrees with its own spec; a server that drifted does not
+{
+  const { proc, url, log } = await startServer(['mock', sample, '--port', '0']);
+  if (!url) check('mock starts for verify', false, log());
+  else {
+    res = await run('verify', sample, '--server', url, '--auth', 'bearerAuth=demo');
+    check('verify calls the read endpoints and skips the ones that change data', res.code === 0 && res.stdout.includes('ok       GET /campsites/{campsiteId}  → 200') && res.stdout.includes('skipped  POST /reservations') && res.stdout.includes('7 match the spec, 0 drifted, 0 could not be reached, 5 skipped'), res.stdout.slice(-300));
+    res = await run('verify', sample, '--server', url, '--auth', 'bearerAuth=demo', '--unsafe', '--format', 'json');
+    const all = JSON.parse(res.stdout);
+    check('verify --unsafe also calls the writes, and explains what it cannot send', all.counts.ok === 11 && all.counts.skipped === 1 && all.results.find((r) => r.outcome === 'skipped').detail.includes('file uploads are not sent'), JSON.stringify(all.counts));
+    res = await run('verify', sample, '--server', url, '--operation', 'getCurrentGuest', '--operation', 'GET /campsites', '--strict');
+    check('verify --operation narrows the run, and --strict rejects a documented error', res.code === 1 && res.stdout.includes('ok       GET /campsites ') && res.stdout.includes('DRIFT    GET /guests/me  → 401') && res.stdout.includes('1 match the spec, 1 drifted'), res.stdout);
+    res = await run('verify', sample, '--server', url, '--operation', 'nope');
+    check('verify rejects an --operation that matches nothing', res.code === 2);
+  }
+  proc?.kill();
+  const drifted = createServer((request, response) => {
+    if (request.url.startsWith('/campsites?') || request.url === '/campsites') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ data: [{ id: 7, name: 'Pine Flat' }], next_cursor: null }));
+    } else if (request.url === '/guests/me') {
+      response.writeHead(503, { 'content-type': 'application/json' });
+      response.end('{"error":"down"}');
+    } else {
+      response.writeHead(200, { 'content-type': 'text/html' });
+      response.end('<p>hello</p>');
+    }
+  });
+  await new Promise((done) => drifted.listen(0, done));
+  const driftUrl = `http://localhost:${drifted.address().port}`;
+  res = await run('verify', sample, '--server', driftUrl, '--auth', 'bearerAuth=demo');
+  check('verify reports a wrong field type, an undocumented status and a wrong content type', res.code === 1 && /DRIFT    GET \/campsites  → 200[^]*data\[0\]\.id/.test(res.stdout) && res.stdout.includes('Status 503 is not documented') && res.stdout.includes('Content type text/html is not listed'), res.stdout.slice(0, 900));
+  res = await run('verify', sample, '--server', driftUrl, '--bail');
+  check('verify --bail stops at the first problem', res.code === 1 && res.stdout.includes('1 drifted') && !res.stdout.includes('/guests/me'));
+  drifted.close();
+  res = await run('verify', sample, '--server', driftUrl, '--operation', 'GET /campsites');
+  check('verify reports a server that cannot be reached', res.code === 1 && res.stdout.includes('ERROR    GET /campsites') && res.stdout.includes('1 could not be reached'), res.stdout);
 }
 
 // mock
