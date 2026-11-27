@@ -1,0 +1,61 @@
+{
+  "name": "kagger-vscode",
+  "displayName": "Kagger: OpenAPI preview and lint",
+  "description": "Preview an OpenAPI, Swagger 2.0 or AsyncAPI file as a Kagger reference while you edit it, with documentation-quality findings underlined in the editor.",
+  "version": "0.1.0",
+  "publisher": "kagger",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kvsovanreach/api-kagger.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Linters", "Visualization", "Other"],
+  "keywords": ["openapi", "swagger", "asyncapi", "api", "documentation", "preview", "lint"],
+  "icon": "icon.png",
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:yaml", "onLanguage:json", "onLanguage:jsonc"],
+  "contributes": {
+    "commands": [
+      { "command": "kagger.preview", "title": "Open Preview to the Side", "category": "Kagger", "icon": "$(open-preview)" },
+      { "command": "kagger.lint", "title": "Check This Spec", "category": "Kagger" }
+    ],
+    "menus": {
+      "editor/title": [{ "command": "kagger.preview", "when": "kagger.isSpec", "group": "navigation" }],
+      "commandPalette": [
+        { "command": "kagger.preview", "when": "editorLangId == yaml || editorLangId == json || editorLangId == jsonc" },
+        { "command": "kagger.lint", "when": "editorLangId == yaml || editorLangId == json || editorLangId == jsonc" }
+      ]
+    },
+    "keybindings": [{ "command": "kagger.preview", "key": "ctrl+k p", "mac": "cmd+k p", "when": "kagger.isSpec" }],
+    "configuration": {
+      "title": "Kagger",
+      "properties": {
+        "kagger.lint.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Underline documentation-quality findings in OpenAPI files."
+        },
+        "kagger.lint.preset": {
+          "type": "string",
+          "enum": ["recommended", "strict", "minimal"],
+          "default": "recommended",
+          "description": "Which rules to apply when the workspace has no .kagger-lint file, or it does not set \"extends\"."
+        },
+        "kagger.lint.configFile": {
+          "type": "string",
+          "default": "",
+          "description": "Path to a lint config, relative to the workspace folder. By default .kagger-lint.yaml, .kagger-lint.yml or .kagger-lint.json is used when present."
+        },
+        "kagger.preview.mock": {
+          "type": "boolean",
+          "default": true,
+          "description": "Let the preview's console answer requests from the spec's examples, without a server."
+        }
+      }
+    }
+  }
+}

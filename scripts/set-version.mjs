@@ -16,6 +16,8 @@ const files = [
   ['adapters/spring/pom.xml', /(<artifactId>kagger-spring-boot-starter<\/artifactId>\s*<version>)[^<]+(<)/],
   ['adapters/spring/README.md', /(<version>)[^<]+(<\/version>)/],
   ['adapters/aspnet/Kagger.AspNetCore/Kagger.AspNetCore.csproj', /(<Version>)[^<]+(<)/],
+  ['editors/vscode/package.json', /("version":\s*")[^"]+(")/],
+  ['README.md', /(kagger-vscode-)\d+\.\d+\.\d+[\w.-]*?(\.vsix)/],
 ];
 for (const [file, pattern] of files) {
   const before = readFileSync(root + file, 'utf8');

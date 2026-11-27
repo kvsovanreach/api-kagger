@@ -20,3 +20,6 @@ adapters/aspnet/Kagger.AspNetCore/assets/
 adapters/aspnet/**/bin/
 adapters/aspnet/**/obj/
 .kagger-snippets-*/
+editors/vscode/media/
+editors/vscode/LICENSE
+editors/vscode/*.vsix

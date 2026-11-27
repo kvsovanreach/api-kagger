@@ -113,6 +113,16 @@ Boot, Go, Laravel and ASP.NET Core.
 - Code samples in cURL, JavaScript, Python, Go, Java, PHP, Ruby and C#, plus "Copy as cURL" for the
   request that was actually sent.
 
+**For the people who write the spec**
+
+- [Lint](#linting) for documentation quality, with presets, rules of your own and line numbers.
+- [`kagger verify`](#checking-a-server-against-its-spec) calls a running server and reports where
+  it has drifted from the spec.
+- A [VS Code extension](#vs-code) with a live preview and the lint findings underlined as you type.
+- ["Was this helpful?"](#options) on every endpoint, edit links, and [usage events](#events) for
+  your analytics.
+- [Hide endpoints](#hiding-endpoints) that are internal or meant for certain roles.
+
 **Everything else**
 
 - Light and dark themes, including the code panels, and a phone layout.
@@ -457,6 +467,8 @@ kagger lint openapi.yaml --fail-on warning  # stricter, for CI
 kagger lint openapi.yaml --format json      # machine-readable
 ```
 
+Each finding says which line of the file it is about (`line` in the JSON output).
+
 The same report is available in the page with the `lint` option; the standalone app turns it on.
 
 #### Rules of your own
@@ -640,6 +652,21 @@ Add the starter and open `/docs`. It reads the document from `/v3/api-docs`, whe
 publishes it, and is configured through `kagger.*` properties. See
 [adapters/spring](adapters/spring/README.md).
 
+## VS Code
+
+`editors/vscode` is an extension that previews the OpenAPI, Swagger 2.0 or AsyncAPI file you are
+editing, beside the editor, and reports the lint findings in the Problems panel on the lines they
+are about. It reads the same `.kagger-lint.yaml` as the command line.
+
+```sh
+npm run build && npm run build:vscode
+cd editors/vscode && npx @vscode/vsce package   # writes kagger-vscode-<version>.vsix
+code --install-extension kagger-vscode-0.1.0.vsix
+```
+
+Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The
+extension is not on the Marketplace yet. See [its README](editors/vscode/README.md) for the settings.
+
 ## Supported specs
 
 | Format        | Notes                                                                                  |
@@ -667,6 +694,7 @@ npm run build          # dist/app (standalone), dist/lib (embeddable), dist/type
 | `npm run a11y`          | An axe-core audit in both themes and on a phone viewport, plus keyboard checks.            |
 | `npm run test:adapters` | The Node adapters against real servers.                                                    |
 | `npm run test:cli`      | The command line, including opening its output from disk.                                  |
+| `npm run test:vscode`   | The VS Code extension, against a stand-in for the editor and a real browser for the preview (after `npm run build:vscode`). |
 
 The browser tests need Chrome installed, and `smoke` and `a11y` expect `npm run dev` to be running.
 Set `BROWSER=firefox` or `BROWSER=webkit` to run `smoke` and `smoke:embed` in those instead (after
@@ -679,6 +707,7 @@ The Python and Spring adapters have their own tests under `adapters/`.
 src/            the app: components, spec parsing, request building, code samples
 shared/         code used by both the browser bundle and the command line
 bin/            the kagger command line
+editors/        the VS Code extension
 adapters/       node (Express, Fastify, NestJS), python (FastAPI, Flask, Django), spring, go, laravel, aspnet
 public/         the sample spec and favicon used by the standalone app
 tests/          unit tests and fixtures

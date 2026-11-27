@@ -56,6 +56,8 @@
     "test:adapters": "node scripts/test-node-adapters.mjs",
     "build:adapters": "node scripts/sync-adapter-assets.mjs",
     "test:cli": "node scripts/test-cli.mjs",
+    "build:vscode": "node scripts/build-vscode.mjs",
+    "test:vscode": "node scripts/test-vscode.mjs",
     "test": "vitest run",
     "a11y": "node scripts/a11y.mjs",
     "build:core": "vite build --config vite.core.config.ts",

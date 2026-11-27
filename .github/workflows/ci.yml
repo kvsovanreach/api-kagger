@@ -43,6 +43,8 @@ jobs:
         run: node bin/kagger.mjs lint public/sample.yaml
       - run: npm run test:adapters
       - run: npm run test:cli
+      - name: VS Code extension
+        run: npm run build:vscode && npm run test:vscode
       - name: Start the dev server
         run: |
           npm run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
