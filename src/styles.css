@@ -1341,6 +1341,82 @@ html.kagger-page body {
   color: var(--text-3);
 }
 
+.oauth {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+.oauth-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.kagger .oauth-head select {
+  width: auto;
+  padding: 3px 8px;
+  font-size: 12.5px;
+}
+.oauth-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+.kagger .oauth-grid label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.oauth-scopes {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 6px;
+}
+.oauth-scopes legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.kagger .oauth-scopes label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.oauth-scopes label span {
+  color: var(--text-3);
+}
+.oauth-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.oauth-status {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.oauth-status.is-error {
+  color: var(--danger);
+}
+.oauth-status.is-done {
+  color: var(--ok);
+}
+
 .open-row {
   display: flex;
   flex-direction: column;

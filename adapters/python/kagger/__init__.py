@@ -30,6 +30,7 @@ _OPTION_NAMES = {
     "default_server": "defaultServer",
     "try_it": "tryIt",
     "allow_open_spec": "allowOpenSpec",
+    "oauth": "oauth",
 }
 
 
@@ -95,7 +96,8 @@ def setup_kagger(
     own ``openapi_url``; pass it explicitly for a plain Starlette app.
 
     Extra keyword arguments are Kagger options: ``theme``, ``title``, ``logo``,
-    ``accent_color``, ``default_server``, ``try_it`` and ``allow_open_spec``.
+    ``accent_color``, ``default_server``, ``try_it``, ``allow_open_spec`` and
+    ``oauth`` (a dict such as ``{"clientId": "...", "scopes": [...]}``).
     """
     from starlette.requests import Request
     from starlette.responses import HTMLResponse, Response

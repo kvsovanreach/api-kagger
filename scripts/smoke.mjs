@@ -20,8 +20,8 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-// The browser logs every non-2xx response as an error; the 401 here is deliberate.
-page.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push(m.text()));
+// The browser logs every non-2xx response as an error; the 401 and 400 here are deliberate.
+page.on('console', (m) => m.type() === 'error' && !/status of 40[01]/.test(m.text()) && errors.push(m.text()));
 
 await page.goto(base);
 await page.waitForSelector('.intro h1');
@@ -66,6 +66,26 @@ const created = await page.textContent('#op-createreservation .code-card:last-ch
 check('JSON body was sent', created.includes('"campsite_id": "cs_pine_ridge"'));
 await page.locator('#op-createreservation').scrollIntoViewIfNeeded();
 await shot(page, '3-try-it');
+
+// OAuth 2: authorization code with PKCE runs in a popup against the mock provider.
+await page.click('[data-testid="authorize"]');
+await page.fill('#oauth-oauth-client', 'demo-client');
+await page.click('[data-testid="oauth-oauth"]');
+await page.waitForSelector('.oauth-status.is-done, .oauth-status.is-error');
+check('OAuth authorization code flow returns a token', (await page.inputValue('#auth-oauth')).startsWith('oauth_'), await page.textContent('.oauth-status'));
+const firstToken = await page.inputValue('#auth-oauth');
+// Client credentials: refused without a secret, accepted with one.
+await page.selectOption('.oauth-head select', 'clientCredentials');
+await page.click('[data-testid="oauth-oauth"]');
+await page.waitForSelector('.oauth-status.is-error');
+check('OAuth errors from the provider are shown', (await page.textContent('.oauth-status')).includes('client secret is required'));
+await page.fill('#oauth-oauth-secret', 's3cret');
+await page.click('[data-testid="oauth-oauth"]');
+await page.waitForSelector('.oauth-status.is-done');
+const secondToken = await page.inputValue('#auth-oauth');
+check('OAuth client credentials flow returns a token', secondToken.startsWith('oauth_') && secondToken !== firstToken);
+await shot(page, '2b-oauth');
+await page.click('.dialog button[type="submit"]');
 
 // Search palette.
 await page.keyboard.press('ControlOrMeta+k');

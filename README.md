@@ -42,6 +42,15 @@ so give it a dedicated page.
 | `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights.                 |
 | `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.      |
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.      |
+| `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                          |
+
+### OAuth 2
+
+For `oauth2` security schemes the Authorize dialog can fetch a token itself: authorization code
+(with PKCE) and implicit flows open the provider in a popup; client credentials and password flows
+call the token endpoint directly. Register the docs page's own URL (shown in the dialog) as the
+redirect URL with your provider, and make sure the token endpoint allows cross-origin requests from
+the docs page. Pasting a token still works for everything else, including OpenID Connect.
 
 `mount()` returns `{ update(options), unmount() }`.
 

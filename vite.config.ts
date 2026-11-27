@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -23,6 +24,13 @@ function sampleApiMock() {
   };
   const fail = (res: any, status: number, code: string, message: string) =>
     send(res, status, { error: { code, message } });
+  const oauthCodes = new Map<string, { challenge: string | null; redirectUri: string | null }>();
+  const readRaw = (req: any) =>
+    new Promise<string>((resolve) => {
+      let raw = '';
+      req.on('data', (c: any) => (raw += c));
+      req.on('end', () => resolve(raw));
+    });
   const readJson = (req: any) =>
     new Promise<any>((resolve) => {
       let raw = '';
@@ -94,6 +102,50 @@ function sampleApiMock() {
             return send(res, 204);
           }
           return fail(res, 405, 'method_not_allowed', 'Unsupported method.');
+        }
+
+        // A pretend OAuth 2 provider: approves everyone, but checks PKCE and client auth for real.
+        if (resource === 'oauth' && id === 'authorize' && method === 'GET') {
+          const q = url.searchParams;
+          const redirect = new URL(q.get('redirect_uri') ?? '/', 'http://localhost');
+          if (!q.get('client_id')) return fail(res, 400, 'invalid_request', 'client_id is required.');
+          if (q.get('response_type') === 'token') {
+            redirect.hash = new URLSearchParams({ access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: '3600', state: q.get('state') ?? '' }).toString();
+          } else {
+            const code = randomBytes(8).toString('hex');
+            oauthCodes.set(code, { challenge: q.get('code_challenge'), redirectUri: q.get('redirect_uri') });
+            redirect.searchParams.set('code', code);
+            redirect.searchParams.set('state', q.get('state') ?? '');
+          }
+          res.statusCode = 302;
+          res.setHeader('Location', redirect.pathname + redirect.search + redirect.hash);
+          return res.end();
+        }
+        if (resource === 'oauth' && id === 'token' && method === 'POST') {
+          const form = new URLSearchParams(await readRaw(req));
+          const basic = /^Basic (.+)$/.exec(req.headers['authorization'] ?? '');
+          const [basicId, basicSecret] = basic ? Buffer.from(basic[1], 'base64').toString().split(':') : [];
+          const clientId = basicId ?? form.get('client_id');
+          const oauthError = (code: string, description: string) => send(res, 400, { error: code, error_description: description });
+          if (!clientId) return oauthError('invalid_client', 'No client credentials were sent');
+          const grant = form.get('grant_type');
+          if (grant === 'authorization_code') {
+            const issued = oauthCodes.get(form.get('code') ?? '');
+            oauthCodes.delete(form.get('code') ?? '');
+            if (!issued) return oauthError('invalid_grant', 'Unknown or already used code');
+            if (issued.redirectUri !== form.get('redirect_uri')) return oauthError('invalid_grant', 'redirect_uri does not match');
+            if (issued.challenge) {
+              const expected = createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url');
+              if (expected !== issued.challenge) return oauthError('invalid_grant', 'PKCE verification failed');
+            }
+          } else if (grant === 'client_credentials') {
+            if (!basicSecret) return oauthError('invalid_client', 'A client secret is required for this grant');
+          } else if (grant === 'password') {
+            if (!form.get('username') || !form.get('password')) return oauthError('invalid_grant', 'Wrong username or password');
+          } else {
+            return oauthError('unsupported_grant_type', `Unsupported grant type ${grant}`);
+          }
+          return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: 3600, scope: form.get('scope') ?? '' });
         }
 
         if (resource === 'guests' && id === 'me') {

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { relayOAuthCallback } from './lib/oauth';
 import type { KaggerOptions } from './lib/options';
 import './styles.css';
 
@@ -21,6 +22,9 @@ export interface KaggerInstance {
 export function mount(target: string | Element, options: KaggerOptions = {}): KaggerInstance {
   const el = typeof target === 'string' ? document.querySelector(target) : target;
   if (!el) throw new Error(`Kagger: mount target ${String(target)} was not found.`);
+
+  // Inside an OAuth sign-in popup there is nothing to render: hand the result back and close.
+  if (relayOAuthCallback()) return { update() {}, unmount() {} };
 
   const root = createRoot(el);
   const render = (opts: KaggerOptions) =>

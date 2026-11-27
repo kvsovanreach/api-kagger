@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
 import type { SecurityScheme } from '../lib/openapi';
+import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
 import { CloseIcon, FileIcon } from './Icons';
 
@@ -38,14 +40,155 @@ function describeScheme(s: SecurityScheme): { label: string; hint: string; place
   return { label: kind, hint: 'Sent as a Bearer Authorization header.', placeholder: 'Token' };
 }
 
+/** The "sign in" part of an OAuth 2 scheme: runs a flow and hands back the token. */
+function OAuthSignIn({
+  scheme,
+  defaults,
+  onToken,
+}: {
+  scheme: SecurityScheme;
+  defaults: KaggerOptions['oauth'];
+  onToken: (token: string) => void;
+}) {
+  const storageKey = `kagger.oauth.${scheme.key}.clientId`;
+  const [kind, setKind] = useState(scheme.flows[0].kind);
+  const flow: OAuthFlow = scheme.flows.find((f) => f.kind === kind) ?? scheme.flows[0];
+  const [clientId, setClientId] = useState(() => {
+    try {
+      return localStorage.getItem(storageKey) ?? defaults?.clientId ?? '';
+    } catch {
+      return defaults?.clientId ?? '';
+    }
+  });
+  const [clientSecret, setClientSecret] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [scopes, setScopes] = useState<Set<string>>(
+    () => new Set(defaults?.scopes ?? scheme.flows.flatMap((f) => f.scopes.map((s) => s.name))),
+  );
+  const [status, setStatus] = useState<{ kind: 'idle' | 'busy' | 'done' | 'error'; text?: string }>({ kind: 'idle' });
+
+  const interactive = flow.kind === 'authorizationCode' || flow.kind === 'implicit';
+  const id = (part: string) => `oauth-${scheme.key}-${part}`;
+
+  const start = async () => {
+    setStatus({ kind: 'busy' });
+    try {
+      const token = await runOAuthFlow(flow, {
+        clientId: clientId.trim(),
+        clientSecret,
+        username,
+        password,
+        scopes: flow.scopes.map((s) => s.name).filter((s) => scopes.has(s)),
+      });
+      try {
+        localStorage.setItem(storageKey, clientId.trim());
+      } catch {
+        /* storage unavailable */
+      }
+      onToken(token.accessToken);
+      const minutes = token.expiresIn ? Math.max(1, Math.round(token.expiresIn / 60)) : null;
+      setStatus({ kind: 'done', text: `Token received${minutes ? `, valid for about ${minutes} min` : ''}.` });
+    } catch (err) {
+      setStatus({ kind: 'error', text: (err as Error).message });
+    }
+  };
+
+  return (
+    <div className="oauth">
+      <div className="oauth-head">
+        <span>Sign in to get a token</span>
+        {scheme.flows.length > 1 && (
+          <select aria-label="OAuth flow" value={kind} onChange={(e) => setKind(e.target.value as OAuthFlow['kind'])}>
+            {scheme.flows.map((f) => (
+              <option key={f.kind} value={f.kind}>
+                {FLOW_LABELS[f.kind]}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      <div className="oauth-grid">
+        <label htmlFor={id('client')}>Client ID</label>
+        <input id={id('client')} type="text" autoComplete="off" spellCheck={false} value={clientId} onChange={(e) => setClientId(e.target.value)} />
+        {flow.kind !== 'implicit' && (
+          <>
+            <label htmlFor={id('secret')}>Client secret</label>
+            <input
+              id={id('secret')}
+              type="password"
+              autoComplete="off"
+              placeholder={flow.kind === 'clientCredentials' ? '' : 'Optional'}
+              value={clientSecret}
+              onChange={(e) => setClientSecret(e.target.value)}
+            />
+          </>
+        )}
+        {flow.kind === 'password' && (
+          <>
+            <label htmlFor={id('user')}>Username</label>
+            <input id={id('user')} type="text" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <label htmlFor={id('pass')}>Password</label>
+            <input id={id('pass')} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </>
+        )}
+      </div>
+
+      {flow.scopes.length > 0 && (
+        <fieldset className="oauth-scopes">
+          <legend>Scopes</legend>
+          {flow.scopes.map((s) => (
+            <label key={s.name}>
+              <input
+                type="checkbox"
+                checked={scopes.has(s.name)}
+                onChange={(e) =>
+                  setScopes((prev) => {
+                    const next = new Set(prev);
+                    if (e.target.checked) next.add(s.name);
+                    else next.delete(s.name);
+                    return next;
+                  })
+                }
+              />
+              <code>{s.name}</code>
+              <span>{s.description}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {interactive && (
+        <p className="auth-hint">
+          Register this redirect URL with the provider: <code className="chip">{redirectUri()}</code>
+        </p>
+      )}
+
+      <div className="oauth-actions">
+        {status.text && (
+          <span className={`oauth-status is-${status.kind}`} role={status.kind === 'error' ? 'alert' : 'status'}>
+            {status.text}
+          </span>
+        )}
+        <button type="button" className="btn btn-outline btn-sm" onClick={start} disabled={status.kind === 'busy'} data-testid={`oauth-${scheme.key}`}>
+          {status.kind === 'busy' ? 'Waiting…' : interactive ? 'Sign in' : 'Get token'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function AuthDialog({
   schemes,
   auth,
+  oauthDefaults,
   onSave,
   onClose,
 }: {
   schemes: SecurityScheme[];
   auth: AuthValues;
+  oauthDefaults?: KaggerOptions['oauth'];
   onSave: (auth: AuthValues) => void;
   onClose: () => void;
 }) {
@@ -84,6 +227,13 @@ export function AuthDialog({
               <p className="auth-hint">
                 {d.hint} {s.description}
               </p>
+              {s.flows.length > 0 && (
+                <OAuthSignIn
+                  scheme={s}
+                  defaults={oauthDefaults}
+                  onToken={(token) => setDraft((v) => ({ ...v, [s.key]: token }))}
+                />
+              )}
             </div>
           );
         })}

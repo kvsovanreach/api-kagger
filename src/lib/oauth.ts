@@ -1,0 +1,208 @@
+/**
+ * OAuth 2 sign-in for the request console.
+ *
+ * Authorization-code (with PKCE) and implicit flows open the provider in a
+ * popup. The redirect comes back to this same page: when Kagger starts inside
+ * such a popup it hands the result to the window that opened it and closes
+ * (see `relayOAuthCallback`), so no separate callback page is needed.
+ */
+
+export type OAuthFlowKind = 'authorizationCode' | 'implicit' | 'clientCredentials' | 'password';
+
+export interface OAuthFlow {
+  kind: OAuthFlowKind;
+  authorizationUrl?: string;
+  tokenUrl?: string;
+  scopes: { name: string; description: string }[];
+}
+
+export interface OAuthInput {
+  clientId: string;
+  clientSecret: string;
+  scopes: string[];
+  username: string;
+  password: string;
+}
+
+export interface OAuthToken {
+  accessToken: string;
+  tokenType: string;
+  /** Seconds until the token expires, when the provider says. */
+  expiresIn?: number;
+}
+
+export const FLOW_LABELS: Record<OAuthFlowKind, string> = {
+  authorizationCode: 'Authorization code',
+  implicit: 'Implicit',
+  clientCredentials: 'Client credentials',
+  password: 'Password',
+};
+
+const MESSAGE_TYPE = 'kagger-oauth';
+
+/** The URL to register with the provider as an allowed redirect. */
+export function redirectUri(): string {
+  return location.origin + location.pathname;
+}
+
+/**
+ * If this page was opened as an OAuth redirect inside a popup, pass the
+ * result to the opener and close. Returns true when that happened, in which
+ * case the app should not render.
+ */
+export function relayOAuthCallback(): boolean {
+  const query = new URLSearchParams(location.search);
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const isCallback =
+    query.has('state') && (query.has('code') || query.has('error')) ||
+    hash.has('state') && (hash.has('access_token') || hash.has('error'));
+  if (!isCallback || !window.opener || window.opener === window) return false;
+  const params = Object.fromEntries([...query, ...hash]);
+  try {
+    window.opener.postMessage({ type: MESSAGE_TYPE, params }, location.origin);
+  } finally {
+    window.close();
+  }
+  return true;
+}
+
+function randomString(bytes = 32): string {
+  const data = crypto.getRandomValues(new Uint8Array(bytes));
+  return base64Url(data);
+}
+
+function base64Url(data: Uint8Array): string {
+  let binary = '';
+  for (const byte of data) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Opens the provider in a popup and waits for the redirect to come back. */
+function authorizeInPopup(url: string, state: string): Promise<Record<string, string>> {
+  return new Promise((resolve, reject) => {
+    const width = 520;
+    const height = 680;
+    const left = window.screenX + Math.max(0, (window.outerWidth - width) / 2);
+    const top = window.screenY + Math.max(0, (window.outerHeight - height) / 2);
+    const popup = window.open(url, 'kagger-oauth', `popup,width=${width},height=${height},left=${left},top=${top}`);
+    if (!popup) {
+      reject(new Error('The sign-in window was blocked. Allow pop-ups for this page and try again.'));
+      return;
+    }
+
+    const cleanup = () => {
+      window.removeEventListener('message', onMessage);
+      window.clearInterval(closedPoll);
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== location.origin || event.data?.type !== MESSAGE_TYPE) return;
+      const params: Record<string, string> = event.data.params ?? {};
+      if (params.state !== state) return; // not ours
+      cleanup();
+      if (params.error) reject(new Error(params.error_description || `The provider refused: ${params.error}.`));
+      else resolve(params);
+    };
+    // The result message is posted just before the popup closes, so give it a
+    // moment to arrive before deciding the window was closed by hand.
+    const closedPoll = window.setInterval(() => {
+      if (!popup.closed) return;
+      window.clearInterval(closedPoll);
+      window.setTimeout(() => {
+        cleanup();
+        reject(new Error('The sign-in window was closed before it finished.'));
+      }, 400);
+    }, 300);
+    window.addEventListener('message', onMessage);
+  });
+}
+
+async function requestToken(tokenUrl: string, form: Record<string, string>, input: OAuthInput): Promise<OAuthToken> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Accept: 'application/json',
+  };
+  const body = new URLSearchParams(form);
+  // Confidential clients authenticate with HTTP Basic; public ones send only their id.
+  if (input.clientSecret) headers.Authorization = `Basic ${btoa(`${input.clientId}:${input.clientSecret}`)}`;
+  else if (input.clientId) body.set('client_id', input.clientId);
+
+  let res: Response;
+  try {
+    res = await fetch(tokenUrl, { method: 'POST', headers, body });
+  } catch {
+    throw new Error(
+      `Could not reach the token endpoint (${tokenUrl}). It may be down, or it may not allow cross-origin requests from this page.`,
+    );
+  }
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    /* some providers answer with form encoding or plain text */
+    data = Object.fromEntries(new URLSearchParams(text));
+  }
+  if (!res.ok || typeof data.access_token !== 'string') {
+    const reason = data.error_description ?? data.error ?? `${res.status} ${res.statusText}`;
+    throw new Error(`The token endpoint refused the request: ${String(reason)}.`);
+  }
+  const expires = Number(data.expires_in);
+  return {
+    accessToken: data.access_token,
+    tokenType: typeof data.token_type === 'string' ? data.token_type : 'Bearer',
+    expiresIn: Number.isFinite(expires) && expires > 0 ? expires : undefined,
+  };
+}
+
+/** Runs one OAuth 2 flow to completion and returns the access token. */
+export async function runOAuthFlow(flow: OAuthFlow, input: OAuthInput): Promise<OAuthToken> {
+  const scope = input.scopes.join(' ');
+  const needsClient = flow.kind !== 'password';
+  if (needsClient && !input.clientId.trim()) throw new Error('Enter a client ID first.');
+
+  if (flow.kind === 'clientCredentials' || flow.kind === 'password') {
+    if (!flow.tokenUrl) throw new Error('The spec does not give a token URL for this flow.');
+    const form: Record<string, string> =
+      flow.kind === 'password'
+        ? { grant_type: 'password', username: input.username, password: input.password }
+        : { grant_type: 'client_credentials' };
+    if (flow.kind === 'password' && (!input.username || !input.password)) throw new Error('Enter a username and password.');
+    if (scope) form.scope = scope;
+    return requestToken(flow.tokenUrl, form, input);
+  }
+
+  if (!flow.authorizationUrl) throw new Error('The spec does not give an authorization URL for this flow.');
+  const state = randomString(16);
+  const url = new URL(flow.authorizationUrl, location.href);
+  url.searchParams.set('client_id', input.clientId);
+  url.searchParams.set('redirect_uri', redirectUri());
+  url.searchParams.set('state', state);
+  if (scope) url.searchParams.set('scope', scope);
+
+  if (flow.kind === 'implicit') {
+    url.searchParams.set('response_type', 'token');
+    const params = await authorizeInPopup(url.toString(), state);
+    if (!params.access_token) throw new Error('The provider did not return an access token.');
+    const expires = Number(params.expires_in);
+    return {
+      accessToken: params.access_token,
+      tokenType: params.token_type || 'Bearer',
+      expiresIn: Number.isFinite(expires) && expires > 0 ? expires : undefined,
+    };
+  }
+
+  if (!flow.tokenUrl) throw new Error('The spec does not give a token URL for this flow.');
+  url.searchParams.set('response_type', 'code');
+  // PKCE needs SubtleCrypto, which browsers only expose on HTTPS and localhost.
+  const verifier = crypto.subtle ? randomString(48) : null;
+  if (verifier) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    url.searchParams.set('code_challenge', base64Url(new Uint8Array(digest)));
+    url.searchParams.set('code_challenge_method', 'S256');
+  }
+  const params = await authorizeInPopup(url.toString(), state);
+  if (!params.code) throw new Error('The provider did not return an authorization code.');
+  const form: Record<string, string> = { grant_type: 'authorization_code', code: params.code, redirect_uri: redirectUri() };
+  if (verifier) form.code_verifier = verifier;
+  return requestToken(flow.tokenUrl, form, input);
+}

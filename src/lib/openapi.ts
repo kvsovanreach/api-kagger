@@ -1,5 +1,6 @@
 import YAML from 'yaml';
 import { bundleExternalRefs } from '../../shared/external-refs.mjs';
+import type { OAuthFlow, OAuthFlowKind } from './oauth';
 import { convertSwagger2 } from './swagger2';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -64,6 +65,8 @@ export interface SecurityScheme {
   in?: string;
   name?: string;
   description?: string;
+  /** OAuth 2 flows the scheme offers; empty for other scheme types. */
+  flows: OAuthFlow[];
 }
 
 export interface Operation {
@@ -372,8 +375,32 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
       in: s?.in,
       name: s?.name,
       description: s?.description,
+      flows: toFlows(s, baseUrl),
     })),
   };
+}
+
+const FLOW_KINDS: OAuthFlowKind[] = ['authorizationCode', 'clientCredentials', 'password', 'implicit'];
+
+function toFlows(scheme: any, baseUrl: string): OAuthFlow[] {
+  if (scheme?.type !== 'oauth2' || !scheme.flows || typeof scheme.flows !== 'object') return [];
+  const absolute = (url: unknown) => {
+    if (typeof url !== 'string' || !url) return undefined;
+    try {
+      return new URL(url, baseUrl).toString();
+    } catch {
+      return url;
+    }
+  };
+  return FLOW_KINDS.filter((kind) => scheme.flows[kind] && typeof scheme.flows[kind] === 'object').map((kind) => {
+    const flow = scheme.flows[kind];
+    return {
+      kind,
+      authorizationUrl: absolute(flow.authorizationUrl),
+      tokenUrl: absolute(flow.tokenUrl),
+      scopes: Object.entries<any>(flow.scopes ?? {}).map(([name, description]) => ({ name, description: String(description ?? '') })),
+    };
+  });
 }
 
 /**

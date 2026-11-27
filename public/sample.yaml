@@ -254,6 +254,7 @@ paths:
       security:
         - bearerAuth: []
         - apiKey: []
+        - oauth: [guests:read]
       responses:
         '200':
           description: The guest profile.
@@ -284,6 +285,20 @@ components:
       in: header
       name: X-API-Key
       description: A server-to-server key. Never expose it in a browser.
+    oauth:
+      type: oauth2
+      description: Sign in as a guest. With the local mock server any client ID works.
+      flows:
+        authorizationCode:
+          authorizationUrl: /mock/v1/oauth/authorize
+          tokenUrl: /mock/v1/oauth/token
+          scopes:
+            guests:read: Read your guest profile
+            reservations:write: Create and change reservations
+        clientCredentials:
+          tokenUrl: /mock/v1/oauth/token
+          scopes:
+            guests:read: Read guest profiles
   parameters:
     Limit:
       name: limit

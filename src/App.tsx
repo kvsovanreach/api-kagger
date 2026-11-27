@@ -386,7 +386,13 @@ export default function App({ options }: { options: KaggerOptions }) {
         <CommandPalette operations={model.operations} onSelect={navigate} onClose={closeDialog} />
       )}
       {dialog === 'auth' && model && (
-        <AuthDialog schemes={model.securitySchemes} auth={auth} onSave={saveAuth} onClose={closeDialog} />
+        <AuthDialog
+          schemes={model.securitySchemes}
+          auth={auth}
+          oauthDefaults={options.oauth}
+          onSave={saveAuth}
+          onClose={closeDialog}
+        />
       )}
       {dialog === 'open' && (
         <OpenSpecDialog current={source} sampleUrl={sampleUrl} onOpen={openSpec} onClose={closeDialog} />
