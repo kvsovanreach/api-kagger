@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
-import { AuthDialog, HistoryDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
+import { AuthDialog, EnvironmentsDialog, HistoryDialog, OpenSpecDialog, type SpecSource } from './components/Dialogs';
 import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
 import { LazyOperation } from './components/LazyOperation';
@@ -8,7 +8,16 @@ import { Sidebar } from './components/Sidebar';
 import { fetchSpec, loadModel, type ApiModel } from './lib/openapi';
 import type { KaggerOptions } from './lib/options';
 import type { AuthValues } from './lib/request';
-import { addToHistory, loadHistory, saveHistory, specStorageKey, type HistoryEntry } from './lib/storage';
+import {
+  addToHistory,
+  loadEnvironments,
+  loadHistory,
+  saveEnvironments,
+  saveHistory,
+  specStorageKey,
+  type CustomEnvironment,
+  type HistoryEntry,
+} from './lib/storage';
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -38,6 +47,9 @@ function initialTheme(options: KaggerOptions): Theme {
   if (saved === 'light' || saved === 'dark') return saved;
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
+
+/** Value of the picker entry that opens the environments dialog instead of selecting one. */
+const MANAGE = '__manage';
 
 /** Specs with more endpoints than this render sections as they are scrolled near. */
 const LAZY_THRESHOLD = 40;
@@ -72,12 +84,25 @@ function scrollToSection(id: string) {
   requestAnimationFrame(pin);
 }
 
-function loadAuth(): AuthValues {
+/** Credentials live in sessionStorage (this tab only), one set per environment. */
+type AuthByEnvironment = Record<string, AuthValues>;
+
+function loadAuth(specKey: string): AuthByEnvironment {
   try {
-    return JSON.parse(sessionStorage.getItem('kagger.auth') ?? '{}');
+    const saved = JSON.parse(sessionStorage.getItem(`kagger.auth.${specKey}`) ?? '{}');
+    return saved && typeof saved === 'object' ? saved : {};
   } catch {
     return {};
   }
+}
+
+const NO_AUTH: AuthValues = {};
+
+interface Environment {
+  id: string;
+  name: string;
+  url: string;
+  builtIn: boolean;
 }
 
 export default function App({ options }: { options: KaggerOptions }) {
@@ -91,13 +116,15 @@ export default function App({ options }: { options: KaggerOptions }) {
     typeof options.accentColor === 'string' ? options.accentColor : options.accentColor?.[theme];
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [serverIndex, setServerIndex] = useState(0);
-  const [auth, setAuth] = useState<AuthValues>(loadAuth);
+  const [authByEnv, setAuthByEnv] = useState<AuthByEnvironment>({});
+  const [customEnvs, setCustomEnvs] = useState<CustomEnvironment[]>([]);
+  const [envId, setEnvId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | null>(null);
+  const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
 
   // Follow option changes made through `instance.update()`.
-  const specKey = typeof options.spec === 'string' ? options.spec : options.spec ? JSON.stringify(options.spec) : options.url;
+  const sourceKey = typeof options.spec === 'string' ? options.spec : options.spec ? JSON.stringify(options.spec) : options.url;
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
@@ -106,7 +133,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     }
     setSource(sourceFrom(options));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specKey]);
+  }, [sourceKey]);
   useEffect(() => {
     if (options.theme === 'light' || options.theme === 'dark') setTheme(options.theme);
   }, [options.theme]);
@@ -241,16 +268,58 @@ export default function App({ options }: { options: KaggerOptions }) {
   };
 
   const saveAuth = (next: AuthValues) => {
-    setAuth(next);
-    sessionStorage.setItem('kagger.auth', JSON.stringify(next));
+    if (!env || !specKey) return;
+    const all = { ...authByEnv, [env.id]: next };
+    setAuthByEnv(all);
+    try {
+      sessionStorage.setItem(`kagger.auth.${specKey}`, JSON.stringify(all));
+    } catch {
+      /* storage unavailable */
+    }
     setDialog(null);
   };
 
-  // Remembered inputs and history are kept per spec.
-  const storageKey = useMemo(() => {
-    if (options.persist === false || !model) return null;
-    return specStorageKey(source.kind === 'url' ? new URL(source.url, location.href).href : `inline:${model.title}`);
-  }, [options.persist, model, source]);
+  const selectEnv = (id: string) => {
+    setEnvId(id);
+    if (storageKey) saveEnvironments(storageKey, { custom: customEnvs, selected: id });
+  };
+  const saveCustomEnvs = (next: CustomEnvironment[]) => {
+    setCustomEnvs(next);
+    // If the environment in use was removed, fall back to the spec's default.
+    const selected = envId && (envId.startsWith('server:') || next.some((e) => e.id === envId)) ? envId : null;
+    setEnvId(selected);
+    if (storageKey) saveEnvironments(storageKey, { custom: next, selected });
+    setDialog(null);
+  };
+
+  // Everything remembered is kept per spec. Credentials always use `specKey`
+  // (tab-only storage); `storageKey` is null when `persist` is off.
+  const specKey = useMemo(
+    () =>
+      model
+        ? specStorageKey(source.kind === 'url' ? new URL(source.url, location.href).href : `inline:${model.title}`)
+        : null,
+    [model, source],
+  );
+  const storageKey = options.persist === false ? null : specKey;
+  useEffect(() => {
+    setAuthByEnv(specKey ? loadAuth(specKey) : {});
+    const saved = storageKey ? loadEnvironments(storageKey) : { custom: [], selected: null };
+    setCustomEnvs(saved.custom);
+    setEnvId(saved.selected);
+  }, [specKey, storageKey]);
+
+  // The spec's servers are the built-in environments; visitors can add their own.
+  const environments = useMemo<Environment[]>(
+    () => [
+      ...(model?.servers ?? []).map((s) => ({ id: `server:${s.url}`, name: s.description || s.url, url: s.url, builtIn: true })),
+      ...customEnvs.map((e) => ({ ...e, builtIn: false })),
+    ],
+    [model, customEnvs],
+  );
+  const env: Environment | undefined =
+    environments.find((e) => e.id === envId) ?? environments[Math.min(serverIndex, environments.length - 1)];
+  const auth = (env && authByEnv[env.id]) || NO_AUTH;
   const [sent, setSent] = useState<HistoryEntry[]>([]);
   const [restore, setRestore] = useState<HistoryEntry | null>(null);
   useEffect(() => {
@@ -287,7 +356,6 @@ export default function App({ options }: { options: KaggerOptions }) {
     () => new Set(model?.groups.flatMap((g) => g.operations).slice(0, EAGER_SECTIONS).map((op) => op.id)),
     [model],
   );
-  const server = model?.servers[Math.min(serverIndex, model.servers.length - 1)];
   const authCount = model ? model.securitySchemes.filter((s) => auth[s.key]?.trim()).length : 0;
 
   return (
@@ -312,19 +380,25 @@ export default function App({ options }: { options: KaggerOptions }) {
         </button>
 
         <div className="topbar-actions">
-          {model && server && (
-            <label className="server-picker" title="Base URL for requests and code samples">
-              <span>Server</span>
-              {model.servers.length > 1 ? (
-                <select value={serverIndex} onChange={(e) => setServerIndex(Number(e.target.value))} aria-label="Server">
-                  {model.servers.map((s, i) => (
-                    <option key={s.url} value={i}>
-                      {s.description ? `${s.description} — ${s.url}` : s.url}
+          {model && env && (
+            <label className="server-picker" title="Base URL and credentials used for requests and code samples">
+              <span>{tryIt ? 'Environment' : 'Server'}</span>
+              {tryIt || environments.length > 1 ? (
+                <select
+                  value={env.id}
+                  aria-label={tryIt ? 'Environment' : 'Server'}
+                  data-testid="environment"
+                  onChange={(e) => (e.target.value === MANAGE ? setDialog('envs') : selectEnv(e.target.value))}
+                >
+                  {environments.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name === e.url ? e.url : `${e.name} — ${e.url}`}
                     </option>
                   ))}
+                  {tryIt && <option value={MANAGE}>Manage environments…</option>}
                 </select>
               ) : (
-                <code>{server.url}</code>
+                <code>{env.url}</code>
               )}
             </label>
           )}
@@ -388,7 +462,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           </div>
         )}
 
-        {model && server && (
+        {model && env && (
           <>
             <section className="intro" id="intro" data-section="intro">
               <div className="intro-eyebrow">
@@ -413,7 +487,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     key={op.id}
                     eager={!lazy || eagerIds.has(op.id)}
                     op={op}
-                    serverUrl={server.url}
+                    serverUrl={env.url}
                     schemes={model.securitySchemes}
                     auth={auth}
                     onAuthorize={openAuth}
@@ -438,8 +512,17 @@ export default function App({ options }: { options: KaggerOptions }) {
         <AuthDialog
           schemes={model.securitySchemes}
           auth={auth}
+          environment={environments.length > 1 ? env?.name : undefined}
           oauthDefaults={options.oauth}
           onSave={saveAuth}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === 'envs' && (
+        <EnvironmentsDialog
+          builtIn={environments.filter((e) => e.builtIn)}
+          custom={customEnvs}
+          onSave={saveCustomEnvs}
           onClose={closeDialog}
         />
       )}

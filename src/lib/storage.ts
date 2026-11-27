@@ -104,6 +104,31 @@ export function historyEntry(
   };
 }
 
+/** An environment the visitor added: a base URL with its own set of credentials. */
+export interface CustomEnvironment {
+  id: string;
+  name: string;
+  url: string;
+}
+
+export interface EnvironmentState {
+  custom: CustomEnvironment[];
+  /** Id of the environment in use; `null` means the spec's default server. */
+  selected: string | null;
+}
+
+export function loadEnvironments(spec: string): EnvironmentState {
+  const saved = read<EnvironmentState>(`kagger.envs.${spec}`);
+  const custom = Array.isArray(saved?.custom)
+    ? saved.custom.filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string' && typeof e.url === 'string')
+    : [];
+  return { custom, selected: typeof saved?.selected === 'string' ? saved.selected : null };
+}
+
+export function saveEnvironments(spec: string, state: EnvironmentState): void {
+  write(`kagger.envs.${spec}`, state.custom.length || state.selected ? state : null);
+}
+
 /** Rebuilds the response panel's data from a history entry. */
 export function responseFromHistory(entry: HistoryEntry): LiveResponse {
   return {

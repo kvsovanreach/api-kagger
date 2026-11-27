@@ -132,6 +132,24 @@ await page.click('[data-testid="history"]');
 check('history survives a reload', (await page.locator('.history-item').count()) >= 6);
 await page.keyboard.press('Escape');
 
+// Environments: a custom base URL with its own (empty) credentials.
+await page.selectOption('[data-testid="environment"]', '__manage');
+await page.click('[data-testid="env-add"]');
+await page.fill('.env-row input[aria-label="Name"]', 'Elsewhere');
+await page.fill('.env-row input[aria-label="Base URL"]', 'ftp://nope');
+await page.click('.dialog button[type="submit"]');
+check('invalid environment URLs are rejected', (await page.textContent('.dialog .form-error')).includes('http or https'));
+await page.fill('.env-row input[aria-label="Base URL"]', `${base}mock/elsewhere/`);
+await page.click('.dialog button[type="submit"]');
+await page.selectOption('[data-testid="environment"]', { label: `Elsewhere — ${base}mock/elsewhere` });
+check('switching environment changes the base URL', (await page.textContent('#op-listcampsites .code-card .code-body')).includes('/mock/elsewhere/campsites'));
+check('each environment has its own credentials', (await page.textContent('[data-testid="authorize"]')).trim() === 'Authorize');
+await page.reload();
+await page.waitForSelector('.intro h1');
+check('the chosen environment survives a reload', (await page.textContent('#op-listcampsites .code-card .code-body')).includes('/mock/elsewhere/campsites'));
+await page.selectOption('[data-testid="environment"]', { index: 0 });
+check('switching back restores the credentials', (await page.textContent('[data-testid="authorize"]')).trim() === 'Authorized' && (await page.textContent('#op-listreservations .code-card .code-body')).includes('Bearer demo-token'));
+
 // Search palette.
 await page.keyboard.press('ControlOrMeta+k');
 await page.fill('.palette input', 'cancel');

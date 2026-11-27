@@ -11,6 +11,8 @@ samples, endpoint search and light and dark themes.
   image and binary responses.
 - Live code samples that follow what you type.
 - Authorize dialog for API keys, bearer and basic auth, and OAuth 2 sign-in flows.
+- Environments: the spec's servers plus your own base URLs, each with its own credentials.
+- Remembers what you typed and keeps a history of sent requests, in your browser only.
 - Schemas with nested fields, `oneOf`/`anyOf` variants, named examples, callbacks and webhooks.
 - Endpoint search (⌘K), deep links, light and dark themes, and lazy rendering for large specs.
 

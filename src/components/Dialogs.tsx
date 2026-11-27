@@ -3,7 +3,7 @@ import { FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/o
 import type { SecurityScheme } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
-import type { HistoryEntry } from '../lib/storage';
+import type { CustomEnvironment, HistoryEntry } from '../lib/storage';
 import { statusClass, timeAgo } from './OperationView';
 import { CloseIcon, FileIcon } from './Icons';
 
@@ -184,19 +184,22 @@ function OAuthSignIn({
 export function AuthDialog({
   schemes,
   auth,
+  environment,
   oauthDefaults,
   onSave,
   onClose,
 }: {
   schemes: SecurityScheme[];
   auth: AuthValues;
+  /** Name of the environment these credentials belong to, when there is more than one. */
+  environment?: string;
   oauthDefaults?: KaggerOptions['oauth'];
   onSave: (auth: AuthValues) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<AuthValues>(auth);
   return (
-    <Dialog title="Authorize" onClose={onClose}>
+    <Dialog title={environment ? `Authorize · ${environment}` : 'Authorize'} onClose={onClose}>
       <form
         className="dialog-body"
         onSubmit={(e) => {
@@ -245,6 +248,120 @@ export function AuthDialog({
           </button>
           <button type="submit" className="btn btn-primary">
             Save credentials
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export function EnvironmentsDialog({
+  builtIn,
+  custom,
+  onSave,
+  onClose,
+}: {
+  builtIn: { name: string; url: string }[];
+  custom: CustomEnvironment[];
+  onSave: (custom: CustomEnvironment[]) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<CustomEnvironment[]>(custom);
+  const [problem, setProblem] = useState<string | null>(null);
+  const update = (id: string, patch: Partial<CustomEnvironment>) =>
+    setDraft((list) => list.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  const add = () =>
+    setDraft((list) => [...list, { id: `custom:${Date.now().toString(36)}${list.length}`, name: '', url: '' }]);
+
+  const save = () => {
+    const cleaned: CustomEnvironment[] = [];
+    for (const env of draft) {
+      const name = env.name.trim();
+      const raw = env.url.trim();
+      if (!name && !raw) continue; // an untouched row
+      if (!name) return setProblem('Give every environment a name.');
+      let url: URL;
+      try {
+        url = new URL(raw, location.href);
+      } catch {
+        return setProblem(`"${raw}" is not a valid URL.`);
+      }
+      if (!raw || !/^https?:$/.test(url.protocol)) return setProblem(`"${name}" needs an http or https base URL.`);
+      cleaned.push({ id: env.id, name, url: url.toString().replace(/\/+$/, '') });
+    }
+    onSave(cleaned);
+  };
+
+  return (
+    <Dialog title="Environments" onClose={onClose}>
+      <form
+        className="dialog-body"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <p className="dialog-lead">
+          An environment is a base URL with its own credentials. Switch between them from the top bar; requests and
+          code samples follow.
+        </p>
+        <div>
+          <div className="open-label">From the spec</div>
+          <ul className="env-list">
+            {builtIn.map((env) => (
+              <li key={env.url}>
+                <span>{env.name}</span>
+                <code>{env.url}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <div className="open-label">Your own</div>
+          {draft.length === 0 && <p className="auth-hint">None yet. Add one for staging, a local server, and so on.</p>}
+          {draft.map((env, i) => (
+            <div className="env-row" key={env.id}>
+              <input
+                type="text"
+                aria-label="Name"
+                placeholder="Name, e.g. Staging"
+                autoFocus={i === draft.length - 1 && !env.name}
+                value={env.name}
+                onChange={(e) => update(env.id, { name: e.target.value })}
+              />
+              <input
+                type="text"
+                aria-label="Base URL"
+                placeholder="https://staging.example.com/v1"
+                spellCheck={false}
+                value={env.url}
+                onChange={(e) => update(env.id, { url: e.target.value })}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Remove ${env.name || 'environment'}`}
+                onClick={() => setDraft((list) => list.filter((x) => x.id !== env.id))}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-outline btn-sm env-add" onClick={add} data-testid="env-add">
+            Add environment
+          </button>
+        </div>
+        {problem && (
+          <p className="form-error" role="alert">
+            {problem}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary">
+            Save environments
           </button>
         </div>
       </form>
