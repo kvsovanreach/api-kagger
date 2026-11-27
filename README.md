@@ -11,7 +11,7 @@ samples, endpoint search and light and dark themes.
   image and binary responses.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and any differences are listed.
-- Live code samples that follow what you type.
+- Live code samples that follow what you type, in cURL, JavaScript, Python, Go, Java, PHP, Ruby and C#.
 - Authorize dialog for API keys, bearer and basic auth, and OAuth 2 sign-in flows.
 - Environments: the spec's servers plus your own base URLs, each with its own credentials.
 - Remembers what you typed and keeps a history of sent requests, in your browser only.
@@ -150,7 +150,7 @@ publishes it, and is configured through `kagger.*` properties. See
 npm install
 npm run dev          # standalone app with a sample spec and a mock API
 npm run build        # dist/app (standalone), dist/lib (embeddable), dist/types
-npm test             # unit tests
+npm test             # unit tests; also runs the generated code samples in every language installed
 npm run smoke        # browser test against the dev server (needs Chrome)
 npm run smoke:embed  # browser test of the embeddable bundle
 npm run test:adapters  # Node adapter tests (after a build)

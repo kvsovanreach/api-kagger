@@ -171,6 +171,15 @@ check('the chosen environment survives a reload', (await page.textContent('#op-l
 await page.selectOption('[data-testid="environment"]', { index: 0 });
 check('switching back restores the credentials', (await page.textContent('[data-testid="authorize"]')).trim() === 'Authorized' && (await page.textContent('#op-listreservations .code-card .code-body')).includes('Bearer demo-token'));
 
+// Code samples: eight languages, and the choice applies everywhere and is remembered.
+check('eight sample languages are offered', (await page.locator('#op-listcampsites [aria-label="Language"] .tab').allTextContents()).join(',') === 'cURL,JavaScript,Python,Go,Java,PHP,Ruby,C#');
+await page.locator('#op-listcampsites .code-card .tab', { hasText: 'Go' }).click();
+check('the language choice applies to every endpoint', (await page.textContent('#op-getcampsite .code-card .code-body')).includes('http.NewRequest("GET"'));
+await page.reload();
+await page.waitForSelector('.intro h1');
+check('the language choice is remembered', (await page.textContent('#op-listcampsites .code-card .code-body')).startsWith('package main'));
+await page.locator('#op-listcampsites .code-card .tab', { hasText: 'cURL' }).click();
+
 // Search palette.
 await page.keyboard.press('ControlOrMeta+k');
 await page.fill('.palette input', 'cancel');

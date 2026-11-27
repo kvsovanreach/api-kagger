@@ -14,7 +14,8 @@ import {
   type LiveResponse,
   type TryValues,
 } from '../lib/request';
-import { LANGS, renderSnippet, type Lang } from '../lib/snippets';
+import { setLanguage, useLanguage } from '../lib/prefs';
+import { LANGS, renderSnippet } from '../lib/snippets';
 import { validateResponse, type Validation } from '../lib/validate';
 import {
   historyEntry,
@@ -199,7 +200,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
   );
   const [consoleOpen, setConsoleOpen] = useState(Boolean(restore));
-  const [lang, setLang] = useState<Lang>('curl');
+  const lang = useLanguage();
   const [live, setLive] = useState<Live>(() =>
     restore ? { kind: 'done', res: responseFromHistory(restore), fromHistory: restore.time } : { kind: 'idle' },
   );
@@ -663,7 +664,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             />
           )
         ) : (
-          <CodeCard header={<Tabs items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={lang} onChange={setLang} label="Language" />} code={snippet} />
+          <CodeCard header={<Tabs items={LANGS.map((l) => ({ id: l.id, label: l.label }))} value={lang} onChange={setLanguage} label="Language" />} code={snippet} />
         )}
 
         {live.kind === 'error' && (
