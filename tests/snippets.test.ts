@@ -1,9 +1,10 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BuiltRequest } from '../src/lib/request';
 import { LANGS, renderSnippet, type Lang } from '../src/lib/snippets';
@@ -25,7 +26,10 @@ interface Received {
 let server: Server;
 let origin = '';
 const received: Received[] = [];
-const dir = mkdtempSync(join(tmpdir(), 'kagger-snippets-'));
+const useDocker = process.env.KAGGER_DOCKER === '1';
+// Containers can only see folders the runtime shares with them. The system temp folder often
+// is not one of those, so in Docker mode the samples are written inside the project instead.
+const dir = realpathSync(mkdtempSync(join(useDocker ? fileURLToPath(new URL('..', import.meta.url)) : tmpdir(), '.kagger-snippets-')));
 const FILE_BYTES = Buffer.from([0, 1, 2, 250, 251, 252, 10, 13, 65, 66]);
 
 beforeAll(async () => {
@@ -38,7 +42,8 @@ beforeAll(async () => {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}');
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  // Containers reach the server through the host's network, so listen on every interface then.
+  await new Promise<void>((resolve) => server.listen(0, useDocker ? '0.0.0.0' : '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
@@ -144,6 +149,16 @@ const run = (command: string, args: string[]) =>
     ),
   );
 
+/**
+ * Runs a sample inside a container, for languages with no toolchain on this
+ * machine. Enabled with KAGGER_DOCKER=1. The sample's URL is pointed at the
+ * host, where the test server is listening.
+ */
+function inDocker(image: string, command: string[]) {
+  return run('docker', ['run', '--rm', '--add-host', 'host.docker.internal:host-gateway', '-v', `${dir}:/work`, '-w', '/work', image, ...command]);
+}
+const viaHost = (code: string) => code.split('127.0.0.1').join('host.docker.internal');
+
 const python = process.env.KAGGER_PYTHON ?? 'python3';
 const javaBin = process.env.JAVA_HOME ? `${process.env.JAVA_HOME}/bin/` : '';
 
@@ -195,16 +210,17 @@ const runners: Partial<Record<Lang, { available: boolean; files: boolean; exec: 
     },
   },
   php: {
-    available: has('php', ['-r', 'exit(function_exists("curl_init") ? 0 : 1);']),
+    available: has('php', ['-r', 'exit(function_exists("curl_init") ? 0 : 1);']) || useDocker,
     files: true,
     exec: async (code) => {
-      writeFileSync(join(dir, 'sample.php'), code);
-      await run('php', ['sample.php']);
+      const native = has('php', ['--version']);
+      writeFileSync(join(dir, 'sample.php'), native ? code : viaHost(code));
+      await (native ? run('php', ['sample.php']) : inDocker('php:8.3-cli', ['php', 'sample.php']));
     },
   },
   csharp: {
     // A real console project rather than a script host, so the sample is compiled as written.
-    available: has('dotnet', ['--version']),
+    available: has('dotnet', ['--version']) || useDocker,
     files: true,
     exec: async (code) => {
       const project = join(dir, 'csharp');
@@ -213,9 +229,10 @@ const runners: Partial<Record<Lang, { available: boolean; files: boolean; exec: 
         join(project, 'sample.csproj'),
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable></PropertyGroup></Project>',
       );
-      writeFileSync(join(project, 'Program.cs'), code);
+      const native = has('dotnet', ['--version']);
+      writeFileSync(join(project, 'Program.cs'), native ? code : viaHost(code));
       // Run from the folder holding upload.bin, as the samples refer to it by name.
-      await run('dotnet', ['run', '--project', 'csharp']);
+      await (native ? run('dotnet', ['run', '--project', 'csharp']) : inDocker('mcr.microsoft.com/dotnet/sdk:8.0', ['dotnet', 'run', '--project', 'csharp']));
     },
   },
 };

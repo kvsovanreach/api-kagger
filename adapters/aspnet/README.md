@@ -34,5 +34,5 @@ dotnet add reference path/to/api-kagger/adapters/aspnet/Kagger.AspNetCore
 
 ## Status
 
-This adapter is compiled in CI, but it has not been run inside an ASP.NET Core application yet.
-Please report anything that does not work.
+Compiled with warnings as errors and tested inside a minimal .NET 8 application: the page, both
+embedded assets, options, and endpoint conventions applied to the returned builder.

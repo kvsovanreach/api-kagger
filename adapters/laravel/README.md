@@ -1,6 +1,6 @@
 # Kagger for Laravel
 
-Serves the Kagger API reference from a Laravel 10, 11 or 12 application. The service provider is
+Serves the Kagger API reference from a Laravel 10, 11, 12 or 13 application. The service provider is
 discovered automatically; by default the page is at `/docs` and reads your OpenAPI document from
 `/docs/api.json`.
 
@@ -44,5 +44,5 @@ Then require the package from that path in your application's `composer.json`:
 
 ## Status
 
-This adapter is checked for syntax and its page builder is tested in CI, but it has not been run
-inside a Laravel application yet. Please report anything that does not work.
+Tested by installing it into a fresh Laravel 13 application and requesting the page, both assets, a
+custom path and the disabled state. Older Laravel versions are declared compatible but were not run.

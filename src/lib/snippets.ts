@@ -323,10 +323,12 @@ function csharp(req: BuiltRequest): string {
     ...headers.map(([k, v]) => `request.Headers.TryAddWithoutValidation(${dq(k)}, ${dq(v)});`),
   ];
   if (req.formFields && req.form === 'multipart') {
+    // .NET writes field names unquoted unless they are quoted here, and some servers require the quotes.
+    const quoted = (text: string) => dq(`"${text}"`);
     const entries = req.formFields.map(([k, v]) => {
-      if (isText(v)) return `    { new StringContent(${dq(v)}), ${dq(k)} },`;
+      if (isText(v)) return `    { new StringContent(${dq(v)}), ${quoted(k)} },`;
       usings.add('System.IO');
-      return `    { new StreamContent(File.OpenRead(${dq(fileName(v))})), ${dq(k)}, ${dq(fileName(v))} },`;
+      return `    { new StreamContent(File.OpenRead(${dq(fileName(v))})), ${quoted(k)}, ${quoted(fileName(v))} },`;
     });
     lines.push(`request.Content = new MultipartFormDataContent\n{\n${entries.join('\n')}\n};`);
   } else if (req.formFields) {

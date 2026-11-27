@@ -459,8 +459,7 @@ mux.Handle("/docs/", http.StripPrefix("/docs", kagger.Handler(kagger.Options{
 ### Laravel and ASP.NET Core
 
 A Laravel service provider ([adapters/laravel](adapters/laravel/README.md)) and an ASP.NET Core
-endpoint mapping, `app.MapKagger("/docs")` ([adapters/aspnet](adapters/aspnet/README.md)). These two
-are checked in CI but have not been run inside a real application yet.
+endpoint mapping, `app.MapKagger("/docs")` ([adapters/aspnet](adapters/aspnet/README.md)).
 
 ### Spring Boot
 
@@ -487,7 +486,7 @@ npm run build          # dist/app (standalone), dist/lib (embeddable), dist/type
 
 | Command                 | What it checks                                                                             |
 | ----------------------- | ------------------------------------------------------------------------------------------ |
-| `npm test`              | Unit tests. Also runs the generated code samples in every language installed on the machine. |
+| `npm test`              | Unit tests. Also runs the generated code samples in every language installed on the machine; `KAGGER_DOCKER=1 npm test` runs the PHP and C# ones in containers. |
 | `npm run smoke`         | The app end to end in Chrome, against the dev server.                                      |
 | `npm run smoke:embed`   | The embeddable bundle in Chrome.                                                           |
 | `npm run a11y`          | An axe-core audit in both themes and on a phone viewport, plus keyboard checks.            |
@@ -517,8 +516,8 @@ src/fonts/      the bundled Khmer Digital font and its license
 ## Status
 
 Kagger is young (version 0.1.0). The browser tests run in Chrome, Firefox and WebKit (the engine
-behind Safari). The packages are not published to a registry yet, and the Laravel and ASP.NET Core
-adapters have not been run inside a real application. Issues and
+behind Safari), and the generated code samples are executed in all eight languages. The packages are
+not published to a registry yet, so for now everything is built from this repository. Issues and
 pull requests are welcome.
 
 ## Credits

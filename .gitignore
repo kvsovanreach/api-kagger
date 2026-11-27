@@ -19,3 +19,4 @@ adapters/laravel/vendor/
 adapters/aspnet/Kagger.AspNetCore/assets/
 adapters/aspnet/**/bin/
 adapters/aspnet/**/obj/
+.kagger-snippets-*/
