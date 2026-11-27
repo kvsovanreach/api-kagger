@@ -67,6 +67,8 @@ export interface SecurityScheme {
   description?: string;
   /** OAuth 2 flows the scheme offers; empty for other scheme types. */
   flows: OAuthFlow[];
+  /** For OpenID Connect schemes: where the provider publishes its endpoints. */
+  openIdConnectUrl?: string;
 }
 
 export interface Operation {
@@ -435,8 +437,17 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
       name: s?.name,
       description: s?.description,
       flows: toFlows(s, baseUrl),
+      openIdConnectUrl: s?.type === 'openIdConnect' && typeof s.openIdConnectUrl === 'string' ? absoluteUrl(s.openIdConnectUrl, baseUrl) : undefined,
     })),
   };
+}
+
+function absoluteUrl(url: string, baseUrl: string): string {
+  try {
+    return new URL(url, baseUrl).toString();
+  } catch {
+    return url;
+  }
 }
 
 const FLOW_KINDS: OAuthFlowKind[] = ['authorizationCode', 'clientCredentials', 'password', 'implicit'];

@@ -186,7 +186,10 @@ For `oauth2` security schemes the Authorize dialog can fetch a token itself. Aut
 (with PKCE) and implicit flows open the provider in a popup; client credentials and password flows
 call the token endpoint directly. Register the docs page's own URL (shown in the dialog) as the
 redirect URL with your provider, and make sure the token endpoint allows cross-origin requests from
-the docs page. Pasting a token still works for everything else, including OpenID Connect.
+the docs page.
+
+`openIdConnect` schemes work the same way: Kagger reads the provider's discovery document when you
+choose to sign in and offers the flows it supports. Pasting a token always works too.
 
 ### Confirmation prompts
 

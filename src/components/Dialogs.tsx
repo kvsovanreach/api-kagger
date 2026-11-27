@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useModalFocus } from '../lib/a11y';
-import { FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
+import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
 import { serverUrl, type SecurityScheme, type Server } from '../lib/openapi';
 import type { KaggerOptions } from '../lib/options';
 import type { AuthValues } from '../lib/request';
@@ -66,8 +66,11 @@ function OAuthSignIn({
   onToken: (token: string) => void;
 }) {
   const storageKey = `kagger.oauth.${scheme.key}.clientId`;
-  const [kind, setKind] = useState(scheme.flows[0].kind);
-  const flow: OAuthFlow = scheme.flows.find((f) => f.kind === kind) ?? scheme.flows[0];
+  // OAuth 2 schemes list their flows in the spec; OpenID Connect ones are discovered on demand.
+  const [flows, setFlows] = useState<OAuthFlow[]>(scheme.flows);
+  const [discovery, setDiscovery] = useState<{ state: 'idle' | 'loading' | 'failed'; message?: string }>({ state: 'idle' });
+  const [kind, setKind] = useState<OAuthFlow['kind'] | undefined>(scheme.flows[0]?.kind);
+  const flow: OAuthFlow | undefined = flows.find((f) => f.kind === kind) ?? flows[0];
   const [clientId, setClientId] = useState(() => {
     try {
       return localStorage.getItem(storageKey) ?? defaults?.clientId ?? '';
@@ -85,10 +88,27 @@ function OAuthSignIn({
   // The sign-in form is tucked away until asked for, so the dialog stays short.
   const [expanded, setExpanded] = useState(false);
 
-  const interactive = flow.kind === 'authorizationCode' || flow.kind === 'implicit';
+  const interactive = flow?.kind === 'authorizationCode' || flow?.kind === 'implicit';
+
+  const open = async () => {
+    setExpanded(true);
+    if (flows.length || !scheme.openIdConnectUrl) return;
+    setDiscovery({ state: 'loading' });
+    try {
+      const found = await discoverOpenId(scheme.openIdConnectUrl);
+      setFlows(found);
+      setKind(found[0].kind);
+      // Nothing was ticked yet, because the scopes were not known until now.
+      if (!defaults?.scopes) setScopes(new Set(found.flatMap((f) => f.scopes.map((s) => s.name))));
+      setDiscovery({ state: 'idle' });
+    } catch (err) {
+      setDiscovery({ state: 'failed', message: (err as Error).message });
+    }
+  };
   const id = (part: string) => `oauth-${scheme.key}-${part}`;
 
   const start = async () => {
+    if (!flow) return;
     setStatus({ kind: 'busy' });
     try {
       const token = await runOAuthFlow(flow, {
@@ -113,9 +133,24 @@ function OAuthSignIn({
 
   if (!expanded) {
     return (
-      <button type="button" className="btn btn-outline btn-sm oauth-open" onClick={() => setExpanded(true)} data-testid={`oauth-open-${scheme.key}`}>
+      <button type="button" className="btn btn-outline btn-sm oauth-open" onClick={() => void open()} data-testid={`oauth-open-${scheme.key}`}>
         Sign in to get a token…
       </button>
+    );
+  }
+  if (!flow) {
+    return (
+      <div className="oauth">
+        {discovery.state === 'failed' ? (
+          <p className="oauth-status is-error" role="alert">
+            {discovery.message} You can still paste a token above.
+          </p>
+        ) : (
+          <p className="oauth-status" role="status">
+            Reading the provider's configuration…
+          </p>
+        )}
+      </div>
     );
   }
 
@@ -123,13 +158,13 @@ function OAuthSignIn({
     <div className="oauth">
       <div className="oauth-head">
         <span>Sign in to get a token</span>
-        {scheme.flows.length > 1 && (
+        {flows.length > 1 && (
           <Select
             label="OAuth flow"
             size="sm"
             testId={`oauth-flow-${scheme.key}`}
-            value={kind}
-            options={scheme.flows.map((f) => ({ value: f.kind, label: FLOW_LABELS[f.kind] }))}
+            value={flow.kind}
+            options={flows.map((f) => ({ value: f.kind, label: FLOW_LABELS[f.kind] }))}
             onChange={(next) => setKind(next as OAuthFlow['kind'])}
           />
         )}
@@ -256,7 +291,7 @@ export function AuthDialog({
               <p className="auth-hint">
                 {d.hint} {s.description}
               </p>
-              {s.flows.length > 0 && (
+              {(s.flows.length > 0 || s.openIdConnectUrl) && (
                 <OAuthSignIn
                   scheme={s}
                   defaults={oauthDefaults}

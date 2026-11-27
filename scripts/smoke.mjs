@@ -338,6 +338,23 @@ check('the sidebar follows into schemas', (await page.textContent('.sidebar .nav
 await page.locator('#schema-paymentmethod .schema-section-body').scrollIntoViewIfNeeded();
 await shot(page, '9-schemas');
 
+// OpenID Connect: the provider's flows are discovered when signing in.
+await page.goto(`${base}?spec=/tests/fixtures/oidc.yaml`);
+await page.waitForSelector('.intro h1');
+await page.click('[data-testid="authorize"]');
+await page.click('[data-testid="oauth-open-sso"]');
+await page.waitForSelector('#oauth-sso-client');
+check('OpenID Connect discovery offers the provider\'s flows and scopes', (await page.locator('.oauth-scopes code').allTextContents()).join(',') === 'openid,profile' && (await page.textContent('[data-testid="oauth-flow-sso"]')).trim() === 'Authorization code');
+await page.fill('#oauth-sso-client', 'demo-client');
+await page.click('[data-testid="oauth-sso"]');
+await page.waitForSelector('.oauth-status.is-done, .oauth-status.is-error');
+check('signing in through a discovered flow returns a token', (await page.inputValue('#auth-sso')).startsWith('oauth_'), await page.textContent('.oauth-status'));
+await page.click('.dialog button[type="submit"]');
+await page.click('[data-testid="try-me"]');
+await page.click('[data-testid="send-me"]');
+await page.waitForSelector('[data-testid="live-me"]');
+check('the discovered token is sent as a bearer token', (await page.textContent('[data-testid="live-me"] .status')).startsWith('200'));
+
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');

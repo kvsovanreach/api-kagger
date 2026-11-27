@@ -227,6 +227,17 @@ function sampleApiMock() {
           return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: 3600, scope: form.get('scope') ?? '' });
         }
 
+        // OpenID Connect discovery for the pretend provider above.
+        if (resource === '.well-known' && id === 'openid-configuration') {
+          return send(res, 200, {
+            issuer: 'http://localhost/mock/v1',
+            authorization_endpoint: '/mock/v1/oauth/authorize',
+            token_endpoint: '/mock/v1/oauth/token',
+            grant_types_supported: ['authorization_code', 'client_credentials'],
+            scopes_supported: ['openid', 'profile'],
+          });
+        }
+
         if (resource === 'guests' && id === 'me') {
           if (!bearer && !apiKey) return fail(res, 401, 'unauthorized', 'Send a bearer token or an X-API-Key header.');
           return send(res, 200, guest);

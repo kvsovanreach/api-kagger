@@ -154,6 +154,44 @@ async function requestToken(tokenUrl: string, form: Record<string, string>, inpu
   };
 }
 
+/**
+ * Reads an OpenID Connect discovery document and turns it into the flows the
+ * provider supports, so an `openIdConnect` scheme can sign in like an OAuth 2 one.
+ */
+export async function discoverOpenId(url: string): Promise<OAuthFlow[]> {
+  let config: Record<string, unknown>;
+  try {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    config = await res.json();
+  } catch (err) {
+    throw new Error(`Could not read the provider's configuration at ${url} (${(err as Error).message}).`);
+  }
+  const text = (key: string) => {
+    const value = config[key];
+    if (typeof value !== 'string' || !value) return undefined;
+    try {
+      return new URL(value, url).toString();
+    } catch {
+      return value;
+    }
+  };
+  const list = (key: string) => (Array.isArray(config[key]) ? (config[key] as unknown[]).map(String) : null);
+  const authorizationUrl = text('authorization_endpoint');
+  const tokenUrl = text('token_endpoint');
+  // The spec's default when a provider does not list its grant types.
+  const grants = list('grant_types_supported') ?? ['authorization_code', 'implicit'];
+  const scopes = (list('scopes_supported') ?? ['openid']).map((name) => ({ name, description: '' }));
+
+  const flows: OAuthFlow[] = [];
+  if (grants.includes('authorization_code') && authorizationUrl && tokenUrl) flows.push({ kind: 'authorizationCode', authorizationUrl, tokenUrl, scopes });
+  if (grants.includes('client_credentials') && tokenUrl) flows.push({ kind: 'clientCredentials', tokenUrl, scopes });
+  if (grants.includes('password') && tokenUrl) flows.push({ kind: 'password', tokenUrl, scopes });
+  if (grants.includes('implicit') && authorizationUrl) flows.push({ kind: 'implicit', authorizationUrl, scopes });
+  if (!flows.length) throw new Error('The provider does not offer a sign-in flow that can run in the browser.');
+  return flows;
+}
+
 /** Runs one OAuth 2 flow to completion and returns the access token. */
 export async function runOAuthFlow(flow: OAuthFlow, input: OAuthInput): Promise<OAuthToken> {
   const scope = input.scopes.join(' ');

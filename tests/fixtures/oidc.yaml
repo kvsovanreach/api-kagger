@@ -1,0 +1,21 @@
+openapi: 3.1.0
+info:
+  title: OIDC API
+  version: 1.0.0
+servers:
+  - url: /mock/v1
+security:
+  - sso: []
+paths:
+  /guests/me:
+    get:
+      operationId: me
+      summary: Who am I
+      responses:
+        '200':
+          description: The guest.
+components:
+  securitySchemes:
+    sso:
+      type: openIdConnect
+      openIdConnectUrl: /mock/v1/.well-known/openid-configuration
