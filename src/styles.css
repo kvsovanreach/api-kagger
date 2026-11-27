@@ -35,15 +35,23 @@
   --danger: #bd2836;
   --info: #1d55c2;
 
-  --code-bg: #15151c;
-  --code-head: #1c1c25;
-  --code-border: #2a2a36;
-  --code-text: #e3e3ee;
-  --code-dim: #8f8fa6;
-  --tk-key: #9db8ff;
-  --tk-str: #9fe0b0;
-  --tk-num: #f2b880;
-  --tk-lit: #d7a6ff;
+  /* Code panels follow the theme: light here, dark in the dark theme. */
+  --code-bg: #f7f7fa;
+  --code-head: #eeeef3;
+  --code-border: #dfdfe7;
+  --code-text: #1c1c28;
+  --code-dim: #5d5d74;
+  --code-hover: rgb(20 20 50 / 0.07);
+  --code-active-bg: #ffffff;
+  --code-active-text: #16161d;
+  --code-active-shadow: 0 1px 2px rgb(20 20 50 / 0.14);
+  --code-scrollbar: #c5c5d2;
+  --code-check-a: #e4e4ec;
+  --code-check-b: #f4f4f8;
+  --tk-key: #1d55c2;
+  --tk-str: #07704a;
+  --tk-num: #8f5600;
+  --tk-lit: #7038c4;
 
   --shadow: 0 1px 2px rgb(20 20 40 / 0.05), 0 8px 24px rgb(20 20 40 / 0.08);
   --shadow-lg: 0 24px 64px rgb(10 10 30 / 0.28);
@@ -80,6 +88,19 @@
   --code-bg: #0a0a0e;
   --code-head: #121218;
   --code-border: #22222c;
+  --code-text: #e3e3ee;
+  --code-dim: #9a9ab0;
+  --code-hover: rgb(255 255 255 / 0.08);
+  --code-active-bg: rgb(255 255 255 / 0.1);
+  --code-active-text: #ffffff;
+  --code-active-shadow: none;
+  --code-scrollbar: #3a3a4a;
+  --code-check-a: #2a2a36;
+  --code-check-b: #1c1c25;
+  --tk-key: #9db8ff;
+  --tk-str: #9fe0b0;
+  --tk-num: #f2b880;
+  --tk-lit: #d7a6ff;
 
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 24px 64px rgb(0 0 0 / 0.6);
@@ -256,7 +277,7 @@ html.kagger-page body {
   color: var(--code-dim);
 }
 .icon-btn.on-dark:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--code-hover);
   color: var(--code-text);
 }
 
@@ -424,7 +445,7 @@ html.kagger-page body {
   font-weight: 550;
 }
 .copy-text:hover {
-  background: rgb(255 255 255 / 0.07);
+  background: var(--code-hover);
 }
 
 .skip-link {
@@ -1298,7 +1319,7 @@ html.kagger-page body {
   line-height: 1.65;
   tab-size: 2;
   scrollbar-width: thin;
-  scrollbar-color: #3a3a4a transparent;
+  scrollbar-color: var(--code-scrollbar) transparent;
 }
 .code-empty {
   padding: 18px 16px;
@@ -1357,15 +1378,9 @@ html.kagger-page body {
   color: var(--code-text);
 }
 .tab.is-active {
-  background: rgb(255 255 255 / 0.09);
-  color: #fff;
-}
-.code-card {
-  --ok: #3ecf97;
-  --warn: #e5a84b;
-  --danger: #ff7480;
-  --info: #6ea0ff;
-  --neutral: #9a9ab0;
+  background: var(--code-active-bg);
+  color: var(--code-active-text);
+  box-shadow: var(--code-active-shadow);
 }
 .tab .status-text {
   color: var(--s);
@@ -1440,7 +1455,7 @@ html.kagger-page body {
   max-height: 320px;
   border-radius: 6px;
   /* A checkerboard shows through transparent images. */
-  background: repeating-conic-gradient(#2a2a36 0% 25%, #1c1c25 0% 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(var(--code-check-a) 0% 25%, var(--code-check-b) 0% 50%) 0 0 / 16px 16px;
 }
 .kagger .live-download {
   padding: 5px 12px;
@@ -1450,7 +1465,7 @@ html.kagger-page body {
   font-weight: 550;
 }
 .kagger .live-download:hover {
-  background: rgb(255 255 255 / 0.07);
+  background: var(--code-hover);
   text-decoration: none;
 }
 .live-headers {
