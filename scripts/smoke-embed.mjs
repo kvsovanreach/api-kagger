@@ -124,6 +124,29 @@ check('visitors can switch the language', (await page.textContent('.nav-intro'))
 await page.click('[data-testid="language"]');
 await page.click('.select-menu [data-value="en"]');
 
+// AWS Signature V4 and the onRequest hook both act on the request just before it is sent.
+const seen = [];
+await page.route('https://abc.execute-api.eu-west-1.amazonaws.com/**', (route) => {
+  seen.push(route.request().headers());
+  route.fulfill({ json: { ok: true }, headers: { 'Access-Control-Allow-Origin': '*' } });
+});
+await page.evaluate(() => window.instance.update({
+  persist: false,
+  onRequest: (request) => ({ ...request, headers: { ...request.headers, 'X-Request-Id': 'from-hook' } }),
+  spec: { openapi: '3.0.3', info: { title: 'Signed', version: '1' }, servers: [{ url: 'https://abc.execute-api.eu-west-1.amazonaws.com/prod' }], security: [{ iam: [] }], components: { securitySchemes: { iam: { type: 'apiKey', name: 'Authorization', in: 'header', 'x-amazon-apigateway-authtype': 'awsSigv4' } } }, paths: { '/orders': { get: { summary: 'Orders', responses: { 200: { description: 'ok' } } } } } },
+}));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Signed');
+check('a SigV4 scheme shows the shape of the signature in code samples', (await page.textContent('.code-body')).includes('AWS4-HMAC-SHA256 Credential=<access-key>'));
+await page.click('[data-testid="authorize"]');
+check('the Authorize dialog asks for AWS keys', (await page.textContent('.auth-field label')).includes('AWS Signature V4') && (await page.getAttribute('#auth-iam', 'placeholder')).startsWith('accessKeyId:secretAccessKey'));
+await page.fill('#auth-iam', 'AKIDEXAMPLE:wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY');
+await page.click('.dialog button[type="submit"]');
+await page.click('[data-testid="try-get-orders"]');
+await page.click('[data-testid="send-get-orders"]');
+await page.waitForSelector('[data-testid="live-get-orders"]');
+check('requests are signed with AWS Signature V4 for the host\'s region and service', /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/eu-west-1\/execute-api\/aws4_request, SignedHeaders=host;x-amz-date, Signature=[0-9a-f]{64}$/.test(seen[0]?.authorization ?? '') && /^\d{8}T\d{6}Z$/.test(seen[0]?.['x-amz-date'] ?? ''), seen[0]?.authorization);
+check('the onRequest hook can add to the request', seen[0]?.['x-request-id'] === 'from-hook');
+
 // Server variables can be changed from the Environments dialog.
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Regions');

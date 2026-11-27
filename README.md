@@ -97,8 +97,9 @@ Boot, Go, Laravel and ASP.NET Core.
 - Streaming responses (Server-Sent Events, line-delimited JSON) shown as they arrive, with Stop.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and the differences are listed.
-- Authorize with API keys, bearer and basic auth, or OAuth 2 (authorization code with PKCE,
-  implicit, client credentials and password flows).
+- Authorize with API keys, bearer and basic auth, AWS Signature V4, or OAuth 2 (authorization code
+  with PKCE, device code, implicit, client credentials and password flows), with automatic token
+  renewal and an `onRequest` hook for custom signing.
 - Environments: the spec's servers (with editable server variables) plus your own base URLs, each
   with its own credentials.
 - Request chaining: save a value from a response as a variable and write `{{name}}` in any later
@@ -187,6 +188,7 @@ behind it, so the console works straight away.
 | `previous`      | `string \| object`            |          | The previous version of the spec (URL or document), to show what changed. |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
+| `onRequest`     | `(request) => request`        |          | Adjust or sign each request just before it is sent. May be async. |
 | `confirmRequests` | `false \| { methods?, servers? }` | DELETE asks | Which requests ask before sending; see [Confirmation prompts](#confirmation-prompts). |
 | `allowOpenSpec` | `boolean`                     | `false`  | Show an "Open spec" button so visitors can load other documents. |
 
@@ -255,6 +257,11 @@ call the token endpoint directly. Register the docs page's own URL (shown in the
 redirect URL with your provider, and make sure the token endpoint allows cross-origin requests from
 the docs page.
 
+The device flow is offered when the scheme has a `deviceAuthorization` flow (or the provider's
+discovery document lists one): the dialog shows the code to enter on another device and waits for
+approval. When a sign-in returns a refresh token, Kagger renews the access token in the background
+once it expires.
+
 `openIdConnect` schemes work the same way: Kagger reads the provider's discovery document when you
 choose to sign in and offers the flows it supports. Pasting a token always works too.
 
@@ -311,6 +318,26 @@ text response (nothing for images and other binary responses).
 | <kbd>↑</kbd> <kbd>↓</kbd>, typing       | Move in a select; typing jumps to a matching option.      |
 | Arrows, <kbd>PageUp</kbd> <kbd>PageDown</kbd> | Move by day, week and month in the calendar.        |
 | <kbd>Esc</kbd>                          | Close the topmost menu, prompt or dialog.                 |
+
+### Request signing
+
+- **AWS Signature V4:** a security scheme marked `x-amazon-apigateway-authtype: awsSigv4` (as API
+  Gateway exports it) is signed automatically. Enter `accessKeyId:secretAccessKey` in the Authorize
+  dialog, with `:sessionToken` for temporary credentials. Region and service are read from the
+  server's host name, or from `x-kagger-sigv4: { region, service }` on the scheme. JSON and text
+  bodies are supported; form and file bodies are not yet.
+- **Anything else** (HMAC signatures, request ids, custom headers): use the `onRequest` option,
+  which receives the request and returns the one to send.
+
+```js
+Kagger.mount('#docs', {
+  url: '/openapi.json',
+  onRequest: async (request) => ({
+    ...request,
+    headers: { ...request.headers, 'X-Signature': await sign(request.method, request.url, request.body) },
+  }),
+});
+```
 
 ## Command line
 

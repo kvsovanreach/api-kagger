@@ -7,12 +7,14 @@
  * (see `relayOAuthCallback`), so no separate callback page is needed.
  */
 
-export type OAuthFlowKind = 'authorizationCode' | 'implicit' | 'clientCredentials' | 'password';
+export type OAuthFlowKind = 'authorizationCode' | 'implicit' | 'clientCredentials' | 'password' | 'deviceCode';
 
 export interface OAuthFlow {
   kind: OAuthFlowKind;
   authorizationUrl?: string;
   tokenUrl?: string;
+  /** For the device flow: where a device code is requested. */
+  deviceAuthorizationUrl?: string;
   scopes: { name: string; description: string }[];
 }
 
@@ -22,6 +24,10 @@ export interface OAuthInput {
   scopes: string[];
   username: string;
   password: string;
+  /** Device flow: called with the code the visitor must enter. */
+  onDevicePrompt?: (prompt: DevicePrompt) => void;
+  /** Stops a flow that is waiting (the device flow polls until then). */
+  signal?: AbortSignal;
 }
 
 export interface OAuthToken {
@@ -29,6 +35,26 @@ export interface OAuthToken {
   tokenType: string;
   /** Seconds until the token expires, when the provider says. */
   expiresIn?: number;
+  /** Lets the token be renewed without signing in again, when the provider issues one. */
+  refreshToken?: string;
+}
+
+/** What is kept after a sign-in so the access token can be renewed without asking again. */
+export interface OAuthGrant {
+  refreshToken?: string;
+  tokenUrl?: string;
+  clientId: string;
+  clientSecret: string;
+  /** When the access token expires, as epoch milliseconds. */
+  expiresAt?: number;
+}
+
+/** What to show while the device flow waits for the visitor to approve on another device. */
+export interface DevicePrompt {
+  userCode: string;
+  verificationUri: string;
+  /** A link that already contains the code, when the provider offers one. */
+  verificationUriComplete?: string;
 }
 
 export const FLOW_LABELS: Record<OAuthFlowKind, string> = {
@@ -36,6 +62,7 @@ export const FLOW_LABELS: Record<OAuthFlowKind, string> = {
   implicit: 'Implicit',
   clientCredentials: 'Client credentials',
   password: 'Password',
+  deviceCode: 'Device code',
 };
 
 const MESSAGE_TYPE = 'kagger-oauth';
@@ -143,7 +170,7 @@ async function requestToken(tokenUrl: string, form: Record<string, string>, inpu
     data = Object.fromEntries(new URLSearchParams(text));
   }
   if (!res.ok || typeof data.access_token !== 'string') {
-    const reason = data.error_description ?? data.error ?? `${res.status} ${res.statusText}`;
+    const reason = [data.error, data.error_description].filter(Boolean).join(': ') || `${res.status} ${res.statusText}`;
     throw new Error(`The token endpoint refused the request: ${String(reason)}.`);
   }
   const expires = Number(data.expires_in);
@@ -151,7 +178,53 @@ async function requestToken(tokenUrl: string, form: Record<string, string>, inpu
     accessToken: data.access_token,
     tokenType: typeof data.token_type === 'string' ? data.token_type : 'Bearer',
     expiresIn: Number.isFinite(expires) && expires > 0 ? expires : undefined,
+    refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : undefined,
   };
+}
+
+/** Exchanges a refresh token for a new access token. */
+export function refreshOAuthToken(tokenUrl: string, refreshToken: string, client: { clientId: string; clientSecret: string }): Promise<OAuthToken> {
+  return requestToken(tokenUrl, { grant_type: 'refresh_token', refresh_token: refreshToken }, { ...client, scopes: [], username: '', password: '' });
+}
+
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => (clearTimeout(timer), reject(new Error('Sign-in was cancelled.'))), { once: true });
+  });
+
+/** The device flow (RFC 8628): show a code, then poll until the visitor approves it elsewhere. */
+async function deviceFlow(flow: OAuthFlow, input: OAuthInput, scope: string): Promise<OAuthToken> {
+  if (!flow.deviceAuthorizationUrl || !flow.tokenUrl) throw new Error('The spec does not give the URLs the device flow needs.');
+  const body = new URLSearchParams({ client_id: input.clientId });
+  if (scope) body.set('scope', scope);
+  let grant: Record<string, unknown>;
+  try {
+    const res = await fetch(flow.deviceAuthorizationUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body, signal: input.signal });
+    grant = await res.json();
+    if (!res.ok || typeof grant.device_code !== 'string') throw new Error(String(grant.error_description ?? grant.error ?? `${res.status} ${res.statusText}`));
+  } catch (err) {
+    throw new Error(`Could not start the device flow: ${(err as Error).message}.`);
+  }
+  input.onDevicePrompt?.({
+    userCode: String(grant.user_code ?? ''),
+    verificationUri: String(grant.verification_uri ?? grant.verification_url ?? ''),
+    verificationUriComplete: typeof grant.verification_uri_complete === 'string' ? grant.verification_uri_complete : undefined,
+  });
+  let interval = Math.max(1, Number(grant.interval) || 5) * 1000;
+  const deadline = Date.now() + (Number(grant.expires_in) || 600) * 1000;
+  while (Date.now() < deadline) {
+    await pause(interval, input.signal);
+    try {
+      return await requestToken(flow.tokenUrl, { grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: String(grant.device_code) }, input);
+    } catch (err) {
+      const message = (err as Error).message;
+      // These two mean "keep waiting"; anything else is final.
+      if (message.includes('slow_down')) interval += 5000;
+      else if (!message.includes('authorization_pending')) throw err;
+    }
+  }
+  throw new Error('The code expired before it was approved.');
 }
 
 /**
@@ -188,6 +261,10 @@ export async function discoverOpenId(url: string): Promise<OAuthFlow[]> {
   if (grants.includes('client_credentials') && tokenUrl) flows.push({ kind: 'clientCredentials', tokenUrl, scopes });
   if (grants.includes('password') && tokenUrl) flows.push({ kind: 'password', tokenUrl, scopes });
   if (grants.includes('implicit') && authorizationUrl) flows.push({ kind: 'implicit', authorizationUrl, scopes });
+  const deviceAuthorizationUrl = text('device_authorization_endpoint');
+  if (grants.includes('urn:ietf:params:oauth:grant-type:device_code') && deviceAuthorizationUrl && tokenUrl) {
+    flows.push({ kind: 'deviceCode', deviceAuthorizationUrl, tokenUrl, scopes });
+  }
   if (!flows.length) throw new Error('The provider does not offer a sign-in flow that can run in the browser.');
   return flows;
 }
@@ -198,6 +275,7 @@ export async function runOAuthFlow(flow: OAuthFlow, input: OAuthInput): Promise<
   const needsClient = flow.kind !== 'password';
   if (needsClient && !input.clientId.trim()) throw new Error('Enter a client ID first.');
 
+  if (flow.kind === 'deviceCode') return deviceFlow(flow, input, scope);
   if (flow.kind === 'clientCredentials' || flow.kind === 'password') {
     if (!flow.tokenUrl) throw new Error('The spec does not give a token URL for this flow.');
     const form: Record<string, string> =

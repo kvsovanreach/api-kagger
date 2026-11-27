@@ -17,6 +17,10 @@ import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from '
 import { LOCALES, saveLocale, savedLocale, setLocale, useT } from './lib/i18n';
 import type { KaggerOptions } from './lib/options';
 import { mockResponse } from './lib/mock';
+import { refreshOAuthToken, type OAuthGrant } from './lib/oauth';
+import type { Operation } from './lib/openapi';
+import { sendRequest } from './lib/request';
+import { awsScope, parseAwsCredentials, signAwsV4 } from './lib/sigv4';
 import { runCollection, type RunReport, type StepResult } from './lib/runner';
 import { readVariables } from './lib/variables';
 import type { AuthValues, BuiltRequest, LiveResponse } from './lib/request';
@@ -559,9 +563,13 @@ export default function App({ options }: { options: KaggerOptions }) {
     return runCollection(ordered, {
       model,
       serverUrl: env.url,
-      auth,
       variables: readVariables(`${specKey}.${env.id}`),
-      send: env.id === MOCK_ENV ? mockSend : undefined,
+      auth: await freshAuth(),
+      send: async (request) => {
+        const op = model.operations.find((o) => request.url.startsWith(env.url) && o.method === request.method.toLowerCase()) ?? model.operations[0];
+        const prepared = await prepare(request, op);
+        return env.id === MOCK_ENV ? mockSend(prepared) : sendRequest(prepared);
+      },
       onStep,
     });
   };
@@ -598,6 +606,93 @@ export default function App({ options }: { options: KaggerOptions }) {
         kind: 'text',
         body: answer.body,
       };
+    },
+    [model],
+  );
+
+  // What each OAuth sign-in left behind for renewing its token, per environment and scheme.
+  const grants = useRef<Record<string, Record<string, OAuthGrant>>>({});
+  useEffect(() => {
+    try {
+      grants.current = specKey ? JSON.parse(sessionStorage.getItem(`kagger.oauth.grants.${specKey}`) ?? '{}') : {};
+    } catch {
+      grants.current = {};
+    }
+  }, [specKey]);
+  const saveGrants = () => {
+    try {
+      if (specKey) sessionStorage.setItem(`kagger.oauth.grants.${specKey}`, JSON.stringify(grants.current));
+    } catch {
+      /* storage unavailable: renewal works for this page only */
+    }
+  };
+  const envIdRef = useRef<string | null>(null);
+  envIdRef.current = env?.id ?? null;
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  const storeGrant = useCallback((schemeKey: string, grant: OAuthGrant) => {
+    const id = envIdRef.current;
+    if (!id) return;
+    grants.current = { ...grants.current, [id]: { ...grants.current[id], [schemeKey]: grant } };
+    saveGrants();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** The current credentials, after renewing any OAuth token that has expired (or is about to). */
+  const freshAuth = useCallback(async (): Promise<AuthValues> => {
+    const id = envIdRef.current;
+    let current = authRef.current;
+    if (!id || !specKey) return current;
+    for (const [schemeKey, grant] of Object.entries(grants.current[id] ?? {})) {
+      const due = grant.expiresAt !== undefined && grant.expiresAt - Date.now() < 30_000;
+      if (!due || !grant.refreshToken || !grant.tokenUrl || !current[schemeKey]) continue;
+      try {
+        const token = await refreshOAuthToken(grant.tokenUrl, grant.refreshToken, grant);
+        current = { ...current, [schemeKey]: token.accessToken };
+        grants.current[id][schemeKey] = { ...grant, refreshToken: token.refreshToken ?? grant.refreshToken, expiresAt: token.expiresIn ? Date.now() + token.expiresIn * 1000 : undefined };
+      } catch {
+        // Renewal failed: stop trying, and send with the old token so the server's answer says why.
+        grants.current[id][schemeKey] = { ...grant, refreshToken: undefined };
+      }
+    }
+    if (current !== authRef.current) {
+      saveGrants();
+      setAuthByEnv((all) => {
+        const next = { ...all, [id]: current };
+        try {
+          sessionStorage.setItem(`kagger.auth.${specKey}`, JSON.stringify(next));
+        } catch {
+          /* storage unavailable */
+        }
+        return next;
+      });
+    }
+    return current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specKey]);
+
+  /** Last-moment changes to a request: AWS signing for schemes that use it, then the integrator's hook. */
+  const prepare = useCallback(
+    async (request: BuiltRequest, op: Operation): Promise<BuiltRequest> => {
+      let next = request;
+      const awsScheme = model?.securitySchemes.find((s) => s.aws && op.security.some((keys) => keys.includes(s.key)) && authRef.current[s.key]?.trim());
+      if (awsScheme) {
+        const credentials = parseAwsCredentials(authRef.current[awsScheme.key]);
+        if (!credentials) throw new Error('Enter the AWS credentials as accessKeyId:secretAccessKey (add :sessionToken for temporary ones).');
+        const guessed = awsScope(new URL(next.url, location.href).host);
+        const region = awsScheme.aws!.region ?? guessed?.region;
+        const service = awsScheme.aws!.service ?? guessed?.service ?? 'execute-api';
+        if (!region) throw new Error('The AWS region could not be worked out from the server address. Add it to the scheme as x-kagger-sigv4: { region: … }.');
+        if (next.formFields || next.file) throw new Error('Signing form and file bodies with AWS Signature V4 is not supported yet.');
+        const signed = await signAwsV4({ method: next.method, url: new URL(next.url, location.href).href, headers: next.headers, body: next.body }, credentials, { region, service });
+        next = { ...next, headers: { ...next.headers, ...signed } };
+      }
+      const hook = optionsRef.current.onRequest;
+      if (hook) {
+        const changed = await hook({ method: next.method, url: next.url, headers: { ...next.headers }, body: next.body });
+        if (changed) next = { ...next, method: changed.method, url: changed.url, headers: changed.headers, body: next.formFields || next.file ? next.body : changed.body };
+      }
+      return next;
     },
     [model],
   );
@@ -899,6 +994,8 @@ export default function App({ options }: { options: KaggerOptions }) {
                     restore={restore?.opId === op.id ? restore : null}
                     onSaveRequest={saveRequest}
                     mockSend={env.id === MOCK_ENV ? mockSend : null}
+                    freshAuth={freshAuth}
+                    prepare={prepare}
                   />
                 ))}
               </div>
@@ -940,6 +1037,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           auth={auth}
           environment={environments.length > 1 ? env?.name : undefined}
           oauthDefaults={options.oauth}
+          onGrant={storeGrant}
           onSave={saveAuth}
           onClose={closeDialog}
         />

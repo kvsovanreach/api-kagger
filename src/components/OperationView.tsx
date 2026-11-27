@@ -180,6 +180,10 @@ interface Props {
   auth: AuthValues;
   onAuthorize: () => void;
   tryIt: boolean;
+  /** The credentials to use right now; renews an expired OAuth token first. */
+  freshAuth: () => Promise<AuthValues>;
+  /** Signs or adjusts a request just before it is sent (AWS Signature V4, the `onRequest` hook). */
+  prepare: (request: BuiltRequest, op: Operation) => Promise<BuiltRequest>;
   /** Set when the mock environment is selected: answers a request without the network. */
   mockSend: ((request: BuiltRequest) => Promise<LiveResponse>) | null;
   /** Which set of saved variables applies: one per spec and environment. */
@@ -226,7 +230,7 @@ function startingValues(op: Operation, saved: SavedValues | null): TryValues {
   };
 }
 
-export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, mockSend, varScope, storageKey, onSent, restore, onSaveRequest }: Props) {
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, freshAuth, prepare, mockSend, varScope, storageKey, onSent, restore, onSaveRequest }: Props) {
   const t = useT();
   const [values, setValues] = useState<TryValues>(() =>
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
@@ -335,7 +339,15 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
       return;
     }
     setProblem(null);
-    const request = buildRequest(op, serverUrl, filled.values, schemes, filled.auth, false);
+    // Renew an expired OAuth token first, then let the request be signed or adjusted.
+    let request: BuiltRequest;
+    try {
+      const current = applyVariables(values, await freshAuth(), vars);
+      request = await prepare(buildRequest(op, serverUrl, current.values, schemes, current.auth, false), op);
+    } catch (err) {
+      setLive({ kind: 'error', message: (err as Error).message });
+      return;
+    }
     const verb = op.method.toUpperCase();
     const onGuardedServer = guard.guardedServer !== null && !READ_ONLY.has(op.method);
     if (guard.methods.has(op.method) || onGuardedServer) {

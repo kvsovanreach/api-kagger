@@ -98,6 +98,15 @@ export interface KaggerOptions {
          */
         servers?: string[];
       };
+  /**
+   * Called with each request just before it is sent, to adjust or sign it
+   * (HMAC signatures, custom headers, request ids). Return the request to
+   * send; returning nothing sends it unchanged. May be async.
+   */
+  onRequest?: (request: { method: string; url: string; headers: Record<string, string>; body?: string }) =>
+    | { method: string; url: string; headers: Record<string, string>; body?: string }
+    | void
+    | Promise<{ method: string; url: string; headers: Record<string, string>; body?: string } | void>;
   /** Defaults for the OAuth 2 sign-in form in the Authorize dialog. */
   oauth?: {
     /** Client ID to pre-fill. */

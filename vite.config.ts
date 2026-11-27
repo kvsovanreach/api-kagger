@@ -26,6 +26,8 @@ function sampleApiMock() {
   const fail = (res: any, status: number, code: string, message: string) =>
     send(res, status, { error: { code, message } });
   const oauthCodes = new Map<string, { challenge: string | null; redirectUri: string | null }>();
+  const oauthRefresh = new Set<string>();
+  const oauthDevices = new Map<string, { polls: number }>();
   // A small generated PNG (a sky-to-forest gradient), standing in for a campsite photo.
   const PHOTO = (() => {
     const width = 240;
@@ -200,6 +202,13 @@ function sampleApiMock() {
           res.setHeader('Location', redirect.pathname + redirect.search + redirect.hash);
           return res.end();
         }
+        if (resource === 'oauth' && id === 'device' && method === 'POST') {
+          const form = new URLSearchParams(await readRaw(req));
+          if (!form.get('client_id')) return send(res, 400, { error: 'invalid_request', error_description: 'client_id is required' });
+          const deviceCode = randomBytes(12).toString('hex');
+          oauthDevices.set(deviceCode, { polls: 0 });
+          return send(res, 200, { device_code: deviceCode, user_code: 'WDJB-MJHT', verification_uri: 'https://trailhead.example/activate', interval: 1, expires_in: 300 });
+        }
         if (resource === 'oauth' && id === 'token' && method === 'POST') {
           const form = new URLSearchParams(await readRaw(req));
           const basic = /^Basic (.+)$/.exec(req.headers['authorization'] ?? '');
@@ -217,6 +226,14 @@ function sampleApiMock() {
               const expected = createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url');
               if (expected !== issued.challenge) return oauthError('invalid_grant', 'PKCE verification failed');
             }
+          } else if (grant === 'refresh_token') {
+            if (!oauthRefresh.has(form.get('refresh_token') ?? '')) return oauthError('invalid_grant', 'Unknown refresh token');
+          } else if (grant === 'urn:ietf:params:oauth:grant-type:device_code') {
+            const device = oauthDevices.get(form.get('device_code') ?? '');
+            if (!device) return oauthError('invalid_grant', 'Unknown device code');
+            // Approved on the second poll, as if someone entered the code meanwhile.
+            if (++device.polls < 2) return oauthError('authorization_pending', 'The code has not been approved yet');
+            oauthDevices.delete(form.get('device_code') ?? '');
           } else if (grant === 'client_credentials') {
             if (!basicSecret) return oauthError('invalid_client', 'A client secret is required for this grant');
           } else if (grant === 'password') {
@@ -224,7 +241,11 @@ function sampleApiMock() {
           } else {
             return oauthError('unsupported_grant_type', `Unsupported grant type ${grant}`);
           }
-          return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: 3600, scope: form.get('scope') ?? '' });
+          const refresh = `refresh_${randomBytes(6).toString('hex')}`;
+          oauthRefresh.add(refresh);
+          // A client called "short-lived" gets tokens that expire at once, to try automatic renewal.
+          const lifetime = clientId === 'short-lived' ? 1 : 3600;
+          return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: lifetime, refresh_token: refresh, scope: form.get('scope') ?? '' });
         }
 
         // A short Server-Sent Events stream, to try streaming responses.

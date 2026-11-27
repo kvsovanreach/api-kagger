@@ -69,6 +69,12 @@ export interface SecurityScheme {
   flows: OAuthFlow[];
   /** For OpenID Connect schemes: where the provider publishes its endpoints. */
   openIdConnectUrl?: string;
+  /**
+   * Set for schemes signed with AWS Signature V4 (`x-amazon-apigateway-authtype:
+   * awsSigv4`, or `x-kagger-sigv4`). Region and service may be given; otherwise
+   * they are read from the server's host name.
+   */
+  aws?: { region?: string; service?: string };
 }
 
 export interface Operation {
@@ -437,6 +443,10 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
       name: s?.name,
       description: s?.description,
       flows: toFlows(s, baseUrl),
+      aws:
+        s?.['x-amazon-apigateway-authtype'] === 'awsSigv4' || s?.['x-kagger-sigv4']
+          ? { region: s?.['x-kagger-sigv4']?.region, service: s?.['x-kagger-sigv4']?.service }
+          : undefined,
       openIdConnectUrl: s?.type === 'openIdConnect' && typeof s.openIdConnectUrl === 'string' ? absoluteUrl(s.openIdConnectUrl, baseUrl) : undefined,
     })),
   };
@@ -450,7 +460,9 @@ function absoluteUrl(url: string, baseUrl: string): string {
   }
 }
 
-const FLOW_KINDS: OAuthFlowKind[] = ['authorizationCode', 'clientCredentials', 'password', 'implicit'];
+const FLOW_KINDS: OAuthFlowKind[] = ['authorizationCode', 'clientCredentials', 'password', 'implicit', 'deviceCode'];
+/** The device flow is called `deviceAuthorization` in the spec (OpenAPI 3.2). */
+const FLOW_SPEC_NAME: Partial<Record<OAuthFlowKind, string>> = { deviceCode: 'deviceAuthorization' };
 
 function toFlows(scheme: any, baseUrl: string): OAuthFlow[] {
   if (scheme?.type !== 'oauth2' || !scheme.flows || typeof scheme.flows !== 'object') return [];
@@ -462,12 +474,14 @@ function toFlows(scheme: any, baseUrl: string): OAuthFlow[] {
       return url;
     }
   };
-  return FLOW_KINDS.filter((kind) => scheme.flows[kind] && typeof scheme.flows[kind] === 'object').map((kind) => {
-    const flow = scheme.flows[kind];
+  const specName = (kind: OAuthFlowKind) => FLOW_SPEC_NAME[kind] ?? kind;
+  return FLOW_KINDS.filter((kind) => scheme.flows[specName(kind)] && typeof scheme.flows[specName(kind)] === 'object').map((kind) => {
+    const flow = scheme.flows[specName(kind)];
     return {
       kind,
       authorizationUrl: absolute(flow.authorizationUrl),
       tokenUrl: absolute(flow.tokenUrl),
+      deviceAuthorizationUrl: absolute(flow.deviceAuthorizationUrl),
       scopes: Object.entries<any>(flow.scopes ?? {}).map(([name, description]) => ({ name, description: String(description ?? '') })),
     };
   });

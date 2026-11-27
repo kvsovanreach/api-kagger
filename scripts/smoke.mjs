@@ -226,6 +226,13 @@ await page.click('[data-testid="oauth-oauth"]');
 await page.waitForSelector('.oauth-status.is-done');
 const secondToken = await page.inputValue('#auth-oauth');
 check('OAuth client credentials flow returns a token', secondToken.startsWith('oauth_') && secondToken !== firstToken);
+// Device flow: a code to enter elsewhere, then the token arrives once it is approved.
+await pick('[data-testid="oauth-flow-oauth"]', 'deviceCode');
+await page.click('[data-testid="oauth-oauth"]');
+await page.waitForSelector('[data-testid="oauth-device-oauth"]');
+check('the device flow shows the code to enter', (await page.textContent('.oauth-code')) === 'WDJB-MJHT' && (await page.getAttribute('.oauth-device a', 'href')) === 'https://trailhead.example/activate');
+await page.waitForFunction((before) => document.querySelector('#auth-oauth').value !== before && document.querySelector('.oauth-status.is-done'), secondToken, { timeout: 8000 });
+check('the device flow polls until approved', (await page.inputValue('#auth-oauth')).startsWith('oauth_') && (await page.locator('[data-testid="oauth-device-oauth"]').count()) === 0);
 await shot(page, '2b-oauth');
 await page.click('.dialog button[type="submit"]');
 
@@ -516,6 +523,28 @@ await page.click('[data-testid="stop-watchavailability"]');
 await page.waitForSelector('[data-testid="live-watchavailability"]');
 const stopped = await page.textContent('#op-watchavailability .code-card:last-child .code-body');
 check('stopping keeps what arrived so far', stopped.includes('"n":1') && !stopped.includes('"n":40'));
+
+// An expired OAuth token is renewed before the next request.
+await page.goto('about:blank');
+await page.goto(`${base}?spec=/tests/fixtures/oidc.yaml`);
+await page.waitForSelector('.intro h1');
+await page.click('[data-testid="authorize"]');
+await page.click('[data-testid="oauth-open-sso"]');
+await page.waitForSelector('#oauth-sso-client');
+await page.fill('#oauth-sso-client', 'short-lived');
+await page.click('[data-testid="oauth-sso"]');
+await page.waitForSelector('.oauth-status.is-done');
+const expiring = await page.inputValue('#auth-sso');
+await page.click('.dialog button[type="submit"]');
+let refreshes = 0;
+page.on('request', (r) => r.url().endsWith('/oauth/token') && (r.postData() ?? '').includes('grant_type=refresh_token') && refreshes++);
+await page.waitForTimeout(1200);
+await page.click('[data-testid="try-me"]');
+await page.click('[data-testid="send-me"]');
+await page.waitForSelector('[data-testid="live-me"]');
+await page.click('[data-testid="copy-curl-me"]').catch(() => {});
+const sentToken = isChrome ? /Bearer (oauth_\w+)/.exec(await clipboard())?.[1] : 'skipped';
+check('an expired token is renewed before sending', refreshes === 1 && (await page.textContent('[data-testid="live-me"] .status')).startsWith('200') && sentToken !== expiring, `${refreshes} refresh call(s)`);
 
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);

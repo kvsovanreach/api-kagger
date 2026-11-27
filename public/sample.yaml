@@ -403,6 +403,11 @@ components:
           tokenUrl: /mock/v1/oauth/token
           scopes:
             guests:read: Read guest profiles
+        deviceAuthorization:
+          deviceAuthorizationUrl: /mock/v1/oauth/device
+          tokenUrl: /mock/v1/oauth/token
+          scopes:
+            guests:read: Read your guest profile
   parameters:
     Limit:
       name: limit

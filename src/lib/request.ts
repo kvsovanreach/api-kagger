@@ -199,7 +199,10 @@ export function buildRequest(
     const scheme = schemes.find((s) => s.key === key);
     const value = auth[key]?.trim() ?? '';
     if (!scheme) continue;
-    if (scheme.type === 'apiKey' && scheme.name) {
+    if (scheme.aws) {
+      // Signed just before sending (see lib/sigv4); a code sample can only show the shape.
+      if (placeholders) headers.Authorization = 'AWS4-HMAC-SHA256 Credential=<access-key>/<date>/<region>/<service>/aws4_request, SignedHeaders=host;x-amz-date, Signature=<signature>';
+    } else if (scheme.type === 'apiKey' && scheme.name) {
       if (scheme.in === 'header') headers[scheme.name] = value || '<api-key>';
       else if (scheme.in === 'query') query.push([scheme.name, value || '<api-key>']);
     } else if (scheme.type === 'http' && scheme.scheme === 'basic') {

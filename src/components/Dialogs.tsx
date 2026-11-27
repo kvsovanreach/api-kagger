@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { onTabListKeyDown, useModalFocus } from '../lib/a11y';
 import { translate, useT } from '../lib/i18n';
-import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type OAuthFlow } from '../lib/oauth';
+import { discoverOpenId, FLOW_LABELS, redirectUri, runOAuthFlow, type DevicePrompt, type OAuthFlow, type OAuthGrant } from '../lib/oauth';
 import type { SavedRequest } from '../lib/collection';
 import type { LintReport } from '../lib/lint';
 import type { RunReport, StepResult } from '../lib/runner';
@@ -51,6 +51,9 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 }
 
 function describeScheme(s: SecurityScheme): { label: string; hint: string; placeholder: string } {
+  if (s.aws) {
+    return { label: 'AWS Signature V4', hint: 'Each request is signed with these keys just before it is sent.', placeholder: 'accessKeyId:secretAccessKey[:sessionToken]' };
+  }
   if (s.type === 'apiKey') {
     return { label: 'API key', hint: `Sent as the ${s.name} ${s.in === 'query' ? 'query parameter' : s.in ?? 'header'}.`, placeholder: 'Your API key' };
   }
@@ -66,10 +69,13 @@ function OAuthSignIn({
   scheme,
   defaults,
   onToken,
+  onGrant,
 }: {
   scheme: SecurityScheme;
   defaults: KaggerOptions['oauth'];
   onToken: (token: string) => void;
+  /** Called with what is needed to renew the token later. */
+  onGrant: (grant: OAuthGrant) => void;
 }) {
   const storageKey = `kagger.oauth.${scheme.key}.clientId`;
   // OAuth 2 schemes list their flows in the spec; OpenID Connect ones are discovered on demand.
@@ -123,7 +129,12 @@ function OAuthSignIn({
         username,
         password,
         scopes: flow.scopes.map((s) => s.name).filter((s) => scopes.has(s)),
+        onDevicePrompt: setDevice,
+        signal: (cancel.current = new AbortController()).signal,
       });
+      setDevice(null);
+      // Kept so the token can be renewed in the background when it expires.
+      onGrant({ refreshToken: token.refreshToken, tokenUrl: flow.tokenUrl, clientId: clientId.trim(), clientSecret, expiresAt: token.expiresIn ? Date.now() + token.expiresIn * 1000 : undefined });
       try {
         localStorage.setItem(storageKey, clientId.trim());
       } catch {
@@ -133,9 +144,14 @@ function OAuthSignIn({
       const minutes = token.expiresIn ? Math.max(1, Math.round(token.expiresIn / 60)) : null;
       setStatus({ kind: 'done', text: `Token received${minutes ? `, valid for about ${minutes} min` : ''}.` });
     } catch (err) {
+      setDevice(null);
       setStatus({ kind: 'error', text: (err as Error).message });
     }
   };
+  const [device, setDevice] = useState<DevicePrompt | null>(null);
+  const cancel = useRef<AbortController | null>(null);
+  // Closing the dialog stops a device flow that is still polling.
+  useEffect(() => () => cancel.current?.abort(), []);
 
   if (!expanded) {
     return (
@@ -226,6 +242,20 @@ function OAuthSignIn({
         </fieldset>
       )}
 
+      {device && (
+        <div className="oauth-device" role="status" data-testid={`oauth-device-${scheme.key}`}>
+          <p>
+            Open{' '}
+            <a href={device.verificationUriComplete ?? device.verificationUri} target="_blank" rel="noopener noreferrer">
+              {device.verificationUri}
+            </a>{' '}
+            and enter this code:
+          </p>
+          <code className="oauth-code">{device.userCode}</code>
+          <p className="auth-hint">Waiting for you to approve it there…</p>
+        </div>
+      )}
+
       {interactive && (
         <p className="auth-hint">
           Register this redirect URL with the provider: <code className="chip">{redirectUri()}</code>
@@ -239,7 +269,7 @@ function OAuthSignIn({
           </span>
         )}
         <button type="button" className="btn btn-outline btn-sm" onClick={start} disabled={status.kind === 'busy'} data-testid={`oauth-${scheme.key}`}>
-          {status.kind === 'busy' ? 'Waiting…' : interactive ? 'Sign in' : 'Get token'}
+          {status.kind === 'busy' ? 'Waiting…' : interactive ? 'Sign in' : flow.kind === 'deviceCode' ? 'Get a code' : 'Get token'}
         </button>
       </div>
     </div>
@@ -251,6 +281,7 @@ export function AuthDialog({
   auth,
   environment,
   oauthDefaults,
+  onGrant,
   onSave,
   onClose,
 }: {
@@ -259,6 +290,8 @@ export function AuthDialog({
   /** Name of the environment these credentials belong to, when there is more than one. */
   environment?: string;
   oauthDefaults?: KaggerOptions['oauth'];
+  /** Called when an OAuth sign-in succeeds, with what is needed to renew that scheme's token. */
+  onGrant?: (schemeKey: string, grant: OAuthGrant) => void;
   onSave: (auth: AuthValues) => void;
   onClose: () => void;
 }) {
@@ -301,6 +334,7 @@ export function AuthDialog({
                   scheme={s}
                   defaults={oauthDefaults}
                   onToken={(token) => setDraft((v) => ({ ...v, [s.key]: token }))}
+                  onGrant={(grant) => onGrant?.(s.key, grant)}
                 />
               )}
             </div>
