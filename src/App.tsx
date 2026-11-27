@@ -14,9 +14,10 @@ import { Sidebar } from './components/Sidebar';
 import { CHANGE_HEADINGS, diffModels, summarizeDiff, type DiffReport } from './lib/diff';
 import { lintSpec, summarize, type LintReport } from './lib/lint';
 import { fetchSpec, loadDocument, plainServer, serverUrl, type ApiModel } from './lib/openapi';
-import { setLocale, useT } from './lib/i18n';
+import { LOCALES, saveLocale, savedLocale, setLocale, useT } from './lib/i18n';
 import type { KaggerOptions } from './lib/options';
-import type { AuthValues } from './lib/request';
+import { mockResponse } from './lib/mock';
+import type { AuthValues, BuiltRequest, LiveResponse } from './lib/request';
 import { buildSearchIndex, type GuidePage } from './lib/search';
 import {
   addToHistory,
@@ -74,6 +75,10 @@ const OPEN_SCHEMAS_LIMIT = 30;
 
 /** Value of the picker entry that opens the environments dialog instead of selecting one. */
 const MANAGE = '__manage';
+/** The environment that answers from the spec inside the browser. Its URL only appears in code samples. */
+const MOCK_ENV = 'mock';
+const MOCK_URL = `${location.origin}/kagger-mock`;
+const STATUS_TEXT: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict', 422: 'Unprocessable Entity', 500: 'Internal Server Error' };
 const VARIABLES = '__variables';
 
 /** Specs with more endpoints than this render sections as they are scrolled near. */
@@ -138,10 +143,13 @@ export default function App({ options }: { options: KaggerOptions }) {
   // Interface language: the `locale` option, with `messages` to override or add strings.
   // Applied before the first render of the children, then again whenever the options change.
   const localeKey = `${options.locale ?? 'en'}|${JSON.stringify(options.messages ?? {})}`;
-  useState(() => setLocale(options.locale ?? 'en', options.messages));
+  // A visitor's own choice (from the switcher) wins over the configured language.
+  const [chosenLocale, setChosenLocale] = useState(() => (options.languageSwitcher ? savedLocale() : null));
+  const activeLocale = chosenLocale ?? options.locale ?? 'en';
+  useState(() => setLocale(activeLocale, options.messages));
   useLayoutEffect(() => {
-    setLocale(optionsRef.current.locale ?? 'en', optionsRef.current.messages);
-  }, [localeKey]);
+    setLocale(activeLocale, optionsRef.current.messages);
+  }, [localeKey, activeLocale]);
   const t = useT();
   const tryIt = options.tryIt !== false;
   const customLogo = typeof options.logo === 'string' ? options.logo : (options.logo?.[theme] ?? options.logo?.light ?? options.logo?.dark);
@@ -247,7 +255,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         let index = 0;
         if (typeof preferred === 'number') {
           index = Math.min(Math.max(0, Math.trunc(preferred)), model.servers.length - 1);
-        } else if (typeof preferred === 'string' && preferred) {
+        } else if (typeof preferred === 'string' && preferred && preferred !== 'mock') {
           const url = new URL(preferred, base).toString().replace(/\/+$/, '');
           index = model.servers.findIndex((s) => s.url === url);
           if (index < 0) {
@@ -438,7 +446,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     setAuthByEnv(specKey ? loadAuth(specKey) : {});
     const saved = storageKey ? loadEnvironments(storageKey) : { custom: [], selected: null, variables: {} };
     setCustomEnvs(saved.custom);
-    setEnvId(saved.selected);
+    setEnvId(saved.selected ?? (optionsRef.current.mock && optionsRef.current.defaultServer === 'mock' ? MOCK_ENV : null));
     setServerVars(saved.variables ?? {});
   }, [specKey, storageKey]);
 
@@ -450,9 +458,10 @@ export default function App({ options }: { options: KaggerOptions }) {
         const url = serverUrl(s, serverVars[s.url]);
         return { id: `server:${s.url}`, name: s.description || url, url, builtIn: true };
       }),
+      ...(options.mock ? [{ id: MOCK_ENV, name: 'Mock (in this browser)', url: MOCK_URL, builtIn: true }] : []),
       ...customEnvs.map((e) => ({ ...e, builtIn: false })),
     ],
-    [model, customEnvs, serverVars],
+    [model, customEnvs, serverVars, options.mock],
   );
   const env: Environment | undefined =
     environments.find((e) => e.id === envId) ?? environments[Math.min(serverIndex, environments.length - 1)];
@@ -538,6 +547,30 @@ export default function App({ options }: { options: KaggerOptions }) {
     setDialog(null);
   };
 
+  const mockSend = useCallback(
+    async (request: BuiltRequest): Promise<LiveResponse> => {
+      const started = performance.now();
+      const answer = mockResponse(model!, {
+        method: request.method,
+        url: request.url.slice(MOCK_URL.length) || '/',
+        headers: Object.fromEntries(Object.entries(request.headers).map(([k, v]) => [k.toLowerCase(), v])),
+      });
+      // A short pause, so the console behaves as it would against a real server.
+      await new Promise((done) => setTimeout(done, 120));
+      return {
+        status: answer.status,
+        statusText: STATUS_TEXT[answer.status] ?? '',
+        ms: Math.round(performance.now() - started),
+        size: new Blob([answer.body]).size,
+        contentType: answer.headers['Content-Type'] ?? '',
+        headers: Object.entries(answer.headers).map(([k, v]) => [k.toLowerCase(), v] as [string, string]),
+        kind: 'text',
+        body: answer.body,
+      };
+    },
+    [model],
+  );
+
   const openAuth = useCallback(() => setDialog('auth'), []);
   const closeDialog = useCallback(() => setDialog(null), []);
 
@@ -577,7 +610,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     <div
       className={`kagger app ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''}`}
       data-theme={theme}
-      lang={options.locale ?? 'en'}
+      lang={activeLocale}
       style={accent ? ({ '--accent': accent } as React.CSSProperties) : undefined}
     >
       <a
@@ -680,6 +713,20 @@ export default function App({ options }: { options: KaggerOptions }) {
               <FileIcon />
               <span className="btn-label">{t('Open spec')}</span>
             </button>
+          )}
+          {options.languageSwitcher && (
+            <Select
+              variant="bare"
+              className="language-switch"
+              label="Language"
+              testId="language"
+              value={activeLocale}
+              options={LOCALES.map((l) => ({ value: l.id, label: l.label }))}
+              onChange={(next) => {
+                saveLocale(next);
+                setChosenLocale(next);
+              }}
+            />
           )}
           <button
             type="button"
@@ -820,6 +867,7 @@ export default function App({ options }: { options: KaggerOptions }) {
                     onSent={recordSent}
                     restore={restore?.opId === op.id ? restore : null}
                     onSaveRequest={saveRequest}
+                    mockSend={env.id === MOCK_ENV ? mockSend : null}
                   />
                 ))}
               </div>

@@ -17,6 +17,10 @@ mount('#root', {
   url: params.get('spec') || params.get('url') || sampleUrl,
   theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
   allowOpenSpec: true,
+  languageSwitcher: true,
+  // A built copy has no dev server behind it, so its console starts on the in-browser mock.
+  mock: true,
+  defaultServer: import.meta.env.DEV ? undefined : 'mock',
   locale: params.get('lang') || undefined,
   previous: params.get('previous') || undefined,
   lint: true,

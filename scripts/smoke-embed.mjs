@@ -106,6 +106,24 @@ check('a custom locale falls back to English for untranslated text', (await page
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Back', version: '1' }, paths: {} } }));
 await page.waitForFunction(() => document.querySelector('.search-trigger span')?.textContent === 'Search');
 
+// The in-browser mock answers from the spec without touching the network.
+let networkCalls = 0;
+const countCalls = (r) => r.url().includes('kagger-mock') && networkCalls++;
+page.on('request', countCalls);
+await page.evaluate(() => window.instance.update({ persist: false, mock: true, defaultServer: 'mock', languageSwitcher: true, spec: { openapi: '3.0.3', info: { title: 'Offline', version: '1' }, servers: [{ url: 'https://real.invalid' }], paths: { '/pets/{id}': { get: { summary: 'Get a pet', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' }, example: 'p1' }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'string', example: 'p1' }, name: { type: 'string', example: 'Rex' } } } } } }, 404: { description: 'no' } } } } } } }));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Offline');
+check('defaultServer: "mock" selects the in-browser mock', (await page.textContent('[data-testid="environment"]')).includes('Mock'));
+await page.click('[data-testid="try-get-pets-id"]');
+await page.click('[data-testid="send-get-pets-id"]');
+await page.waitForSelector('[data-testid="live-get-pets-id"]');
+check('the mock answers from the spec with no network request', (await page.textContent('[data-testid="live-get-pets-id"] .status')).startsWith('200') && (await page.textContent('#op-get-pets-id .code-card:last-child .code-body')).includes('"name": "Rex"') && networkCalls === 0 && (await page.textContent('#op-get-pets-id .validation')).includes('Matches'));
+page.off('request', countCalls);
+await page.click('[data-testid="language"]');
+await page.click('.select-menu [data-value="km"]');
+check('visitors can switch the language', (await page.textContent('.nav-intro')).trim() === 'សេចក្តីផ្តើម');
+await page.click('[data-testid="language"]');
+await page.click('.select-menu [data-value="en"]');
+
 // Server variables can be changed from the Environments dialog.
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Regions');

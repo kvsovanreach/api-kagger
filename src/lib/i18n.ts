@@ -128,3 +128,22 @@ export function useT(): Translate {
 }
 
 export const currentLocale = () => locale;
+
+const CHOICE_KEY = 'kagger.locale';
+
+/** The language a visitor picked with the switcher, if any. */
+export function savedLocale(): string | null {
+  try {
+    return localStorage.getItem(CHOICE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocale(next: string): void {
+  try {
+    localStorage.setItem(CHOICE_KEY, next);
+  } catch {
+    /* storage unavailable: the choice lasts for this page */
+  }
+}

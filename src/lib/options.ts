@@ -17,6 +17,14 @@ export interface KaggerOptions {
    */
   pages?: { title: string; content?: string; url?: string }[];
   /**
+   * Add a "Mock" environment that answers requests inside the browser from the
+   * spec's examples, with no server involved. Useful for a static demo, or
+   * before the API exists. `defaultServer: 'mock'` selects it on load.
+   */
+  mock?: boolean;
+  /** Let visitors choose the interface language from the top bar. Their choice is remembered. */
+  languageSwitcher?: boolean;
+  /**
    * Interface language: `en` (default) or `km` (Khmer). The main navigation,
    * labels and buttons are translated; longer help text stays in English.
    */

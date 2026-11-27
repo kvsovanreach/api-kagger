@@ -179,6 +179,8 @@ interface Props {
   auth: AuthValues;
   onAuthorize: () => void;
   tryIt: boolean;
+  /** Set when the mock environment is selected: answers a request without the network. */
+  mockSend: ((request: BuiltRequest) => Promise<LiveResponse>) | null;
   /** Which set of saved variables applies: one per spec and environment. */
   varScope: string;
   /** When and why sending needs a confirmation; see `confirmRequests`. */
@@ -223,7 +225,7 @@ function startingValues(op: Operation, saved: SavedValues | null): TryValues {
   };
 }
 
-export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, varScope, storageKey, onSent, restore, onSaveRequest }: Props) {
+export const OperationView = memo(function OperationView({ op, serverUrl, schemes, auth, onAuthorize, tryIt, guard, mockSend, varScope, storageKey, onSent, restore, onSaveRequest }: Props) {
   const t = useT();
   const [values, setValues] = useState<TryValues>(() =>
     restore ? startingValues(op, restore.values) : startingValues(op, storageKey ? loadValues(storageKey, op.id) : null),
@@ -352,7 +354,8 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     }
     setLive({ kind: 'loading' });
     try {
-      const res = await sendRequest(request);
+      // The in-browser mock answers from the spec; everything else goes to the network.
+      const res = mockSend ? await mockSend(request) : await sendRequest(request);
       setLive({ kind: 'done', res, request });
       // Refresh the variables this endpoint is set to keep updated.
       if (captureRules.length && res.kind === 'text') {

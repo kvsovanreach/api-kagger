@@ -170,6 +170,8 @@ behind it, so the console works straight away.
 | `specs`         | `{ name, url? , spec? }[]`    |          | Several APIs or versions in one site, with a switcher. Replaces `url`/`spec`. |
 | `pages`         | `{ title, content?, url? }[]` |          | Markdown guide pages shown before the endpoints.                 |
 | `theme`         | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` follows the visitor's saved choice, then their system.    |
+| `mock`          | `boolean`                     | `false`  | Add an environment that answers from the spec inside the browser. |
+| `languageSwitcher` | `boolean`                  | `false`  | Let visitors pick the interface language from the top bar.       |
 | `locale`        | `string`                      | `'en'`   | Interface language: `en` or `km` (Khmer), or your own with `messages`. |
 | `messages`      | `Record<string, string>`      |          | Translations keyed by the English text, to override or add strings. |
 | `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                       |
@@ -363,6 +365,9 @@ generated from the schema, using the first success status the endpoint documents
 - `Prefer: code=404` returns that documented status; `Prefer: example=<name>` picks a named example.
 - Cross-origin requests are allowed, so a front end on another port can call it.
 - The spec is re-read when the file changes.
+
+The same mock can run inside the page with no server at all: the `mock` option adds a "Mock (in
+this browser)" environment, which is how a statically hosted demo keeps a working console.
 
 `kagger serve openapi.yaml --mock` serves the docs and the mock together and points the console at
 the mock, so "Try it" works for an API that is not built yet.

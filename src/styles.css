@@ -939,6 +939,9 @@ html.kagger-page body {
 .page-body {
   font-size: 15.5px;
 }
+.kagger .language-switch {
+  max-width: 110px;
+}
 .kagger .api-switch {
   width: auto;
   max-width: 200px;
