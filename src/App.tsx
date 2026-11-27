@@ -542,6 +542,12 @@ export default function App({ options }: { options: KaggerOptions }) {
       ? env.name
       : null;
   const guard = useMemo(() => ({ methods: guardMethods, guardedServer }), [guardMethods, guardedServer]);
+  // Printing needs every section on the page: lazy sections and collapsed schemas listen
+  // for `beforeprint`, so announce it first and give them a moment to render.
+  const printReference = () => {
+    window.dispatchEvent(new Event('beforeprint'));
+    setTimeout(() => window.print(), 400);
+  };
   const showSchemas = options.schemas !== false;
   const schemaLinks = useMemo(
     () => new Map(showSchemas ? model?.schemas.map((s) => [s.name, `schema-${s.slug}`] as const) : []),
@@ -708,6 +714,9 @@ export default function App({ options }: { options: KaggerOptions }) {
                 <span className="badge">
                   {model.operations.length} {model.operations.length === 1 ? 'endpoint' : 'endpoints'}
                 </span>
+                <button type="button" className="badge badge-button print-button" onClick={printReference} data-testid="print">
+                  Print / PDF
+                </button>
                 {report && (
                   <button
                     type="button"

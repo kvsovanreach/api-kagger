@@ -104,6 +104,7 @@ files) and mounts with a single line in Express, NestJS, FastAPI or Spring Boot.
 **Everything else**
 
 - Light and dark themes, including the code panels, and a phone layout.
+- Print or save as PDF: a clean one-column document with every endpoint and schema, no console.
 - [Your branding](#branding): title, accent colour, and your logo in place of or beside Kagger's.
 - Lazy rendering: a 600-endpoint spec is usable in a fraction of a second.
 - Accessible: [keyboard operable](#keyboard) throughout, labelled for screen readers, WCAG AA

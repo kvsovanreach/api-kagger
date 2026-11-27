@@ -452,6 +452,26 @@ await page.locator('[data-testid="changes"] a.lint-where', { hasText: 'POST /cam
 await page.waitForTimeout(700);
 check('a change links to its endpoint', (await page.evaluate(() => location.hash)) === '#op-uploadcampsitephoto');
 
+// Print / PDF: every section is rendered, and the chrome is left out.
+await page.goto(`${base}?spec=/tests/fixtures/.large.json&theme=dark`);
+await page.waitForSelector('.intro h1');
+await page.evaluate(() => (window.print = () => (window.printed = true)));
+await page.click('[data-testid="print"]');
+await page.waitForFunction(() => window.printed === true);
+check('printing renders every lazy section and opens every schema', (await page.locator('.op-placeholder').count()) === 0 && (await page.locator('.schema-section-body').count()) === 121);
+await page.emulateMedia({ media: 'print' });
+const printed = await page.evaluate(() => ({
+  hidden: ['.topbar', '.sidebar', '.console', '.print-button'].every((sel) => getComputedStyle(document.querySelector(sel)).display === 'none'),
+  background: getComputedStyle(document.querySelector('.kagger')).backgroundColor,
+  margin: getComputedStyle(document.querySelector('.main')).marginLeft,
+}));
+check('print styles drop the chrome and use light colours even in the dark theme', printed.hidden && printed.background === 'rgb(255, 255, 255)' && printed.margin === '0px', JSON.stringify(printed));
+await page.emulateMedia({ media: 'screen' });
+await page.goto(`${base}`);
+await page.waitForSelector('.intro h1');
+const pdf = await page.pdf({ format: 'A4' });
+check('the reference exports to PDF', pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 50_000, `${Math.round(pdf.length / 1024)} kB`);
+
 // Dark theme + narrow viewport.
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');

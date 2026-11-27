@@ -28,6 +28,12 @@ export const SchemaSection = memo(function SchemaSection({ entry, defaultOpen, f
   useEffect(() => {
     if (focused) setOpen(true);
   }, [focused]);
+  // A printed reference should include every schema, collapsed or not.
+  useEffect(() => {
+    const expand = () => setOpen(true);
+    window.addEventListener('beforeprint', expand);
+    return () => window.removeEventListener('beforeprint', expand);
+  }, []);
 
   const id = `schema-${entry.slug}`;
   const { schema } = entry;

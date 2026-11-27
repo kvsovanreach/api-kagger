@@ -2850,6 +2850,111 @@ html.kagger-page body {
   }
 }
 
+/* ───────── Print and PDF ─────────
+   The reference as a document: no chrome, no console, one column, light colours. */
+@media print {
+  .kagger,
+  .kagger[data-theme='dark'] {
+    --bg: #ffffff;
+    --bg-subtle: #f6f6f6;
+    --bg-inset: #eeeeee;
+    --border: #cccccc;
+    --border-strong: #999999;
+    --text: #000000;
+    --text-2: #222222;
+    --text-3: #444444;
+    --accent-text: #1b2559;
+    --get: #086443;
+    --post: #1a4fb5;
+    --put: #855000;
+    --patch: #6732b8;
+    --delete: #b32331;
+    --ok: #086443;
+    --warn: #855000;
+    --danger: #b32331;
+    --code-bg: #f6f6f6;
+    --code-head: #eeeeee;
+    --code-border: #cccccc;
+    --code-text: #000000;
+    --code-dim: #444444;
+    --tk-key: #1a4fb5;
+    --tk-str: #086443;
+    --tk-num: #855000;
+    --tk-lit: #6732b8;
+    min-height: 0;
+    font-size: 11pt;
+  }
+  .topbar,
+  .sidebar,
+  .nav-scrim,
+  .skip-link,
+  .overlay,
+  .console,
+  .copy-link,
+  .icon-btn,
+  .print-button,
+  .badge-button,
+  .live-error,
+  .tabs .tab:not(.is-active),
+  .expander,
+  .select-menu,
+  .date-panel {
+    display: none !important;
+  }
+  .main {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+  }
+  .op {
+    display: block;
+    padding: 18pt 0;
+  }
+  .op-aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin-top: 12pt;
+  }
+  .op-placeholder {
+    min-height: 0 !important;
+  }
+  .code-body {
+    max-height: none;
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .intro,
+  .group-head,
+  .page,
+  .schema-sections {
+    max-width: none;
+  }
+  /* Keep headings with what they introduce, and small blocks in one piece. */
+  h1,
+  h2,
+  h3,
+  h4,
+  .op-endpoint,
+  .block-title {
+    break-after: avoid;
+  }
+  .field,
+  .response,
+  .code-card,
+  .schema-section {
+    break-inside: avoid;
+  }
+  .group-head {
+    break-before: page;
+  }
+  .kagger a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kagger * {
     animation: none !important;
