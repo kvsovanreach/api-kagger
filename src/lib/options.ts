@@ -60,8 +60,8 @@ export interface KaggerOptions {
    */
   logoLayout?: 'replace' | 'cobrand';
   /**
-   * Brand colour for buttons, links and highlights (any CSS colour). Pass
-   * `{ light, dark }` to use a different shade per theme.
+   * Brand colour for buttons, links and highlights (any CSS colour). On the dark theme it is
+   * lightened for you; pass `{ light, dark }` to choose the dark shade yourself.
    */
   accentColor?: string | { light?: string; dark?: string };
   /**
@@ -165,6 +165,12 @@ export interface KaggerOptions {
     /** Scopes ticked by default. When omitted, every scope the flow offers is ticked. */
     scopes?: string[];
   };
+  /**
+   * What endpoints are called in the sidebar: `'summary'` (the default), `'path'`, or `'both'`
+   * (the summary with the path beneath). Specs generated from code often have summaries made
+   * from function names ("Me", "Put Document"), where the path says more.
+   */
+  navLabels?: 'summary' | 'path' | 'both';
   /**
    * Let visitors sign in to the docs through an OpenID Connect provider. Their roles decide
    * which endpoints are shown, and their token is sent when the spec is fetched from the page's

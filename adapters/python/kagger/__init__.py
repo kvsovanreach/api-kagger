@@ -60,6 +60,7 @@ _OPTION_NAMES = {
     "previous": "previous",
     "lint": "lint",
     "login": "login",
+    "nav_labels": "navLabels",
     "khmer_font_url": "khmerFontUrl",
 }
 

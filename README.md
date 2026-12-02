@@ -203,7 +203,7 @@ behind it, so the console works straight away.
 | `title`         | `string`                      | `Kagger` | Name shown in the top bar.                                       |
 | `logo`          | `string \| { light, dark }`   |          | URL of your logo, optionally one per theme.                      |
 | `logoLayout`    | `'replace' \| 'cobrand'`      | `'replace'` | `replace` swaps the Kagger mark for your logo; `cobrand` keeps "Kagger" and adds "× yours". |
-| `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights.                  |
+| `accentColor`   | `string \| { light, dark }`   |          | Brand colour for buttons, links and highlights. One colour is lightened automatically for the dark theme. |
 | `defaultServer` | `string \| number`            | `0`      | Server selected on load: a URL or an index into `servers`.       |
 | `tryIt`         | `boolean`                     | `true`   | Set to `false` for read-only docs with no request console.       |
 | `schemas`       | `boolean`                     | `true`   | Show the Schemas section listing the spec's named models.        |
@@ -212,6 +212,7 @@ behind it, so the console works straight away.
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `login`         | `{ issuer, clientId, … }`     |          | Let visitors sign in to the docs; see [Signing in to the docs](#signing-in-to-the-docs). |
+| `navLabels`     | `'summary' \| 'path' \| 'both'` | `'summary'` | What endpoints are called in the sidebar. `'both'` puts the path under the summary, which helps with specs generated from code (FastAPI, Spring), whose summaries come from function names. |
 | `khmerFontUrl`  | `string \| false`             |          | Where `kagger-khmer.css` is fetched from when Khmer text appears. Default: beside `kagger.css`. `false` never fetches it. |
 | `feedback`      | `string \| function`          |          | Ask "Was this helpful?" on each endpoint; a URL to POST to, or a handler. |
 | `editUrl`       | `string`                      |          | Template for an "Edit this endpoint" link: `{operationId}`, `{method}`, `{path}`, `{tag}`. |
@@ -405,6 +406,8 @@ whatever analytics you use.
 | `auth-saved`   | `schemes` (their names only)                            |
 | `feedback`     | `operationId`, `method`, `path`, `helpful`              |
 | `sign-in`, `sign-out` | (nothing)                                        |
+| `theme`        | `theme` (`'light'` or `'dark'`), when the visitor switches |
+| `locale`       | `locale`, when the visitor picks a language            |
 
 Details never contain credentials, request bodies, response bodies or feedback comments.
 

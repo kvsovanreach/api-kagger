@@ -10,9 +10,11 @@ interface Props {
   pages: GuidePage[];
   onNavigate: (sectionId: string) => void;
   showSchemas: boolean;
+  /** What an endpoint is called in the list: its summary, its path, or the summary with the path beneath. */
+  labels: 'summary' | 'path' | 'both';
 }
 
-export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Props) {
+export function Sidebar({ model, pages, activeId, onNavigate, showSchemas, labels }: Props) {
   const t = useT();
   const [filter, setFilter] = useState('');
   const navRef = useRef<HTMLElement>(null);
@@ -100,7 +102,14 @@ export function Sidebar({ model, pages, activeId, onNavigate, showSchemas }: Pro
                 className={`nav-link ${activeId === id ? 'is-active' : ''} ${op.deprecated ? 'is-deprecated' : ''}`}
                 {...link(id)}
               >
-                <span className="nav-label">{op.summary || op.path}</span>
+                {labels === 'both' && op.summary ? (
+                  <span className="nav-label nav-two">
+                    <span className="nav-label">{op.summary}</span>
+                    <code className="nav-path">{op.path}</code>
+                  </span>
+                ) : (
+                  <span className={`nav-label ${labels === 'path' || !op.summary ? 'nav-label-path' : ''}`}>{labels === 'path' ? op.path : op.summary || op.path}</span>
+                )}
                 <span className={`method m-${op.method}`}>{op.verb ?? (op.method === 'delete' ? 'del' : op.method)}</span>
               </a>
             );

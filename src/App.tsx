@@ -190,8 +190,13 @@ export default function App({ options }: { options: KaggerOptions }) {
   const cobrand = options.logoLayout === 'cobrand';
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  // One colour is enough: on the dark theme it is lightened, so it still reads against a dark page.
   const accent =
-    typeof options.accentColor === 'string' ? options.accentColor : options.accentColor?.[theme];
+    typeof options.accentColor === 'string'
+      ? theme === 'dark'
+        ? `color-mix(in oklab, ${options.accentColor} 45%, white)`
+        : options.accentColor
+      : (options.accentColor?.[theme] ?? (theme === 'dark' && options.accentColor?.light ? `color-mix(in oklab, ${options.accentColor.light} 45%, white)` : undefined));
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   // Signing in to the docs themselves (the `login` option).
   const login = options.login;
@@ -273,6 +278,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
+    hostRef.current?.emit('theme', { theme: next });
     try {
       localStorage.setItem('kagger.theme', next);
     } catch {
@@ -1077,6 +1083,7 @@ export default function App({ options }: { options: KaggerOptions }) {
               onChange={(next) => {
                 saveLocale(next);
                 setChosenLocale(next);
+                hostRef.current?.emit('locale', { locale: next });
               }}
             />
           )}
@@ -1091,7 +1098,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         </div>
       </header>
 
-      {model && <Sidebar model={model} pages={pages} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} />}
+      {model && <Sidebar model={model} pages={pages} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} labels={options.navLabels ?? 'summary'} />}
       {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
 
       <HostContext.Provider value={host}>

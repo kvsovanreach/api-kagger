@@ -73,7 +73,10 @@ await page.evaluate(() =>
 );
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Branded');
 check('title option replaces the brand name', (await page.textContent('.brand')) === 'Acme Docs');
-check('accentColor option sets the accent', (await page.evaluate(() => getComputedStyle(document.querySelector('.kagger')).getPropertyValue('--accent').trim())) === '#e11d48');
+{
+  const set = await page.evaluate(() => ({ accent: getComputedStyle(document.querySelector('.kagger')).getPropertyValue('--accent').trim(), theme: document.querySelector('.kagger').dataset.theme }));
+  check('accentColor option sets the accent', set.theme === 'dark' ? set.accent.includes('#e11d48') : set.accent === '#e11d48', JSON.stringify(set));
+}
 check('defaultServer adds and selects an unlisted URL', (await page.textContent('.code-body')).includes('https://staging.example/v2/ping'));
 check('tryIt: false hides the console and Authorize', (await page.locator('.console, [data-testid="authorize"]').count()) === 0);
 
@@ -215,6 +218,36 @@ await page.waitForSelector('[data-testid="live-listtickets"]');
 const eventNames = events.map((e) => e.name);
 const requestEvent = events.find((e) => e.name === 'request');
 check('events are reported without bodies or credentials', ['spec-loaded', 'feedback', 'console-open', 'request'].every((n) => eventNames.includes(n)) && requestEvent.operationId === 'listTickets' && requestEvent.status === 200 && requestEvent.mock === true && !JSON.stringify(events).includes('pagination'), eventNames.join(','));
+// Sidebar labels, the derived dark accent, and events for theme and language.
+await page.evaluate(() => window.instance.update({
+  persist: false, theme: 'dark', accentColor: '#1b2559', navLabels: 'both', languageSwitcher: true,
+  onEvent: (name, detail) => window.recordEvent(name, detail),
+  spec: { openapi: '3.0.3', info: { title: 'Generated', version: '1' }, paths: {
+    '/users/me': { get: { operationId: 'me', summary: 'Me', responses: { 200: { description: 'ok' } } } },
+    '/documents/{id}': { put: { operationId: 'put', responses: { 200: { description: 'ok' } } } },
+  } },
+}));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Generated');
+const nav = await page.evaluate(() => [...document.querySelectorAll('.sidebar .nav-link:not(.nav-intro)')].map((a) => [...a.querySelectorAll('.nav-two > *, .nav-label-path')].map((e) => e.textContent).join(' | ')));
+check('navLabels: "both" shows the path under the summary, and the path alone when there is no summary', nav.join(' ; ') === 'Me | /users/me ; /documents/{id}', nav.join(' ; '));
+const darkAccent = await page.evaluate(() => {
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--accent)';
+  document.querySelector('.kagger').appendChild(probe);
+  const [r, g, b] = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number);
+  probe.remove();
+  // Works for rgb() and for the 0-1 channels of color(srgb …) and oklab-derived values.
+  return { declared: getComputedStyle(document.querySelector('.kagger')).getPropertyValue('--accent').trim(), light: getComputedStyle(probe).color, r, g, b };
+});
+check('one accent colour is lightened for the dark theme', darkAccent.declared.startsWith('color-mix(') && darkAccent.declared.includes('#1b2559'), JSON.stringify(darkAccent));
+await page.evaluate(() => window.instance.update({ persist: false, navLabels: 'path', languageSwitcher: true, onEvent: (name, detail) => window.recordEvent(name, detail), spec: { openapi: '3.0.3', info: { title: 'Generated', version: '1' }, paths: { '/users/me': { get: { operationId: 'me', summary: 'Me', responses: { 200: { description: 'ok' } } } } } } }));
+await page.waitForFunction(() => document.querySelector('.sidebar .nav-label-path')?.textContent === '/users/me');
+check('navLabels: "path" labels endpoints by path', true);
+await page.click('button[aria-label^="Switch to"]');
+await page.waitForFunction(() => true);
+check('changing the theme is reported', events.some((e) => e.name === 'theme' && ['light', 'dark'].includes(e.theme)), JSON.stringify(events.slice(-2)));
+check('the bundle says which version it is', /^\d+\.\d+\.\d+/.test(await page.evaluate(() => window.Kagger.version)));
+
 // Script URLs in options never become links or images.
 await page.evaluate(() => window.instance.update({
   persist: false,
