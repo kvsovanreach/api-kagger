@@ -166,6 +166,25 @@ export interface KaggerOptions {
     scopes?: string[];
   };
   /**
+   * Sent with the request for `url` (and for files it references on the same origin). Use
+   * `credentials: 'include'` when the spec is served to a signed-in session by cookie, or
+   * `headers` for a token of your own.
+   */
+  request?: { credentials?: RequestCredentials; headers?: Record<string, string> };
+  /**
+   * Fetch the spec yourself. Called with `url` (or the chosen entry of `specs`); return the
+   * document as an object or as JSON or YAML text. Use it when the spec sits inside another
+   * response, or needs a request Kagger cannot make. Throw to show an error; give the error a
+   * `status` to pass it on to `onError`.
+   */
+  loadSpec?: (url: string) => Promise<string | object> | string | object;
+  /**
+   * Called when the spec cannot be loaded, before Kagger shows its own message. `status` is the
+   * HTTP status when the server answered (401 and 403 are the cue to send the visitor to your
+   * sign-in). Return a string to show that instead of the default message.
+   */
+  onError?: (error: { message: string; status?: number; url?: string }) => string | void;
+  /**
    * What endpoints are called in the sidebar: `'summary'` (the default), `'path'`, or `'both'`
    * (the summary with the path beneath). Specs generated from code often have summaries made
    * from function names ("Me", "Put Document"), where the path says more.

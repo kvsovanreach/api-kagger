@@ -556,16 +556,26 @@ export async function loadDocument(
   return { model: buildModel(doc, baseUrl), doc };
 }
 
-export async function fetchSpec(url: string, headers?: Record<string, string>): Promise<string> {
+/** Why a spec could not be loaded, with the HTTP status when the server answered. */
+export class SpecLoadError extends Error {
+  constructor(
+    message: string,
+    readonly url: string,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'SpecLoadError';
+  }
+}
+
+export async function fetchSpec(url: string, init?: { headers?: Record<string, string>; credentials?: RequestCredentials }): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(url, headers ? { headers } : undefined);
+    res = await fetch(url, init);
   } catch {
-    throw new Error(
-      `Could not reach ${url}. The server may be down, or it may not allow cross-origin requests (CORS) from this page.`,
-    );
+    throw new SpecLoadError(`Could not reach ${url}. The server may be down, or it may not allow cross-origin requests (CORS) from this page.`, url);
   }
-  if (res.status === 401 || res.status === 403) throw new Error(`You are not allowed to load ${url} (${res.status}). Sign in, or ask for access.`);
-  if (!res.ok) throw new Error(`Loading ${url} failed with ${res.status} ${res.statusText}.`);
+  if (res.status === 401 || res.status === 403) throw new SpecLoadError(`You are not allowed to load ${url} (${res.status}). Sign in, or ask for access.`, url, res.status);
+  if (!res.ok) throw new SpecLoadError(`Loading ${url} failed with ${res.status} ${res.statusText}.`, url, res.status);
   return res.text();
 }

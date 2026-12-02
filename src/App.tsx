@@ -73,6 +73,9 @@ function initialApi(options: KaggerOptions): number {
   return Math.max(0, (options.specs ?? []).findIndex((s) => s.name === wanted));
 }
 
+/** What a `loadSpec` callback returned, as text to parse. */
+const asText = (loaded: string | object) => (typeof loaded === 'string' ? loaded : JSON.stringify(loaded));
+
 function sourceFrom(options: KaggerOptions, api = 0): SpecSource {
   const chosen = options.specs?.[api];
   if (chosen) {
@@ -308,12 +311,19 @@ export default function App({ options }: { options: KaggerOptions }) {
           }
           if (fresh) headers = { Authorization: `Bearer ${fresh.accessToken}` };
         }
+        // What the host page wants sent with the spec request: cookies, or headers of its own.
+        const wanted = optionsRef.current.request;
+        const init = { headers: { ...wanted?.headers, ...headers }, credentials: wanted?.credentials };
+        const origin = source.kind === 'url' ? new URL(source.url, location.href).origin : location.origin;
+        // Files the spec references get the same treatment, but only on the spec's own origin.
+        const fetchText = (url: string) => fetchSpec(url, new URL(url, location.href).origin === origin ? init : undefined);
+        const custom = optionsRef.current.loadSpec;
         if (source.kind !== 'text' && !source.url) {
           throw new Error('No spec was provided. Pass a `url` or a `spec` to Kagger.mount().');
         }
-        const text = source.kind === 'graphql' ? await introspect(source.url) : source.kind === 'url' ? await fetchSpec(source.url, headers) : source.text;
+        const text = source.kind === 'graphql' ? await introspect(source.url) : source.kind === 'url' ? (custom ? asText(await custom(source.url)) : await fetchSpec(source.url, init)) : source.text;
         const base = source.kind !== 'text' ? new URL(source.url, location.href).href : location.href;
-        const loaded = await loadDocument(text, base);
+        const loaded = await loadDocument(text, base, fetchText);
         if (hasKhmer(text)) ensureKhmerFont(optionsRef.current.khmerFontUrl);
         const doc = loaded.doc;
         const model = restrictModel(loaded.model, { roles: [...(optionsRef.current.roles ?? []), ...(sessionRef.current?.roles ?? [])], showInternal: optionsRef.current.showInternal });
@@ -336,7 +346,17 @@ export default function App({ options }: { options: KaggerOptions }) {
         setState({ status: 'ready', model, report });
         document.title = `${model.title} · Kagger`;
       } catch (err) {
-        if (!cancelled) setState({ status: 'error', message: (err as Error).message });
+        if (cancelled) return;
+        const failure = err as Error & { status?: number; url?: string };
+        // The host page hears first: it may redirect to its sign-in, or supply its own wording.
+        let message = failure.message;
+        try {
+          const answer = optionsRef.current.onError?.({ message, status: failure.status, url: failure.url ?? (source.kind === 'text' ? undefined : source.url) });
+          if (typeof answer === 'string' && answer) message = answer;
+        } catch {
+          /* a failing handler must not hide the error */
+        }
+        setState({ status: 'error', message });
       }
     })();
     return () => {

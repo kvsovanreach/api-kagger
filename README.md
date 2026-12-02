@@ -212,6 +212,9 @@ behind it, so the console works straight away.
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `login`         | `{ issuer, clientId, … }`     |          | Let visitors sign in to the docs; see [Signing in to the docs](#signing-in-to-the-docs). |
+| `request`       | `{ credentials?, headers? }`  |          | Sent with the request for `url`: `credentials: 'include'` for a cookie session, or headers of your own. |
+| `loadSpec`      | `(url) => spec`               |          | Fetch the spec yourself and return it (object or text); for a spec inside another response. |
+| `onError`       | `({ message, status, url }) => string \| void` | | Called when the spec cannot be loaded. Return a string to show instead. |
 | `navLabels`     | `'summary' \| 'path' \| 'both'` | `'summary'` | What endpoints are called in the sidebar. `'both'` puts the path under the summary, which helps with specs generated from code (FastAPI, Spring), whose summaries come from function names. |
 | `khmerFontUrl`  | `string \| false`             |          | Where `kagger-khmer.css` is fetched from when Khmer text appears. Default: beside `kagger.css`. `false` never fetches it. |
 | `feedback`      | `string \| function`          |          | Ask "Was this helpful?" on each endpoint; a URL to POST to, or a handler. |
@@ -439,6 +442,43 @@ kagger build openapi.yaml --roles partner -o partner-docs   # a static site for 
 
 With an `audience`, the document is served with `Cache-Control: private, no-store`, so a shared
 cache cannot hand one visitor another's version.
+
+### Docs behind your own sign-in
+
+When your application already has a login, serve the spec only to signed-in users and let Kagger
+ask for it the way the rest of your pages do. Nothing here involves an identity provider.
+
+```js
+Kagger.mount('#docs', {
+  url: '/admin/api/openapi.json',
+  // A cookie session: send the cookie with the request.
+  request: { credentials: 'include' },
+  // A token your app holds: send it as a header instead.
+  // request: { headers: { Authorization: `Bearer ${token}` } },
+  onError: ({ status }) => {
+    // The session ended: send the visitor to your sign-in and bring them back.
+    if (status === 401) location.assign(`/login?next=${encodeURIComponent(location.pathname)}`);
+    if (status === 403) return 'Your account does not have access to the API reference.';
+  },
+});
+```
+
+If the spec arrives inside another response, or needs a request of your own, fetch it yourself:
+
+```js
+Kagger.mount('#docs', {
+  url: '/admin/api/meta',
+  loadSpec: async (url) => {
+    const res = await fetch(url, { credentials: 'include' });
+    if (!res.ok) throw Object.assign(new Error('Could not load the API reference.'), { status: res.status });
+    return (await res.json()).openapi;      // an object, or JSON or YAML text
+  },
+});
+```
+
+Protect the page that mounts Kagger the same way you protect any other page of your application;
+the adapters' routes can sit behind your framework's auth middleware. Pair this with
+[`audience`](#hiding-endpoints) to give different users different endpoints.
 
 ### Signing in to the docs
 

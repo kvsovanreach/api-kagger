@@ -19,7 +19,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 // The guarded-server checks deliberately call a host that does not exist.
 // (each browser words that failure differently).
-const expectedFailure = /ERR_NAME_NOT_RESOLVED|prod\.invalid|hostname could not be found|access control checks/;
+const expectedFailure = /ERR_NAME_NOT_RESOLVED|prod\.invalid|hostname could not be found|access control checks|status of 401 \(Unauthorized\)/;
 page.on('pageerror', (e) => !expectedFailure.test(e.message) && errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && !expectedFailure.test(m.text()) && errors.push(m.text()));
 
@@ -247,6 +247,35 @@ await page.click('button[aria-label^="Switch to"]');
 await page.waitForFunction(() => true);
 check('changing the theme is reported', events.some((e) => e.name === 'theme' && ['light', 'dark'].includes(e.theme)), JSON.stringify(events.slice(-2)));
 check('the bundle says which version it is', /^\d+\.\d+\.\d+/.test(await page.evaluate(() => window.Kagger.version)));
+
+// Specs behind the host application's own sign-in.
+{
+  const seen = [];
+  await page.route('**/private/**', (route) => {
+    const request = route.request();
+    seen.push({ path: new URL(request.url()).pathname, token: request.headers()['x-csrf'] ?? null });
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/denied')) return route.fulfill({ status: 401, contentType: 'application/json', body: '{"detail":"login required"}' });
+    const doc = { openapi: '3.0.3', info: { title: 'Private API', version: '1' }, paths: { '/a': { get: { operationId: 'a', summary: 'A', responses: { 200: { description: 'ok', content: { 'application/json': { schema: { $ref: './parts.json#/Thing' } } } } } } } } };
+    if (path.endsWith('/parts.json')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ Thing: { type: 'object' } }) });
+    if (path.endsWith('/wrapped')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, data: { spec: doc } }) });
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify(doc) });
+  });
+  await page.evaluate(() => window.instance.update({ persist: false, url: '/private/openapi.json', request: { credentials: 'include', headers: { 'X-CSRF': 't0ken' } } }));
+  await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Private API');
+  check('request options go with the spec and the files it references', seen.length === 2 && seen.every((r) => r.token === 't0ken') && seen[1].path.endsWith('/parts.json'), JSON.stringify(seen));
+  await page.evaluate(() => window.instance.update({ persist: false, url: '/private/wrapped', loadSpec: async (url) => (await (await fetch(url)).json()).data.spec, title: 'Wrapped' }));
+  await page.waitForFunction(() => document.querySelector('.brand')?.textContent.includes('Wrapped') && document.querySelector('.intro h1')?.textContent === 'Private API');
+  check('loadSpec can unwrap a spec from another response', seen.some((r) => r.path.endsWith('/wrapped')));
+  await page.evaluate(() => {
+    window.loadErrors = [];
+    window.instance.update({ persist: false, url: '/private/denied', onError: (error) => (window.loadErrors.push(error), error.status === 401 ? 'Your session has ended. Sign in to the dashboard again.' : undefined) });
+  });
+  await page.waitForSelector('.state-error');
+  const failure = await page.evaluate(() => ({ shown: document.querySelector('.state-error p').textContent, errors: window.loadErrors }));
+  check('onError hears the status and can reword the message', failure.errors.length === 1 && failure.errors[0].status === 401 && failure.errors[0].url.endsWith('/private/denied') && failure.shown === 'Your session has ended. Sign in to the dashboard again.', JSON.stringify(failure));
+  await page.unroute('**/private/**');
+}
 
 // Script URLs in options never become links or images.
 await page.evaluate(() => window.instance.update({
