@@ -21,7 +21,14 @@ endpoint: `app.MapKagger("/docs").RequireAuthorization();`.
 
 Other options: `PageTitle`, `AssetsUrl`, `LogoDark`, `AccentColorDark`, `Theme`, `DefaultServer`,
 `TryIt`, `Schemas` and `Persist`. Anything else goes in `Extra` by its JavaScript name, for example
-`options.Extra["lint"] = true`.
+`options.Extra["lint"] = true`, or
+`options.Extra["login"] = new { issuer = "https://id.example.com/realms/acme", clientId = "api-docs" }`
+to let visitors sign in to the docs.
+
+The bundle is sent gzipped, with an `ETag`, so repeat visits cost a `304`, and every response carries
+`X-Content-Type-Options: nosniff`. Three files are embedded: `kagger.js`, `kagger.css` and
+`kagger-khmer.css` (the Khmer glyphs, fetched only by pages that show Khmer text). There is no
+automated test project for this adapter yet.
 
 ## Install
 

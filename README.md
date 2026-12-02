@@ -102,7 +102,8 @@ Boot, Go, Laravel and ASP.NET Core.
 - [WebSocket channels](#websocket-channels) from AsyncAPI documents: connect, send and watch messages.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and the differences are listed.
-- Authorize with API keys, bearer and basic auth, AWS Signature V4, or OAuth 2 (authorization code
+- Authorize with API keys (header, query or cookie), bearer, basic and
+  [digest](#other-schemes) auth, AWS Signature V4, OpenID Connect, or OAuth 2 (authorization code
   with PKCE, device code, implicit, client credentials and password flows), with automatic token
   renewal and an `onRequest` hook for custom signing.
 - Environments: the spec's servers (with editable server variables) plus your own base URLs, each
@@ -124,7 +125,11 @@ Boot, Go, Laravel and ASP.NET Core.
 - A [VS Code extension](#vs-code) with a live preview and the lint findings underlined as you type.
 - ["Was this helpful?"](#options) on every endpoint, edit links, and [usage events](#events) for
   your analytics.
-- [Hide endpoints](#hiding-endpoints) that are internal or meant for certain roles.
+- [Hide endpoints](#hiding-endpoints) that are internal or meant for certain roles, in the page
+  or by removing them from the spec that is served.
+- [A sign-in for the docs themselves](#signing-in-to-the-docs), through your OpenID Connect
+  provider.
+- A [GitHub Action](#github-action) for lint, diff and verify in pull requests.
 
 **Everything else**
 
@@ -366,10 +371,12 @@ visitor's browser, per spec:
 | Theme and code-sample language                    | `localStorage`   | Until cleared.                   |
 | OAuth client ID (never the secret)                | `localStorage`   | Until cleared.                   |
 | Credentials and variables, per environment        | `sessionStorage` | Until the tab closes.            |
+| The docs sign-in (`login`): tokens, name and roles | `sessionStorage` | Until the tab closes, or "Sign out". |
 | "Don't ask again" answers                         | `sessionStorage` | Until the tab closes.            |
 
 Files chosen for upload are never stored, and a history entry keeps at most the first 20 kB of a
-text response (nothing for images and other binary responses).
+text response (nothing for images and other binary responses). An API key that the spec places in
+a cookie is set as a cookie for the page's own site when a request is sent.
 
 ### Keyboard
 
@@ -513,12 +520,14 @@ kagger mock openapi.yaml                 # serve example responses, before the A
 kagger diff v1.yaml v2.yaml              # list what changed, breaking changes first
 kagger run openapi.yaml requests.json    # run saved requests and check the responses
 kagger verify openapi.yaml --server URL  # call a running server and report where it departs from the spec
+kagger filter openapi.yaml --roles partner  # print the spec without what an audience may not see
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
 when opened straight from disk. `--title`, `--page-title`, `--logo`, `--cobrand`, `--accent`, `--theme`,
-`--server` and `--no-try-it` customise it; `kagger --help` lists everything. From a checkout, run it as
-`node bin/kagger.mjs`.
+`--server` and `--no-try-it` customise it, and `--roles` / `--show-internal` build it for one
+[audience](#hiding-endpoints). `serve` and `mock` take `--port`; `kagger --help` lists everything and
+`kagger --version` prints the version. From a checkout, run it as `node bin/kagger.mjs`.
 
 ### Running a collection
 
@@ -561,7 +570,8 @@ skipped  POST /reservations
 - A documented error counts as a match (the server did what the spec says). `--strict` treats a 4xx
   or 5xx answer as drift, on the grounds that the spec's examples should describe a request that works.
 - `--operation getCampsite` or `--operation "GET /campsites"` checks only those; `--bail` stops at
-  the first problem; `--format json` prints the full report.
+  the first problem; `--timeout 5000` gives up on a slow request sooner (the default is 15 seconds);
+  `--format json` prints the full report.
 
 The exit status is 1 when something drifted or could not be reached, so it can gate a deploy.
 
@@ -739,7 +749,8 @@ It accepts every option above, plus:
 | ----------- | ------------------------------------------------------------------------------------------------------------- |
 | `spec`      | The document, or a function returning it or a promise for it (called per request).                            |
 | `pageTitle` | The page's `<title>`.                                                                                         |
-| `assetsUrl` | Load `kagger.js` and `kagger.css` from this URL instead of the bundled copies.                                |
+| `assetsUrl` | Load `kagger.js`, `kagger.css` and `kagger-khmer.css` from this URL instead of the bundled copies.            |
+| `audience`  | `{ roles, showInternal }`, or a function of the request returning it: [removes what that visitor may not see](#hiding-endpoints) from the served document. Needs `spec`. |
 | `basePath`  | Where the docs live when used as a plain `http` handler: `createServer(kagger({ spec, basePath: '/docs' }))`. |
 
 CommonJS works as well: `const { kagger } = require('api-kagger/express')`.
@@ -849,6 +860,13 @@ provider answers, as untrusted:
   not local files, so `kagger build https://…` cannot be made to copy files from your machine into
   the output. Only `http(s)` and `file` references are followed, and remote reads are limited to
   30 seconds and 50 MB.
+- **Patterns from a spec.** A schema `pattern` that could take exponential time on the wrong
+  input is recognised and not run, so a spec cannot freeze the reader's tab with it.
+- **The docs sign-in.** A visitor's token is only sent with the spec request to the page's own
+  origin, or to origins you list in `login.sendTokenTo`. The roles read from it decide what the
+  page shows, which is a convenience: only a server that checks the token and filters the spec
+  ([`audience`](#hiding-endpoints)) actually withholds anything.
+- **WebSocket consoles** connect only when the visitor presses Connect, to the address shown.
 - **Servers.** `kagger serve` and `kagger mock` listen on `127.0.0.1` only. The adapters answer
   `GET` and `HEAD`, send `X-Content-Type-Options: nosniff`, and escape every option written into
   the page.
@@ -865,7 +883,7 @@ To report a vulnerability, open a private security advisory on the GitHub reposi
 | Format        | Notes                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------- |
 | GraphQL       | From an endpoint (`graphql: '/graphql'`, by introspection) or a saved introspection result. Queries and mutations can be sent from the console; subscriptions are documented only. Schema language (SDL) files are not read. |
-| AsyncAPI 2 and 3 | Channels and their messages, as documentation: there is no console for message brokers. |
+| AsyncAPI 2 and 3 | Channels and their messages. Channels on a `ws://` or `wss://` server get a [live console](#websocket-channels); other protocols (MQTT, Kafka, AMQP) are documented only. |
 | OpenAPI 3.1   | Including webhooks, type arrays, `const` and schema `examples`.                        |
 | OpenAPI 3.0   | Including callbacks, named examples, `oneOf`/`anyOf`/`allOf` and `nullable`.           |
 | Swagger 2.0   | Converted on load.                                                                     |
@@ -892,7 +910,12 @@ npm run build          # dist/app (standalone), dist/lib (embeddable), dist/type
 The browser tests need Chrome installed, and `smoke` and `a11y` expect `npm run dev` to be running.
 Set `BROWSER=firefox` or `BROWSER=webkit` to run `smoke` and `smoke:embed` in those instead (after
 `npx playwright-core install firefox webkit`). CI runs all of this on every push.
-The Python and Spring adapters have their own tests under `adapters/`.
+
+The other adapters have their own tests under `adapters/`: `pytest` in `adapters/python`,
+`go test ./...` in `adapters/go`, `mvn test` in `adapters/spring`, and
+`php tests/page_test.php` in `adapters/laravel`. The ASP.NET adapter has no test project yet.
+`npm run version:set <version>` writes a version into every package at once, and
+`node scripts/perf.mjs <pageUrl>` times a page becoming usable and a burst of scrolling.
 
 ### Project layout
 
@@ -905,19 +928,28 @@ adapters/       node (Express, Fastify, NestJS), python (FastAPI, Flask, Django)
 public/         the sample spec and favicon used by the standalone app
 tests/          unit tests and fixtures
 scripts/        browser tests, the accessibility audit and build helpers
+action.yml      the GitHub Action (it runs scripts/action.sh)
 assets/         logo files
-docs/           README screenshots
-src/fonts/      the bundled Khmer Digital font and its license
+docs/           README screenshots and the guide for moving from Swagger UI
+src/fonts/      the bundled Khmer Digital font, split into Latin and Khmer files, and its license
 ```
 
 ## Status
 
 Kagger is young (version 0.1.0). The browser tests run in Chrome, Firefox and WebKit (the engine
-behind Safari), and the generated code samples are executed in all eight languages. The packages are
-not published to a registry yet, so for now everything is built from this repository. Issues and
-pull requests are welcome.
+behind Safari), and the generated code samples are executed in all eight languages. Sign-in is
+tested against Keycloak 26. Issues and pull requests are welcome.
 
-Publishing is set up but has not been run; see [RELEASING.md](RELEASING.md).
+Known limits:
+
+- **Not published yet.** Nothing is on npm, PyPI, Maven Central, NuGet, Packagist or the VS Code
+  Marketplace, so for now everything is built from this repository. Publishing is set up but has
+  not been run; see [RELEASING.md](RELEASING.md).
+- **Khmer** is a draft that a native speaker has not reviewed. The individual lint findings, the
+  version comparison and field-level validation messages are English only.
+- **Mutual TLS** is left to the browser, and message brokers other than WebSocket have no console.
+- **The ASP.NET adapter** has no automated tests, and the VS Code extension and the GitHub Action
+  have only been exercised outside their hosts (a stand-in editor; the action's script run locally).
 
 ## Credits
 

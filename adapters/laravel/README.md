@@ -42,6 +42,10 @@ Then require the package from that path in your application's `composer.json`:
 "require": { "kvsovanreach/kagger-laravel": "*" }
 ```
 
+The bundle is sent gzipped, with an `ETag`, so repeat visits cost a `304`, and every response carries
+`X-Content-Type-Options: nosniff`. The package serves three files: `kagger.js`,
+`kagger.css` and `kagger-khmer.css` (the Khmer glyphs, fetched only by pages that show Khmer text).
+
 ## Status
 
 Tested by installing it into a fresh Laravel 13 application and requesting the page, both assets, a

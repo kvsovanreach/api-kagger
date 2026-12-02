@@ -11,6 +11,9 @@ when a version tag is pushed and publishes to each registry whose secret is set.
 | PyPI (`api-kagger`) | Create an API token on pypi.org. | `PYPI_TOKEN` |
 | NuGet (`Kagger.AspNetCore`) | Create an API key on nuget.org. | `NUGET_API_KEY` |
 
+The VS Code extension (`editors/vscode`) is not part of the workflow: package it with
+`npx @vscode/vsce package` and publish it by hand once there is a Marketplace publisher.
+
 Without any secret, the workflow still creates a GitHub release with `kagger.js`, `kagger.css`, `kagger-khmer.css`
 and a zip of the bundle attached, and tags the Go module.
 

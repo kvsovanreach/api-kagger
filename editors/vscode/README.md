@@ -36,7 +36,7 @@ for one endpoint or schema, add `x-kagger-lint-ignore: [rule-id]` to it.
 
 ```sh
 npm run build          # in the repository root
-npm run build:vscode   # copies the bundle into editors/vscode/media
+npm run build:vscode   # copies the bundle (kagger.js, kagger.css, kagger-khmer.css, core.mjs) into editors/vscode/media
 npm run test:vscode    # runs the extension against a stand-in for the editor
 ```
 

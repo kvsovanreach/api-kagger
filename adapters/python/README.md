@@ -65,7 +65,7 @@ Every option:
 | `path`            | `"/docs"`      | Where the page is served. A route already there is replaced.        |
 | `openapi_url`     | the app's own  | Where the OpenAPI document is served.                               |
 | `page_title`      | app title      | The page's `<title>`.                                               |
-| `assets_url`      | bundled copies | Load `kagger.js` and `kagger.css` from this URL instead.            |
+| `assets_url`      | bundled copies | Load `kagger.js`, `kagger.css` and `kagger-khmer.css` from this URL instead. |
 | `title`           | `"Kagger"`     | Name in the top bar.                                                |
 | `logo`            |                | Logo URL, or `{"light": ..., "dark": ...}` for one per theme.       |
 | `logo_layout`     | `"replace"`    | `"cobrand"` keeps the Kagger mark and name and adds yours after "×". |
@@ -82,7 +82,23 @@ Every option:
 | `specs`           |                | Several APIs with a switcher: `[{"name": ..., "url": ...}, ...]`.   |
 | `pages`           |                | Markdown guide pages: `[{"title": ..., "content": ...}, ...]`.      |
 | `previous`        |                | URL of the previous spec version, to show what changed.             |
-| `lint`            | `False`        | Show the spec health report in the page.                            |
+| `lint`            | `False`        | Show the spec health report in the page; a dict chooses a preset and rules. |
+| `roles`, `show_internal` |         | Show endpoints restricted with `x-kagger-roles` to these roles, and ones marked `x-internal`. |
+| `login`           |                | Let visitors sign in to the docs: `{"issuer": ..., "clientId": ..., "required": True}`. |
+| `feedback`        |                | A URL that "Was this helpful?" answers are POSTed to.               |
+| `edit_url`        |                | Template for an "Edit this endpoint" link.                          |
+| `font`, `mono_font`, `radius`, `density` | | Typeface, corner radius and `"compact"` spacing.            |
+| `links`, `footer` |                | Links in the top bar, and Markdown at the bottom of the page.       |
+| `mock`            | `False`        | Offer a mock server that answers in the browser from the spec's examples. |
+| `language_switcher` | `False`      | Let visitors choose the interface language.                         |
+| `graphql`         |                | URL of a GraphQL endpoint to document by introspection.             |
+| `khmer_font_url`  | beside the CSS | Where the Khmer glyphs are loaded from; `False` never loads them.   |
+
+The bundle is sent gzipped, with an `ETag`, so repeat visits cost a `304`.
+
+To withhold endpoints from some visitors, filter the document where your app serves it; the page
+option `roles` only hides them. `kagger filter openapi.json --roles partner` (from the main
+package) prints a filtered copy.
 
 Unknown arguments raise `TypeError` when `setup_kagger` is called, not on the first request.
 Behind a proxy that strips a prefix, set the app's `root_path`; the page's links follow it.
