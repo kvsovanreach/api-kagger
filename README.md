@@ -213,6 +213,8 @@ behind it, so the console works straight away.
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `login`         | `{ issuer, clientId, … }`     |          | Let visitors sign in to the docs; see [Signing in to the docs](#signing-in-to-the-docs). |
+| `embedded`      | `boolean`                     | `false`  | Run inside another application's page; see [Inside another application](#inside-another-application). |
+| `section`       | `string`                      |          | Embedded only: the section to show, such as `op-listpets`. |
 | `request`       | `{ credentials?, headers? }`  |          | Sent with the request for `url`: `credentials: 'include'` for a cookie session, or headers of your own. |
 | `loadSpec`      | `(url) => spec`               |          | Fetch the spec yourself and return it (object or text); for a spec inside another response. |
 | `onError`       | `({ message, status, url }) => string \| void` | | Called when the spec cannot be loaded. Return a string to show instead. |
@@ -410,6 +412,7 @@ whatever analytics you use.
 | `auth-saved`   | `schemes` (their names only)                            |
 | `feedback`     | `operationId`, `method`, `path`, `helpful`              |
 | `sign-in`, `sign-out` | (nothing)                                        |
+| `section`      | `section`, as one scrolls into view (embedded only; on its own page Kagger writes the hash instead) |
 | `theme`        | `theme` (`'light'` or `'dark'`), when the visitor switches |
 | `locale`       | `locale`, when the visitor picks a language            |
 
@@ -443,6 +446,41 @@ kagger build openapi.yaml --roles partner -o partner-docs   # a static site for 
 
 With an `audience`, the document is served with `Cache-Control: private, no-store`, so a shared
 cache cannot hand one visitor another's version.
+
+### Inside another application
+
+By default Kagger owns the page: it scrolls the window, writes the section into the URL hash and
+sets the page title. With `embedded: true` it lives inside a page of your application instead:
+
+```html
+<div id="docs" style="height: 100%"></div>   <!-- any box with a height -->
+```
+
+```js
+const docs = Kagger.mount('#docs', {
+  url: '/openapi.json',
+  embedded: true,
+  section: currentSectionFromYourRouter,      // optional: where to start
+  onEvent: (name, detail) => {
+    // "navigate": the visitor chose a section. "section": one scrolled into view.
+    if (name === 'navigate' || name === 'section') yourRouter.replace(`/docs/${detail.section}`);
+  },
+});
+// later, from your router: docs.update({ ...options, section: 'op-listpets' })
+```
+
+Embedded, Kagger:
+
+- scrolls inside its own box and leaves the page's scroll position alone;
+- never touches the address bar or the page title, so a hash router keeps working;
+- lays itself out for the width of its box, not the window (a narrow panel gets the phone layout);
+- keeps its dialogs, menus and sidebar inside the box;
+- only answers its keyboard shortcuts while the focus is inside it;
+- does not reset the page's margins or add anything to `<html>`.
+
+The buttons that copy a link to a section are hidden, since the address is yours to shape.
+[`examples/embedded.html`](examples/embedded.html) is a small dashboard with a hash router that
+does all of this.
 
 ### Docs behind your own sign-in
 

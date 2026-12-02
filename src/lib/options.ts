@@ -166,6 +166,15 @@ export interface KaggerOptions {
     scopes?: string[];
   };
   /**
+   * Run inside another application instead of owning the page. Kagger then scrolls inside its
+   * own box (give the mount element a height), never touches the address bar or the page title,
+   * follows its container's width for its responsive layout, and keeps its dialogs and keyboard
+   * shortcuts to itself. Section changes are reported as `navigate` and `section` events.
+   */
+  embedded?: boolean;
+  /** Embedded only: the section to show, e.g. `op-listpets`. Change it to move Kagger from your own router. */
+  section?: string;
+  /**
    * Sent with the request for `url` (and for files it references on the same origin). Use
    * `credentials: 'include'` when the spec is served to a signed-in session by cookie, or
    * `headers` for a token of your own.

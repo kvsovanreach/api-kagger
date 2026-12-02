@@ -1,3 +1,4 @@
+import { scrollerOf } from './lib/scroll';
 import { freshSession, loadSession, maySendTokenTo, saveSession, signIn, type Session } from './lib/login';
 import { ensureKhmerFont, hasKhmer } from './lib/khmerFont';
 import { safeImage, safeLink } from './lib/url';
@@ -125,8 +126,18 @@ const EAGER_SECTIONS = 4;
  */
 function scrollToSection(id: string) {
   const target = () => document.getElementById(id);
-  target()?.scrollIntoView();
-  const offset = target()?.getBoundingClientRect().top;
+  // Embedded, only Kagger's own box moves; the page around it stays where it is.
+  const scroller = scrollerOf(target());
+  const top = (el: HTMLElement) => el.getBoundingClientRect().top - (scroller?.getBoundingClientRect().top ?? 0);
+  const jump = (el: HTMLElement | null | undefined) => {
+    if (!el) return;
+    // 80px is the room the sticky top bar needs (see scroll-margin-top in the stylesheet).
+    if (scroller) scroller.scrollTop += top(el) - (el.dataset.section === 'intro' ? 0 : 80);
+    else el.scrollIntoView();
+  };
+  jump(target());
+  const first = target();
+  const offset = first ? top(first) : undefined;
   if (offset === undefined) return;
 
   const deadline = performance.now() + 700;
@@ -140,7 +151,7 @@ function scrollToSection(id: string) {
       inputs.forEach((type) => window.removeEventListener(type, cancel));
       return;
     }
-    if (Math.abs(el.getBoundingClientRect().top - offset) > 1) el.scrollIntoView();
+    if (Math.abs(top(el) - offset) > 1) jump(el);
     requestAnimationFrame(pin);
   };
   requestAnimationFrame(pin);
@@ -201,6 +212,25 @@ export default function App({ options }: { options: KaggerOptions }) {
         : options.accentColor
       : (options.accentColor?.[theme] ?? (theme === 'dark' && options.accentColor?.light ? `color-mix(in oklab, ${options.accentColor.light} 45%, white)` : undefined));
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // Embedded in another application: scroll inside our own box and leave the address alone.
+  const embedded = Boolean(options.embedded);
+  const embeddedRef = useRef(embedded);
+  embeddedRef.current = embedded;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollTop = () => (scrollerOf(rootRef.current) ?? window).scrollTo(0, 0);
+  // The stylesheet sizes sticky panels from the height available, which embedded is the root's, not the window's.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!embedded || !root || typeof ResizeObserver === 'undefined') return;
+    const measure = () => root.style.setProperty('--kagger-h', `${root.clientHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--kagger-h');
+    };
+  }, [embedded]);
   // Signing in to the docs themselves (the `login` option).
   const login = options.login;
   const [session, setSession] = useState<Session | null>(() => (login ? loadSession(login) : null));
@@ -240,9 +270,9 @@ export default function App({ options }: { options: KaggerOptions }) {
     const params = new URLSearchParams(location.search);
     params.set('api', options.specs![index].name);
     // A different API has different sections, so the old hash no longer applies.
-    history.replaceState(null, '', `${location.pathname}?${params}`);
+    if (!embeddedRef.current) history.replaceState(null, '', `${location.pathname}?${params}`);
     setApi(index);
-    window.scrollTo(0, 0);
+    scrollTop();
   };
 
   // Guide pages: use the given text, or load it from a URL.
@@ -344,7 +374,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         }
         setServerIndex(index);
         setState({ status: 'ready', model, report });
-        document.title = `${model.title} · Kagger`;
+        if (!embeddedRef.current) document.title = `${model.title} · Kagger`;
       } catch (err) {
         if (cancelled) return;
         const failure = err as Error & { status?: number; url?: string };
@@ -405,17 +435,44 @@ export default function App({ options }: { options: KaggerOptions }) {
   const navigate = useCallback((id: string) => {
     setFocusId(id);
     scrollToSection(id);
-    history.replaceState(null, '', `#${id}`);
+    // Embedded, the address belongs to the host application; it hears about it as an event.
+    if (!embeddedRef.current) history.replaceState(null, '', `#${id}`);
     setActiveId(id);
     setNavOpen(false);
     setDialog(null);
     hostRef.current?.emit('navigate', { section: id });
   }, []);
   const hostRef = useRef<Host | null>(null);
+  /** Embedded: a link to `#section` moves within Kagger instead of changing the host's address. */
+  const followInPlace = (e: React.MouseEvent) => {
+    const link = (e.target as Element).closest?.('a[href^="#"]');
+    if (!link || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    const id = decodeURIComponent(link.getAttribute('href')!.slice(1));
+    if (id === 'kagger-main') rootRef.current?.querySelector<HTMLElement>('#kagger-main')?.focus();
+    else if (id) navigate(id);
+  };
+  // The host can move Kagger to a section, for example from its own router.
+  const wantedSection = embedded ? options.section : undefined;
+  useEffect(() => {
+    if (!wantedSection || !model) return;
+    setFocusId(wantedSection);
+    scrollToSection(wantedSection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedSection]);
 
   // Jump to the section named in the URL once the spec is on screen.
   useEffect(() => {
     if (!model) return;
+    if (embeddedRef.current) {
+      // The hash is the host's. Start at the section it asked for, if any.
+      const wanted = optionsRef.current.section;
+      if (wanted) {
+        setFocusId(wanted);
+        requestAnimationFrame(() => scrollToSection(wanted));
+      } else scrollTop();
+      return;
+    }
     const id = decodeURIComponent(location.hash.slice(1));
     if (id) {
       setFocusId(id);
@@ -439,31 +496,41 @@ export default function App({ options }: { options: KaggerOptions }) {
   useEffect(() => {
     if (!model) return;
     let frame = 0;
+    const root = rootRef.current;
+    const scroller = scrollerOf(root);
+    const within: ParentNode = scroller ?? document;
     const update = () => {
       frame = 0;
       let current: string | null = null;
-      for (const el of document.querySelectorAll<HTMLElement>('[data-section]')) {
+      const base = scroller?.getBoundingClientRect().top ?? 0;
+      for (const el of within.querySelectorAll<HTMLElement>('[data-section]')) {
         // Just below where a jump lands a section (80px), so short sections are not skipped over.
-        if (el.getBoundingClientRect().top > 100) break;
+        if (el.getBoundingClientRect().top - base > 100) break;
         current = el.dataset.section ?? null;
       }
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const atBottom = scroller
+        ? scroller.clientHeight + scroller.scrollTop >= scroller.scrollHeight - 2
+        : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
       if (atBottom) {
-        const all = document.querySelectorAll<HTMLElement>('[data-section]');
+        const all = within.querySelectorAll<HTMLElement>('[data-section]');
         current = all[all.length - 1]?.dataset.section ?? current;
       }
       setActiveId((prev) => {
         const next = current ?? 'intro';
-        if (prev !== next) history.replaceState(null, '', `#${next}`);
+        if (prev !== next) {
+          if (scroller) hostRef.current?.emit('section', { section: next });
+          else history.replaceState(null, '', `#${next}`);
+        }
         return next;
       });
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const source: HTMLElement | Window = scroller ?? window;
+    source.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      source.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(frame);
     };
   }, [model]);
@@ -471,6 +538,8 @@ export default function App({ options }: { options: KaggerOptions }) {
   // Global shortcuts: Cmd/Ctrl+K or "/" opens search.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Embedded, the shortcuts are Kagger's only while the focus is inside it.
+      if (embeddedRef.current && !rootRef.current?.contains(e.target as Node)) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? '');
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
         e.preventDefault();
@@ -487,7 +556,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     if (next.kind === 'url' && next.url !== sampleUrl) params.set('spec', next.url);
     else params.delete('spec');
     const query = params.toString();
-    history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
+    if (!embeddedRef.current) history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
     setSource(next);
     setDialog(null);
   };
@@ -963,11 +1032,14 @@ export default function App({ options }: { options: KaggerOptions }) {
 
   return (
     <div
-      className={`kagger app ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''} ${options.density === 'compact' ? 'density-compact' : ''}`}
+      ref={rootRef}
+      className={`kagger app ${embedded ? 'is-embedded' : ''} ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''} ${options.density === 'compact' ? 'density-compact' : ''}`}
       data-theme={theme}
       lang={activeLocale}
       style={themeVars}
+      onClickCapture={embedded ? followInPlace : undefined}
     >
+      <div className="kagger-scroll">
       <a
         className="skip-link"
         href="#kagger-main"
@@ -1355,6 +1427,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           onClose={closeDialog}
         />
       )}
+      </div>
       <ConfirmHost />
       {dialog === 'open' && (
         <OpenSpecDialog current={source} sampleUrl={sampleUrl} onOpen={openSpec} onClose={closeDialog} />

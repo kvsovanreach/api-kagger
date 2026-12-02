@@ -355,6 +355,77 @@ await page.waitForFunction(() => document.querySelector('.intro h1')?.textConten
   wsServer.close();
 }
 
+// Embedded in an application that has its own layout and its own hash router.
+{
+  const host = await browser.newPage();
+  const hostErrors = [];
+  host.on('pageerror', (e) => hostErrors.push(e.message));
+  host.on('console', (m) => m.type() === 'error' && hostErrors.push(m.text()));
+  await host.setViewportSize({ width: 1500, height: 900 });
+  await host.goto(`${server.url}/examples/embedded.html#/docs`);
+  await host.waitForSelector('#docs .intro h1');
+  const box = () => host.evaluate(() => {
+    const root = document.querySelector('#docs .kagger').getBoundingClientRect();
+    const inside = (selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return r.left >= root.left - 1 && r.right <= root.right + 1 && r.top >= root.top - 1 && r.bottom <= root.bottom + 1;
+    };
+    return {
+      hash: location.hash, pageScroll: window.scrollY, title: document.title, htmlClass: document.documentElement.className,
+      boxScroll: document.querySelector('#docs .kagger-scroll').scrollTop, sidebar: inside('#docs .sidebar'), topbar: inside('#docs .topbar'),
+      overlay: inside('#docs .overlay'), menu: inside('#docs .select-menu'), rootWidth: Math.round(root.width),
+    };
+  });
+  let at = await box();
+  check('embedded: the page title, the page class and the address are left alone', at.title === 'Acme dashboard' && at.htmlClass === '' && at.hash === '#/docs', JSON.stringify(at));
+  check('embedded: the sidebar and top bar sit inside the box it was given', at.sidebar === true && at.topbar === true && at.rootWidth < 1300, JSON.stringify(at));
+  await host.click('#docs .sidebar [data-nav="op-createreservation"]');
+  await host.waitForFunction(() => document.querySelector('#docs .kagger-scroll').scrollTop > 500);
+  at = await box();
+  check('embedded: navigating scrolls the box, not the page, and the host hears about it', at.pageScroll === 0 && at.boxScroll > 500 && at.hash === '#/docs/op-createreservation', JSON.stringify(at));
+  await host.click('#docs .type-link');
+  await host.waitForFunction(() => location.hash.startsWith('#/docs/schema-'));
+  check('embedded: links between sections do not take over the hash', (await box()).hash.startsWith('#/docs/schema-'));
+  // A jump holds its place for a moment while sections settle; let that pass before scrolling by hand.
+  await host.waitForTimeout(900);
+  await host.evaluate(() => document.querySelector('#docs .kagger-scroll').scrollTo(0, 0));
+  await host.waitForFunction(() => location.hash === '#/docs/intro');
+  check('embedded: scrolling reports the section in view', true);
+  await host.click('#docs [data-testid="authorize"]');
+  await host.waitForSelector('#docs [role="dialog"]');
+  at = await box();
+  check('embedded: dialogs stay inside the box', at.overlay === true, JSON.stringify(at));
+  await host.keyboard.press('Escape');
+  await host.click('#docs [data-testid="try-listcampsites"]');
+  await host.locator('#docs #op-listcampsites .console-form button.select').first().click();
+  await host.waitForSelector('#docs .select-menu');
+  at = await box();
+  const aligned = await host.evaluate(() => {
+    const trigger = document.querySelector('#docs #op-listcampsites .console-form button.select').getBoundingClientRect();
+    const menu = document.querySelector('#docs .select-menu').getBoundingClientRect();
+    return Math.abs(menu.left - trigger.left) < 3 && (Math.abs(menu.top - trigger.bottom) < 8 || Math.abs(menu.bottom - trigger.top) < 8);
+  });
+  check('embedded: menus open beside their control', at.menu === true && aligned, JSON.stringify(at));
+  await host.keyboard.press('Escape');
+  // The host's router can move Kagger, and its shortcuts stay out of the host's way.
+  await host.evaluate(() => (location.hash = '#/docs/op-getcampsite'));
+  await host.waitForFunction(() => { const el = document.querySelector('#docs #op-getcampsite'); const root = document.querySelector('#docs .kagger-scroll'); return el && Math.abs(el.getBoundingClientRect().top - root.getBoundingClientRect().top - 80) < 4; });
+  check('embedded: the section option moves it from the host\'s router', true);
+  await host.click('header');
+  await host.keyboard.press('/');
+  check('embedded: shortcuts are ignored while the focus is in the host', (await host.locator('#docs .palette').count()) === 0);
+  // A narrow box gets the phone layout even though the window is wide.
+  await host.evaluate(() => (document.querySelector('nav').style.width = '900px', document.body.style.gridTemplateColumns = '900px 1fr'));
+  await host.waitForFunction(() => getComputedStyle(document.querySelector('#docs .sidebar')).visibility === 'hidden');
+  at = await box();
+  check('embedded: the layout follows the width of the box, not the window', at.rootWidth < 620 && (await host.isVisible('#docs .menu-button, #docs [aria-controls="kagger-nav"]')), JSON.stringify(at));
+  await host.evaluate(() => (location.hash = '#/overview'));
+  check('embedded: leaving the docs page works, with no errors on the host', (await host.isHidden('#docs')) && hostErrors.length === 0, hostErrors.join(' | '));
+  await host.close();
+}
+
 // Server variables can be changed from the Environments dialog.
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Regions');

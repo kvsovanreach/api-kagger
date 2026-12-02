@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { containerQueries } from './scripts/vite-container-queries.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
@@ -8,7 +9,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // dist/lib/kagger.mjs (ES module) and dist/lib/kagger.css. React is bundled in
 // so a single <script> tag is enough.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), containerQueries()],
   publicDir: false,
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),

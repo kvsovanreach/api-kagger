@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Acme dashboard</title>
+    <link rel="stylesheet" href="../dist/lib/kagger.css" />
+    <style>
+      /* A stand-in for an existing application: its own layout, its own hash router. */
+      body { margin: 0; font: 15px/1.5 system-ui, sans-serif; display: grid; grid-template: 56px 1fr / 200px 1fr; height: 100vh; }
+      header { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 20px; background: #14142b; color: #fff; font-weight: 600; }
+      nav { padding: 16px; background: #f3f1ec; display: grid; align-content: start; gap: 8px; }
+      nav a { color: #1b2559; }
+      main { min-height: 0; padding: 20px; display: grid; grid-template-rows: auto 1fr; gap: 12px; }
+      /* Kagger fills whatever box it is given; the box needs a height. */
+      #docs { min-height: 0; border: 1px solid #d8d4ca; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header>Acme dashboard</header>
+    <nav>
+      <a href="#/overview">Overview</a>
+      <a href="#/docs">API reference</a>
+    </nav>
+    <main>
+      <h1 id="heading">Overview</h1>
+      <p id="overview">The rest of the application lives here.</p>
+      <div id="docs" hidden></div>
+    </main>
+    <script src="../dist/lib/kagger.js"></script>
+    <script>
+      // The application's router owns the hash: "#/docs" or "#/docs/<section>".
+      let instance = null;
+      const options = (section) => ({
+        url: '../public/sample.yaml',
+        embedded: true,
+        section,
+        persist: false,
+        // Keep the address in step with what the visitor is reading.
+        onEvent: (name, detail) => {
+          if (name === 'navigate' || name === 'section') history.replaceState(null, '', `#/docs/${detail.section}`);
+        },
+      });
+      function route() {
+        const [, page, section] = location.hash.split('/');
+        const docs = page === 'docs';
+        document.getElementById('heading').textContent = docs ? 'API reference' : 'Overview';
+        document.getElementById('overview').hidden = docs;
+        document.getElementById('docs').hidden = !docs;
+        if (!docs) return;
+        if (instance) instance.update(options(section));
+        else instance = Kagger.mount('#docs', options(section));
+      }
+      window.addEventListener('hashchange', route);
+      route();
+    </script>
+  </body>
+</html>

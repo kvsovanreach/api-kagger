@@ -15,9 +15,9 @@ export interface KaggerInstance {
 }
 
 /**
- * Renders the API reference into `target`. Kagger is a full-page experience:
- * it uses the window for scrolling and the URL hash for deep links, so give
- * it a dedicated page rather than a small box inside another layout.
+ * Renders the API reference into `target`. By default Kagger is a full-page
+ * experience: it uses the window for scrolling and the URL hash for deep
+ * links. Pass `embedded: true` to put it inside another application's page.
  */
 export function mount(target: string | Element, options: KaggerOptions = {}): KaggerInstance {
   const el = typeof target === 'string' ? document.querySelector(target) : target;
@@ -34,7 +34,8 @@ export function mount(target: string | Element, options: KaggerOptions = {}): Ka
       </StrictMode>,
     );
 
-  document.documentElement.classList.add('kagger-page');
+  // On a page of its own Kagger resets the page's margins; embedded, the page is not its business.
+  if (!options.embedded) document.documentElement.classList.add('kagger-page');
   render(options);
 
   return {

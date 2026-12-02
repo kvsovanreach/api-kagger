@@ -1,3 +1,4 @@
+import { scrollerOf } from '../lib/scroll';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { OperationView, PathText } from './OperationView';
 
@@ -71,7 +72,7 @@ export function LazyOperation({ eager, ...props }: Props) {
     replaced.current = null;
     if (hasScrollAnchoring || was.top >= 0) return;
     const now = document.getElementById(id)?.getBoundingClientRect().height ?? was.height;
-    if (now !== was.height) window.scrollBy(0, now - was.height);
+    if (now !== was.height) (scrollerOf(document.getElementById(id)) ?? window).scrollBy(0, now - was.height);
   }, [shown, id]);
 
   if (shown) return <OperationView {...props} />;

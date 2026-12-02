@@ -63,6 +63,9 @@ _OPTION_NAMES = {
     "lint": "lint",
     "login": "login",
     "nav_labels": "navLabels",
+    "embedded": "embedded",
+    "section": "section",
+    "request": "request",
     "khmer_font_url": "khmerFontUrl",
 }
 

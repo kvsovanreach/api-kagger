@@ -1360,7 +1360,7 @@ html.kagger-page body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-height: calc(100vh - var(--topbar-h) - 48px);
+  max-height: calc(var(--kagger-h, 100vh) - var(--topbar-h) - 48px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -3126,6 +3126,34 @@ html.kagger-page body {
   white-space: pre-wrap;
   word-break: break-word;
   font-family: var(--mono);
+}
+
+/* ───────── Embedded in another application ─────────
+   On a page of its own the wrapper below does nothing. Embedded, the root becomes a box with a
+   height of its own: the wrapper scrolls inside it, and because the root is a container,
+   fixed-position parts (the sidebar, dialogs, menus) are laid out against the root instead of
+   the window, and the max-width rules follow the root's width (see vite-container-queries). */
+.kagger-scroll {
+  display: contents;
+}
+.kagger.is-embedded {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  container: kagger / inline-size;
+  /* Makes the root the box that fixed-position children are placed in. */
+  contain: layout;
+}
+.is-embedded > .kagger-scroll {
+  display: block;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* A link to a section would point into the host's address, which is not ours to shape. */
+.is-embedded .copy-link {
+  display: none;
 }
 
 /* Who is signed in to the docs, in the top bar. */

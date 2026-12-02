@@ -1,3 +1,4 @@
+import { containerQueries } from './scripts/vite-container-queries.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -309,7 +310,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // config in vite.lib.config.ts.
 export default defineConfig({
   base: './',
-  plugins: [react(), sampleApiMock()],
+  plugins: [react(), containerQueries(), sampleApiMock()],
   define: { __KAGGER_VERSION__: JSON.stringify(pkg.version) },
   // Fonts are small; inlining them keeps the stylesheet self-contained.
   build: { outDir: 'dist/app', emptyOutDir: true, assetsInlineLimit: 64 * 1024 },
