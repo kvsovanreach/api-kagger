@@ -289,6 +289,27 @@ once it expires.
 `openIdConnect` schemes work the same way: Kagger reads the provider's discovery document when you
 choose to sign in and offers the flows it supports. Pasting a token always works too.
 
+#### Keycloak
+
+Keycloak works through OpenID Connect; nothing in Kagger is specific to it. Point a scheme at the
+realm's discovery document:
+
+```yaml
+components:
+  securitySchemes:
+    keycloak:
+      type: openIdConnect
+      openIdConnectUrl: https://keycloak.example.com/realms/my-realm/.well-known/openid-configuration
+```
+
+In the realm, create a client for the docs page: client authentication **off** (a public client),
+standard flow **on**, the docs page's address under *Valid redirect URIs*, its origin under *Web
+origins* (the page calls the token endpoint itself), and `S256` as the PKCE method. Then pass
+`oauth: { clientId: 'your-client' }` so visitors only have to press Authorize.
+
+Of the scopes a provider advertises, `openid`, `profile` and `email` are ticked to begin with; set
+`oauth.scopes` to choose others. This is tested against Keycloak 26.
+
 ### Confirmation prompts
 
 Kagger asks, in its own dialog, before:

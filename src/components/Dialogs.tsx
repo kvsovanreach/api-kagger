@@ -110,8 +110,14 @@ function OAuthSignIn({
       const found = await discoverOpenId(scheme.openIdConnectUrl);
       setFlows(found);
       setKind(found[0].kind);
-      // Nothing was ticked yet, because the scopes were not known until now.
-      if (!defaults?.scopes) setScopes(new Set(found.flatMap((f) => f.scopes.map((s) => s.name))));
+      // Nothing was ticked yet, because the scopes were not known until now. A provider lists
+      // every scope it knows (Keycloak includes `offline_access`), so only the sign-in ones are
+      // ticked; the rest are a click away.
+      if (!defaults?.scopes) {
+        const offered = found.flatMap((f) => f.scopes.map((s) => s.name));
+        const basic = offered.filter((name) => ['openid', 'profile', 'email'].includes(name));
+        setScopes(new Set(basic.length ? basic : offered));
+      }
       setDiscovery({ state: 'idle' });
     } catch (err) {
       setDiscovery({ state: 'failed', message: (err as Error).message });
