@@ -21,9 +21,11 @@ function isSpec(document) {
   return /^\s*[{]?\s*["']?(openapi|swagger|asyncapi)["']?\s*:/m.test(head);
 }
 
+/** Reads a file a spec references. In a workspace that is not trusted, nothing is fetched from the network. */
 const readText = async (url) => {
   if (url.startsWith('file:')) return fs.readFile(fileURLToPath(url), 'utf8');
-  const response = await fetch(url);
+  if (!vscode.workspace.isTrusted) throw new Error('remote references are not followed in an untrusted workspace');
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
   return response.text();
 };
@@ -93,9 +95,10 @@ async function diagnosticsFor(document, warn) {
     diagnostic.source = 'kagger';
     return [diagnostic];
   }
-  const text = document.getText();
+  // The text is parsed once for every finding, not once per finding.
+  const locate = core.createLocator(document.getText());
   return report.issues.map((issue) => {
-    const at = core.locate(text, issue.pointer) ?? { line: 1, column: 1, endColumn: 2 };
+    const at = locate?.(issue.pointer) ?? { line: 1, column: 1, endColumn: 2 };
     const range = new vscode.Range(at.line - 1, at.column - 1, at.line - 1, at.endColumn - 1);
     const diagnostic = new vscode.Diagnostic(range, `${issue.where}: ${issue.message}`, vscode.DiagnosticSeverity[SEVERITY[issue.severity]]);
     diagnostic.source = 'kagger';

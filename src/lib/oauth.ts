@@ -7,6 +7,8 @@
  * (see `relayOAuthCallback`), so no separate callback page is needed.
  */
 
+import { safeUrl } from './url';
+
 export type OAuthFlowKind = 'authorizationCode' | 'implicit' | 'clientCredentials' | 'password' | 'deviceCode';
 
 export interface OAuthFlow {
@@ -143,7 +145,15 @@ function authorizeInPopup(url: string, state: string): Promise<Record<string, st
   });
 }
 
-async function requestToken(tokenUrl: string, form: Record<string, string>, input: OAuthInput): Promise<OAuthToken> {
+/** An endpoint named by the spec or by the provider: it must be a web address, never a script URL. */
+function endpoint(value: string, what: string): string {
+  const url = safeUrl(value);
+  if (!url) throw new Error(`The ${what} is not an http(s) address, so it was not used.`);
+  return url;
+}
+
+async function requestToken(tokenAddress: string, form: Record<string, string>, input: OAuthInput): Promise<OAuthToken> {
+  const tokenUrl = endpoint(tokenAddress, 'token URL');
   const headers: Record<string, string> = {
     'Content-Type': 'application/x-www-form-urlencoded',
     Accept: 'application/json',
@@ -200,7 +210,7 @@ async function deviceFlow(flow: OAuthFlow, input: OAuthInput, scope: string): Pr
   if (scope) body.set('scope', scope);
   let grant: Record<string, unknown>;
   try {
-    const res = await fetch(flow.deviceAuthorizationUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body, signal: input.signal });
+    const res = await fetch(endpoint(flow.deviceAuthorizationUrl, 'device authorization URL'), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body, signal: input.signal });
     grant = await res.json();
     if (!res.ok || typeof grant.device_code !== 'string') throw new Error(String(grant.error_description ?? grant.error ?? `${res.status} ${res.statusText}`));
   } catch (err) {
@@ -208,8 +218,9 @@ async function deviceFlow(flow: OAuthFlow, input: OAuthInput, scope: string): Pr
   }
   input.onDevicePrompt?.({
     userCode: String(grant.user_code ?? ''),
-    verificationUri: String(grant.verification_uri ?? grant.verification_url ?? ''),
-    verificationUriComplete: typeof grant.verification_uri_complete === 'string' ? grant.verification_uri_complete : undefined,
+    // The provider chooses these, and they become a link: only web addresses are passed on.
+    verificationUri: safeUrl(grant.verification_uri ?? grant.verification_url) ?? '',
+    verificationUriComplete: safeUrl(grant.verification_uri_complete) ?? undefined,
   });
   let interval = Math.max(1, Number(grant.interval) || 5) * 1000;
   const deadline = Date.now() + (Number(grant.expires_in) || 600) * 1000;
@@ -234,7 +245,7 @@ async function deviceFlow(flow: OAuthFlow, input: OAuthInput, scope: string): Pr
 export async function discoverOpenId(url: string): Promise<OAuthFlow[]> {
   let config: Record<string, unknown>;
   try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const res = await fetch(endpoint(url, 'OpenID Connect URL'), { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     config = await res.json();
   } catch (err) {
@@ -244,9 +255,9 @@ export async function discoverOpenId(url: string): Promise<OAuthFlow[]> {
     const value = config[key];
     if (typeof value !== 'string' || !value) return undefined;
     try {
-      return new URL(value, url).toString();
+      return safeUrl(new URL(value, url).toString()) ?? undefined;
     } catch {
-      return value;
+      return undefined;
     }
   };
   const list = (key: string) => (Array.isArray(config[key]) ? (config[key] as unknown[]).map(String) : null);
@@ -289,7 +300,8 @@ export async function runOAuthFlow(flow: OAuthFlow, input: OAuthInput): Promise<
 
   if (!flow.authorizationUrl) throw new Error('The spec does not give an authorization URL for this flow.');
   const state = randomString(16);
-  const url = new URL(flow.authorizationUrl, location.href);
+  // A `javascript:` address here would run in this page when the window opens.
+  const url = new URL(endpoint(flow.authorizationUrl, 'authorization URL'));
   url.searchParams.set('client_id', input.clientId);
   url.searchParams.set('redirect_uri', redirectUri());
   url.searchParams.set('state', state);

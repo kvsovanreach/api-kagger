@@ -246,9 +246,13 @@ function OAuthSignIn({
         <div className="oauth-device" role="status" data-testid={`oauth-device-${scheme.key}`}>
           <p>
             Open{' '}
-            <a href={device.verificationUriComplete ?? device.verificationUri} target="_blank" rel="noopener noreferrer">
-              {device.verificationUri}
-            </a>{' '}
+            {device.verificationUri ? (
+              <a href={device.verificationUriComplete ?? device.verificationUri} target="_blank" rel="noopener noreferrer">
+                {device.verificationUri}
+              </a>
+            ) : (
+              'the address your provider gave you'
+            )}{' '}
             and enter this code:
           </p>
           <code className="oauth-code">{device.userCode}</code>

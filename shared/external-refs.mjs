@@ -16,6 +16,12 @@ export const EXTERNAL_KEY = 'x-kagger-external';
  * A document that cannot be loaded does not fail the whole spec: the
  * reference is replaced by a stub that says what went wrong.
  *
+ * A document fetched over the network is not trusted with the local disk: it
+ * may reference other web addresses, but never a `file:` one. Without that
+ * rule, building docs from someone else's spec URL could copy any readable
+ * file on the machine into the output. Only http(s) and file references are
+ * followed at all.
+ *
  * @param {any} doc The root document. Modified in place.
  * @param {string} baseUrl Absolute URL of the root document.
  * @param {{ fetchText: (url: string) => Promise<string>, parse: (text: string) => any, maxDocuments?: number }} io
@@ -25,7 +31,8 @@ export async function bundleExternalRefs(doc, baseUrl, { fetchText, parse, maxDo
   /** @type {Map<string, { id: string, ok: boolean }>} */
   const documents = new Map();
   /** @type {Record<string, any>} */
-  const store = {};
+  // No prototype, so a file called `__proto__.yaml` is stored like any other.
+  const store = Object.create(null);
   /** External references found so far, rewritten once every document has settled. */
   const pendingRefs = [];
   const inFlight = new Set();
@@ -83,8 +90,16 @@ export async function bundleExternalRefs(doc, baseUrl, { fetchText, parse, maxDo
         const pointer = hash < 0 ? '' : ref.slice(hash + 1);
         let url = null;
         try {
-          url = new URL(file, docUrl).href;
-          request(url);
+          const target = new URL(file, docUrl);
+          const fromDisk = docUrl.startsWith('file:');
+          if (target.protocol === 'file:' && !fromDisk) {
+            problems.push(`Skipped "${ref}": a document loaded from the network may not reference local files.`);
+          } else if (!['http:', 'https:', 'file:'].includes(target.protocol)) {
+            problems.push(`Skipped "${ref}": only http(s) and file references are followed.`);
+          } else {
+            url = target.href;
+            request(url);
+          }
         } catch {
           problems.push(`"${ref}" is not a valid reference.`);
         }
@@ -108,7 +123,7 @@ export async function bundleExternalRefs(doc, baseUrl, { fetchText, parse, maxDo
     }
   }
 
-  if (Object.keys(store).length) doc[EXTERNAL_KEY] = store;
+  if (Object.keys(store).length) doc[EXTERNAL_KEY] = { ...store };
   const loaded = [...documents].filter(([, entry]) => entry.ok).map(([url]) => url);
   return { documents: loaded, problems };
 }

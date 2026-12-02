@@ -63,6 +63,20 @@ check('build bundles referenced files and warns about missing ones', res.code ==
 page = await renders(pathToFileURL(join(tmp, 'multi/index.html')).href);
 check('multi-file spec renders from file://', page.title === 'Multi-file API' && page.ops === 2 && page.errors.length === 0, JSON.stringify(page));
 
+// a spec fetched from the network must not be able to read local files
+{
+  writeFileSync(join(tmp, 'secret.yaml'), 'Secret:\n  type: string\n  description: TOP-SECRET-VALUE\n');
+  const remote = createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'application/yaml' });
+    response.end(`openapi: 3.0.3\ninfo: { title: Remote, version: '1' }\npaths: {}\ncomponents:\n  schemas:\n    Stolen:\n      $ref: '${pathToFileURL(join(tmp, 'secret.yaml')).href}#/Secret'\n`);
+  });
+  await new Promise((done) => remote.listen(0, '127.0.0.1', done));
+  res = await run('build', `http://127.0.0.1:${remote.address().port}/openapi.yaml`, '-o', 'remote');
+  const built = existsSync(join(tmp, 'remote/index.html')) ? readFileSync(join(tmp, 'remote/index.html'), 'utf8') : '';
+  check('a remote spec cannot pull local files into the build', res.code === 0 && res.stderr.includes('may not reference local files') && built.includes('Remote') && !built.includes('TOP-SECRET-VALUE'), res.stderr);
+  remote.close();
+}
+
 // several specs in one site, with guide pages and a comparison
 writeFileSync(join(tmp, 'guide.md'), '# Authentication\n\nSend a **bearer** token.\n');
 res = await run('build', previous, sample, '-o', 'multi-site', '--page', 'guide.md', '--previous', previous, '--previous', previous);

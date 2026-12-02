@@ -1,3 +1,4 @@
+import { safeImage, safeLink } from './lib/url';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CopyLinkButton } from './components/CodeBlock';
 import { ConfirmHost, confirmAction } from './components/Confirm';
@@ -176,7 +177,7 @@ export default function App({ options }: { options: KaggerOptions }) {
   }, [localeKey, activeLocale]);
   const t = useT();
   const tryIt = options.tryIt !== false;
-  const customLogo = typeof options.logo === 'string' ? options.logo : (options.logo?.[theme] ?? options.logo?.light ?? options.logo?.dark);
+  const customLogo = safeImage(typeof options.logo === 'string' ? options.logo : (options.logo?.[theme] ?? options.logo?.light ?? options.logo?.dark));
   const cobrand = options.logoLayout === 'cobrand';
   const optionsRef = useRef(options);
   optionsRef.current = options;
@@ -782,7 +783,7 @@ export default function App({ options }: { options: KaggerOptions }) {
       emit,
       sendFeedback: feedback
         ? async (answer) => {
-            const payload = { ...answer, api: modelRef.current?.title ?? '', version: modelRef.current?.version ?? '', page: location.href };
+            const payload = { ...answer, api: modelRef.current?.title ?? '', version: modelRef.current?.version ?? '', page: location.origin + location.pathname + location.hash };
             emit('feedback', { operationId: answer.operationId, method: answer.method, path: answer.path, helpful: answer.helpful });
             if (typeof feedback === 'function') await feedback(payload);
             else {
@@ -792,7 +793,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           }
         : undefined,
       editLink: editUrl
-        ? (endpoint) => editUrl.replace(/\{(operationId|method|path|tag)\}/g, (_m, key: 'operationId' | 'method' | 'path' | 'tag') => encodeURIComponent(endpoint[key] ?? ''))
+        ? (endpoint) => safeLink(editUrl.replace(/\{(operationId|method|path|tag)\}/g, (_m, key: 'operationId' | 'method' | 'path' | 'tag') => encodeURIComponent(endpoint[key] ?? ''))) ?? ''
         : undefined,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -962,11 +963,14 @@ export default function App({ options }: { options: KaggerOptions }) {
               <span className="btn-label">{t('Open spec')}</span>
             </button>
           )}
-          {(options.links ?? []).map((link) => (
-            <a key={link.href} className="topbar-link" href={link.href} target="_blank" rel="noopener noreferrer">
-              {link.label}
-            </a>
-          ))}
+          {(options.links ?? []).map((link) => {
+            const href = safeLink(link.href);
+            return href ? (
+              <a key={link.href} className="topbar-link" href={href} target="_blank" rel="noopener noreferrer">
+                {link.label}
+              </a>
+            ) : null;
+          })}
           {options.languageSwitcher && (
             <Select
               variant="bare"

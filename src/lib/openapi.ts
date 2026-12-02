@@ -228,7 +228,8 @@ function dereference(doc: any): any {
     for (const raw of ref.slice(2).split('/')) {
       if (cur == null || typeof cur !== 'object') return undefined;
       const key = decodeURIComponent(raw).replace(/~1/g, '/').replace(/~0/g, '~');
-      cur = cur[key];
+      // Own properties only: a pointer must not wander into Object.prototype.
+      cur = Object.prototype.hasOwnProperty.call(cur, key) ? cur[key] : undefined;
     }
     return cur;
   };

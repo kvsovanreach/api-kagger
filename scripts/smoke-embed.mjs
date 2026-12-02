@@ -196,6 +196,17 @@ await page.waitForSelector('[data-testid="live-listtickets"]');
 const eventNames = events.map((e) => e.name);
 const requestEvent = events.find((e) => e.name === 'request');
 check('events are reported without bodies or credentials', ['spec-loaded', 'feedback', 'console-open', 'request'].every((n) => eventNames.includes(n)) && requestEvent.operationId === 'listTickets' && requestEvent.status === 200 && requestEvent.mock === true && !JSON.stringify(events).includes('pagination'), eventNames.join(','));
+// Script URLs in options never become links or images.
+await page.evaluate(() => window.instance.update({
+  persist: false,
+  logo: 'javascript:alert(1)',
+  editUrl: 'javascript:alert("{operationId}")',
+  links: [{ label: 'Bad', href: 'javascript:alert(1)' }, { label: 'Mail', href: 'mailto:api@acme.example' }],
+  spec: { openapi: '3.0.3', info: { title: 'Guarded', version: '1' }, paths: { '/a': { get: { operationId: 'a', summary: 'A', responses: { 200: { description: 'ok' } } } } } },
+}));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Guarded');
+const guarded = await page.evaluate(() => ({ links: [...document.querySelectorAll('.topbar-link')].map((a) => a.getAttribute('href')), edit: document.querySelectorAll('.edit-link').length, logo: document.querySelectorAll('.brand-logo').length, scripts: [...document.querySelectorAll('a[href^="javascript:" i], img[src^="javascript:" i]')].length }));
+check('script URLs in options are dropped', guarded.links.join() === 'mailto:api@acme.example' && guarded.edit === 0 && guarded.logo === 0 && guarded.scripts === 0, JSON.stringify(guarded));
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Plain', version: '1' }, paths: {} } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Plain');
 

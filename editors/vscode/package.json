@@ -18,6 +18,12 @@
   "icon": "icon.png",
   "main": "./extension.js",
   "activationEvents": ["onLanguage:yaml", "onLanguage:json", "onLanguage:jsonc"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In an untrusted workspace, references to remote files ($ref to a URL) are not followed."
+    }
+  },
   "contributes": {
     "commands": [
       { "command": "kagger.preview", "title": "Open Preview to the Side", "category": "Kagger", "icon": "$(open-preview)" },

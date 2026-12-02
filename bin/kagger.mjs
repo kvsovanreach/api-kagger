@@ -133,11 +133,28 @@ function parse(argv) {
 
 const isUrl = (location) => /^https?:\/\//i.test(location);
 
+const FETCH_TIMEOUT = 30_000;
+const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024;
+
+/** Reads a spec or a file it references. Remote reads are bounded in time and size. */
 async function readText(url) {
   if (url.startsWith('file:')) return readFile(fileURLToPath(url), 'utf8');
-  const res = await fetch(url);
+  let res;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT), headers: { Accept: 'application/json, application/yaml, text/yaml, */*' } });
+  } catch (err) {
+    throw new Error(err.name === 'TimeoutError' ? `no answer within ${FETCH_TIMEOUT / 1000} seconds` : (err.cause?.message ?? err.message));
+  }
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-  return res.text();
+  if (Number(res.headers.get('content-length')) > MAX_DOCUMENT_BYTES) throw new Error('the document is larger than 50 MB');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_DOCUMENT_BYTES) throw new Error('the document is larger than 50 MB');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function parseText(text) {
@@ -316,7 +333,8 @@ async function createMockHandler(specLocation, values, prefix = '') {
     if (delay) await new Promise((done) => setTimeout(done, delay));
     res.writeHead(response.status, { ...cors, ...response.headers });
     res.end(req.method === 'HEAD' ? undefined : response.body);
-    console.log(`${req.method} ${url} → ${response.status}${response.operation ? '' : ' (no matching endpoint)'}`);
+    // The path comes from the network: keep control characters out of the terminal.
+    console.log(`${req.method} ${url.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?')} → ${response.status}${response.operation ? '' : ' (no matching endpoint)'}`);
   };
 }
 
@@ -390,7 +408,8 @@ async function lint(specLocation, values) {
   // parseSpec also converts Swagger 2.0, so every format is linted the same way.
   const report = core.lintSpec(core.parseSpec(JSON.stringify(document)), undefined, config);
   // Say where in the file each finding is, so an editor or a CI annotation can point at it.
-  for (const issue of report.issues) issue.line = core.locate(text, issue.pointer)?.line;
+  const locate = core.createLocator(text);
+  for (const issue of report.issues) issue.line = locate?.(issue.pointer).line;
 
   if (values.format === 'json') console.log(JSON.stringify(report, null, 2));
   else {

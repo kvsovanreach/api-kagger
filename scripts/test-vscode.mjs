@@ -53,6 +53,7 @@ const vscode = {
   },
   workspace: {
     textDocuments: [],
+    isTrusted: true,
     getConfiguration: () => ({ get: (key) => state.settings[key] }),
     getWorkspaceFolder: () => ({ uri: fileUri(tmp) }),
     onDidOpenTextDocument: emitter(),
