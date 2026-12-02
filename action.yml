@@ -1,0 +1,65 @@
+name: Kagger
+description: Lint an OpenAPI document, list what changed between two versions, check a running server against it, or build its reference site.
+author: kvsovanreach
+branding:
+  icon: book-open
+  color: blue
+
+inputs:
+  command:
+    description: 'lint, diff, verify, build or filter.'
+    required: true
+  spec:
+    description: Path or URL of the OpenAPI document (JSON or YAML). For diff, the new version.
+    required: true
+  previous:
+    description: 'diff only: path or URL of the older version to compare with.'
+    required: false
+  server:
+    description: 'verify only: base URL of the server to call (default: the first server in the spec).'
+    required: false
+  fail-on:
+    description: 'lint only: fail the step at this level or worse (error, warning, info or never).'
+    required: false
+    default: error
+  output:
+    description: 'build only: directory to write the site to.'
+    required: false
+    default: kagger-docs
+  args:
+    description: Extra command-line options, exactly as you would type them (for example "--auth bearerAuth=TOKEN --strict").
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    # The action runs from its own checkout, so the command line is built once per job.
+    - name: Prepare Kagger
+      shell: bash
+      env:
+        KAGGER_COMMAND: ${{ inputs.command }}
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        if [ ! -f dist/node/core.mjs ]; then
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build:core
+        fi
+        if [ "$KAGGER_COMMAND" = "build" ] && [ ! -f dist/lib/kagger.js ]; then npm run build:lib; fi
+
+    # Inputs reach the script through the environment, never by being pasted into it.
+    - name: Run kagger ${{ inputs.command }}
+      shell: bash
+      env:
+        KAGGER_COMMAND: ${{ inputs.command }}
+        KAGGER_SPEC: ${{ inputs.spec }}
+        KAGGER_PREVIOUS: ${{ inputs.previous }}
+        KAGGER_SERVER: ${{ inputs.server }}
+        KAGGER_FAIL_ON: ${{ inputs.fail-on }}
+        KAGGER_OUTPUT: ${{ inputs.output }}
+        KAGGER_ARGS: ${{ inputs.args }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action.sh"

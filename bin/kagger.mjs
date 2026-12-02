@@ -46,7 +46,7 @@ Mock options
 Lint options
       --fail-on <level>  Exit with status 1 at this level or worse: error (default),
                          warning, info or never
-      --format <name>    text (default) or json
+      --format <name>    text (default), json, or github (annotations on the file in a pull request)
       --config <file>    Rules of your own (default: .kagger-lint.yaml, when present)
       --preset <name>    recommended (default), strict or minimal
 
@@ -440,7 +440,7 @@ async function loadLintConfig(core, values) {
 async function lint(specLocation, values) {
   const failOn = values['fail-on'];
   if (![...LEVELS, 'never'].includes(failOn)) throw new UsageError('--fail-on must be error, warning, info or never.');
-  if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
+  if (!['text', 'json', 'github'].includes(values.format)) throw new UsageError('--format must be text, json or github.');
   const core = await loadCore();
   const config = await loadLintConfig(core, values);
   const { document, text } = await loadDocument(specLocation);
@@ -451,7 +451,17 @@ async function lint(specLocation, values) {
   for (const issue of report.issues) issue.line = locate?.(issue.pointer).line;
 
   if (values.format === 'json') console.log(JSON.stringify(report, null, 2));
-  else {
+  else if (values.format === 'github') {
+    // Workflow commands: GitHub shows each finding on the line of the file it is about.
+    const level = { error: 'error', warning: 'warning', info: 'notice' };
+    const data = (text) => String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    const property = (text) => data(text).replace(/:/g, '%3A').replace(/,/g, '%2C');
+    for (const issue of report.issues) {
+      const where = isUrl(specLocation) ? '' : `file=${property(specLocation)},line=${issue.line ?? 1},`;
+      console.log(`::${level[issue.severity]} ${where}title=${property(`${issue.rule}: ${issue.where}`)}::${data(issue.message)}`);
+    }
+    console.log(`${basename(specLocation)}: ${core.summarize(report.counts)}`);
+  } else {
     const mark = { error: 'error  ', warning: 'warning', info: 'info   ' };
     for (const issue of report.issues) console.log(`${mark[issue.severity]}  ${issue.where}${issue.line ? `  (line ${issue.line})` : ''}\n         ${issue.message}  [${issue.rule}]`);
     console.log(`${report.issues.length ? '\n' : ''}${basename(specLocation)}: ${core.summarize(report.counts)}`);

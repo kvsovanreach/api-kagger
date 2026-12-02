@@ -159,6 +159,8 @@ writeFileSync(join(tmp, '.kagger-lint.json'), JSON.stringify({ rules: { 'error-r
 res = await run('lint', sample);
 check('lint picks up .kagger-lint.json from the working directory', res.code === 0 && !res.stdout.includes('[error-response]'));
 rmSync(join(tmp, '.kagger-lint.json'));
+res = await run('lint', 'thin.json', '--format', 'github');
+check('lint --format github prints annotations with the file and line', res.code === 1 && /^::error file=thin\.json,line=\d+,title=path-params%3A GET \/a\/\{id\}::The path has \{id\}/m.test(res.stdout) && res.stdout.includes('::warning file=thin.json'), res.stdout.slice(0, 300));
 res = await run('lint', sample, '--fail-on', 'sometimes');
 check('lint rejects a bad --fail-on', res.code === 2);
 
