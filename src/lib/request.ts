@@ -1,3 +1,4 @@
+import { digestAuthorization, parseChallenge } from './digest';
 import { exampleFromSchema } from './example';
 import type { Media, Operation, Param, Schema, SecurityScheme } from './openapi';
 
@@ -31,6 +32,10 @@ export interface BuiltRequest {
   form?: 'urlencoded' | 'multipart';
   /** Binary body: the chosen file, or a placeholder name for code samples. */
   file?: File | { placeholder: string };
+  /** Cookies to send: API keys and parameters the spec places in a cookie. */
+  cookies?: [string, string][];
+  /** Credentials for HTTP Digest. The server's challenge is answered when the request is sent. */
+  digest?: { username: string; password: string };
 }
 
 export interface LiveResponse {
@@ -177,6 +182,8 @@ export function buildRequest(
 ): BuiltRequest {
   const headers: Record<string, string> = {};
   const query: [string, string][] = [];
+  const cookies: [string, string][] = [];
+  let digest: BuiltRequest['digest'];
 
   let path = op.requestPath ?? op.path;
   for (const p of op.parameters) {
@@ -189,6 +196,9 @@ export function buildRequest(
     } else if (p.in === 'header') {
       if (value) headers[p.name] = value;
       else if (placeholders && p.required) headers[p.name] = `<${p.name}>`;
+    } else if (p.in === 'cookie') {
+      if (value) cookies.push([p.name, value]);
+      else if (placeholders && p.required) cookies.push([p.name, `<${p.name}>`]);
     }
   }
 
@@ -205,8 +215,14 @@ export function buildRequest(
     } else if (scheme.type === 'apiKey' && scheme.name) {
       if (scheme.in === 'header') headers[scheme.name] = value || '<api-key>';
       else if (scheme.in === 'query') query.push([scheme.name, value || '<api-key>']);
+      else if (scheme.in === 'cookie') cookies.push([scheme.name, value || '<api-key>']);
     } else if (scheme.type === 'http' && scheme.scheme === 'basic') {
       headers.Authorization = `Basic ${value ? btoa(value) : '<credentials>'}`;
+    } else if (scheme.type === 'http' && scheme.scheme === 'digest') {
+      // Digest answers a challenge from the server, so the header is computed when the request is sent.
+      const colon = value.indexOf(':');
+      if (value) digest = { username: colon < 0 ? value : value.slice(0, colon), password: colon < 0 ? '' : value.slice(colon + 1) };
+      else headers.Authorization = 'Digest username="<username>", realm="<realm>", nonce="<nonce>", uri="<path>", response="<response>"';
     } else {
       headers.Authorization = `Bearer ${value || '<token>'}`;
     }
@@ -215,11 +231,15 @@ export function buildRequest(
   const search = query
     .map(([k, v]) => `${encodeURIComponent(k)}=${/^<.*>$/.test(v) ? v : encodeURIComponent(v)}`)
     .join('&');
+  // A code sample can simply set the header; a browser cannot, so real requests carry the cookies separately.
+  if (cookies.length && placeholders) headers.Cookie = cookies.map(([name, value]) => `${name}=${value}`).join('; ');
   const request: BuiltRequest = {
     method: op.method.toUpperCase(),
     url: `${serverUrl}${path}${search ? `?${search}` : ''}`,
     headers,
   };
+  if (cookies.length && !placeholders) request.cookies = cookies;
+  if (digest) request.digest = digest;
 
   const contentType = values.contentType;
   if (op.method === 'get' || op.method === 'head' || !contentType) return request;
@@ -318,11 +338,37 @@ export async function sendRequest(req: BuiltRequest, hooks: SendHooks = {}): Pro
     body = req.file;
   }
 
+  // Cookies: a program sets the header; a page has to hand them to the browser, which only
+  // accepts cookies for the page's own site. For an API elsewhere, the cookies the browser
+  // already holds for it are sent along.
+  let credentials: RequestCredentials | undefined;
+  if (req.cookies?.length) {
+    if (typeof document === 'undefined') {
+      headers.Cookie = req.cookies.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('; ');
+    } else {
+      credentials = 'include';
+      if (new URL(req.url, location.href).hostname === location.hostname) {
+        for (const [name, value] of req.cookies) document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
+      }
+    }
+  }
+
   const started = performance.now();
   let res: Response;
   try {
-    res = await fetch(req.url, { method: req.method, headers, body, signal: hooks.signal });
+    res = await fetch(req.url, { method: req.method, headers, body, signal: hooks.signal, credentials });
+    if (req.digest && res.status === 401) {
+      const challenge = parseChallenge(res.headers.get('www-authenticate'));
+      // Without the challenge there is nothing to answer; the 401 is shown as it is.
+      if (challenge) {
+        const target = new URL(req.url, typeof location === 'undefined' ? undefined : location.href);
+        headers.Authorization = await digestAuthorization(challenge, { method: req.method, uri: target.pathname + target.search }, req.digest);
+        await res.body?.cancel().catch(() => undefined);
+        res = await fetch(req.url, { method: req.method, headers, body, signal: hooks.signal, credentials });
+      }
+    }
   } catch (err) {
+    if ((err as Error).message.includes('Digest')) throw err;
     if ((err as Error).name === 'AbortError') throw new Error('The request was stopped before a response arrived.');
     throw new Error(
       'The request never got a response. The server may be unreachable, or it may not allow cross-origin requests (CORS) from this page.',

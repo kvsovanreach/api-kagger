@@ -55,10 +55,16 @@ function describeScheme(s: SecurityScheme): { label: string; hint: string; place
     return { label: 'AWS Signature V4', hint: 'Each request is signed with these keys just before it is sent.', placeholder: 'accessKeyId:secretAccessKey[:sessionToken]' };
   }
   if (s.type === 'apiKey') {
+    if (s.in === 'cookie') {
+      return { label: 'API key (cookie)', hint: `Sent as the ${s.name} cookie. A browser only lets a page set cookies for its own site: for an API on another site, the cookie your browser already holds for it is sent instead.`, placeholder: 'Your API key' };
+    }
     return { label: 'API key', hint: `Sent as the ${s.name} ${s.in === 'query' ? 'query parameter' : s.in ?? 'header'}.`, placeholder: 'Your API key' };
   }
   if (s.type === 'http' && s.scheme === 'basic') {
     return { label: 'Basic auth', hint: 'Sent as a Basic Authorization header.', placeholder: 'username:password' };
+  }
+  if (s.type === 'http' && s.scheme === 'digest') {
+    return { label: 'Digest auth', hint: 'Answers the server\'s challenge; the password itself is never sent. A server on another site must expose the WWW-Authenticate header.', placeholder: 'username:password' };
   }
   const kind = s.type === 'oauth2' ? 'OAuth 2 access token' : s.type === 'openIdConnect' ? 'OpenID Connect token' : 'Bearer token';
   return { label: kind, hint: 'Sent as a Bearer Authorization header.', placeholder: 'Token' };
