@@ -335,7 +335,7 @@ const startServer = (args) =>
   else {
     const html = await (await fetch(url)).text();
     const r = await fetch(`${url}_mock/campsites`);
-    check('serve --mock serves docs and a mock, with the console pointed at it', html.includes('"defaultServer":"/_mock"') && r.status === 200 && Array.isArray((await r.json()).data));
+    check('serve --mock serves docs and a mock, with the console pointed at it', html.includes('&quot;defaultServer&quot;:&quot;/_mock&quot;') && !html.includes('Kagger.mount') && r.status === 200 && Array.isArray((await r.json()).data));
   }
   proc.kill();
 }
@@ -357,7 +357,7 @@ else {
   page = await renders(url);
   check('serve renders the docs', page.title === 'Trailhead API' && page.errors.length === 0);
   const html = await (await fetch(url)).text();
-  check('serve applies --accent', html.includes('"accentColor":"#e11d48"'));
+  check('serve applies --accent', html.includes('&quot;accentColor&quot;:&quot;#e11d48&quot;'));
 }
 child.kill();
 
