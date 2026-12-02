@@ -273,6 +273,17 @@ Kagger.mount('#docs', {
 - `accentColor` recolours buttons, links, the active navigation marker and focus rings. Hover and
   tint shades are derived from it, so pick a colour with enough contrast against the page.
 
+### Other schemes
+
+- **HTTP Digest.** Enter `username:password`. The console answers the server's challenge and sends
+  the request again; the password itself never travels. A server on another origin must list
+  `WWW-Authenticate` in `Access-Control-Expose-Headers`, or the browser hides the challenge.
+- **API keys in a cookie** (and `in: cookie` parameters). When the API is on the same site as the
+  docs, the cookie is set and sent. A browser does not let a page set cookies for another site, so
+  there the cookie the browser already holds for the API is sent instead, which needs the API to
+  allow credentialed cross-origin requests.
+- **AWS Signature V4**: see [Request signing](#request-signing).
+
 ### OAuth 2
 
 For `oauth2` security schemes the Authorize dialog can fetch a token itself. Authorization code
@@ -474,6 +485,22 @@ skipped  POST /reservations
   the first problem; `--format json` prints the full report.
 
 The exit status is 1 when something drifted or could not be reached, so it can gate a deploy.
+
+#### Signing in from the command line
+
+`kagger verify` and `kagger run` take a ready-made credential with `--auth scheme=value`, or sign
+in themselves for an OAuth 2 or OpenID Connect scheme:
+
+```sh
+# as the client itself (client credentials); the secret can also come from KAGGER_CLIENT_SECRET
+kagger verify openapi.yaml --oauth keycloak --client-id ci-robot --client-secret "$SECRET"
+
+# as a person, without a browser on this machine: prints a code to approve elsewhere (device flow)
+kagger run openapi.yaml requests.json --oauth keycloak --client-id cli
+```
+
+`--scope` (repeatable) asks for scopes. HTTP Digest (`--auth digestAuth=user:password`) and cookie
+keys work here too.
 
 ### Linting
 

@@ -236,6 +236,48 @@ const startServer = (args) =>
   check('verify reports a server that cannot be reached', res.code === 1 && res.stdout.includes('ERROR    GET /campsites') && res.stdout.includes('1 could not be reached'), res.stdout);
 }
 
+// verify --oauth: sign in as the client, or with a device code, before calling the API
+{
+  let polls = 0;
+  const idp = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk) => (body += chunk));
+    request.on('end', () => {
+      const form = new URLSearchParams(body);
+      const json = (status, value) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
+      if (request.url === '/token' && form.get('grant_type') === 'client_credentials') {
+        const basic = Buffer.from((request.headers.authorization ?? '').replace('Basic ', ''), 'base64').toString();
+        return basic === 'robot:s3cret' && form.get('scope') === 'read' ? json(200, { access_token: 'machine-token', token_type: 'Bearer' }) : json(401, { error: 'invalid_client' });
+      }
+      if (request.url === '/device') return json(200, { device_code: 'dev-1', user_code: 'WDJB-MJHT', verification_uri: `http://127.0.0.1:${idp.address().port}/activate`, interval: 1, expires_in: 60 });
+      if (request.url === '/token' && form.get('device_code') === 'dev-1') return ++polls < 2 ? json(400, { error: 'authorization_pending' }) : json(200, { access_token: 'device-token' });
+      if (request.url === '/things') return ['Bearer machine-token', 'Bearer device-token'].includes(request.headers.authorization) ? json(200, { ok: true }) : json(401, { error: 'no' });
+      json(404, {});
+    });
+  });
+  await new Promise((done) => idp.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${idp.address().port}`;
+  writeFileSync(join(tmp, 'oauth.json'), JSON.stringify({
+    openapi: '3.0.3', info: { title: 'Guarded', version: '1' }, servers: [{ url: origin }], security: [{ sso: [] }],
+    paths: { '/things': { get: { operationId: 'things', responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object' } } } }, 401: { description: 'no', content: { 'application/json': { schema: { type: 'object' } } } } } } } },
+    components: { securitySchemes: { sso: { type: 'oauth2', flows: { clientCredentials: { tokenUrl: `${origin}/token`, scopes: { read: 'Read' } }, 'x-kagger-ignored': {} } }, key: { type: 'apiKey', in: 'header', name: 'X-Key' } } },
+  }));
+  res = await run('verify', 'oauth.json', '--oauth', 'sso', '--client-id', 'robot', '--client-secret', 's3cret', '--scope', 'read', '--strict');
+  check('verify --oauth signs in with client credentials', res.code === 0 && res.stdout.includes('ok       GET /things  → 200'), res.stdout + res.stderr);
+  res = await run('verify', 'oauth.json', '--oauth', 'sso', '--client-id', 'robot', '--client-secret', 'wrong');
+  check('a refused sign-in is explained', res.code === 2 && res.stderr.includes('Could not sign in for "sso"') && res.stderr.includes('invalid_client'), res.stderr);
+  res = await run('verify', 'oauth.json', '--oauth', 'key', '--client-id', 'robot', '--client-secret', 'x');
+  check('--oauth rejects a scheme that is not OAuth', res.code === 2 && res.stderr.includes('not an OAuth 2 or OpenID Connect scheme'), res.stderr);
+  res = await run('verify', 'oauth.json', '--oauth', 'sso', '--client-id', 'robot');
+  check('without a secret, the missing device flow is explained', res.code === 2 && res.stderr.includes('does not offer the device flow'), res.stderr);
+  const withDevice = JSON.parse(readFileSync(join(tmp, 'oauth.json'), 'utf8'));
+  withDevice.components.securitySchemes.sso.flows.deviceAuthorization = { deviceAuthorizationUrl: `${origin}/device`, tokenUrl: `${origin}/token`, scopes: {} };
+  writeFileSync(join(tmp, 'oauth-device.json'), JSON.stringify(withDevice));
+  res = await run('verify', 'oauth-device.json', '--oauth', 'sso', '--client-id', 'cli', '--strict');
+  check('verify --oauth without a secret uses the device flow', res.code === 0 && res.stderr.includes('enter the code WDJB-MJHT') && res.stdout.includes('ok       GET /things  → 200') && polls === 2, res.stdout + res.stderr);
+  idp.close();
+}
+
 // mock
 {
   const { proc, url, log } = await startServer(['mock', sample, '--port', '0']);

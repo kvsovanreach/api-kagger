@@ -47,6 +47,9 @@ Lint options
 Verify options
       --server <url>     The server to call (default: the spec's first server)
       --auth <key=value> A credential for a security scheme (repeatable)
+      --oauth <scheme>   Sign in for an OAuth 2 or OpenID Connect scheme first; with
+      --client-id <id>   --client-secret (or KAGGER_CLIENT_SECRET) as the client itself,
+      --scope <name>     otherwise with a device code to approve in a browser
       --param <name=value>  A value for a parameter the spec gives no example for (repeatable)
       --operation <id>   Only this endpoint: an operationId or "GET /path" (repeatable)
       --unsafe           Also call endpoints that change data (POST, PUT, PATCH, DELETE)
@@ -58,6 +61,7 @@ Verify options
 Run options (the collection is a file exported from the page's Requests dialog)
       --server <url>     Base URL to send the requests to (default: the spec's first server)
       --auth <key=value> A credential for a security scheme, e.g. bearerAuth=TOKEN (repeatable)
+      --oauth, --client-id, --client-secret, --scope   Sign in first; see Verify options
       --var <name=value> A starting variable for {{name}} (repeatable)
       --bail             Stop at the first failing request
       --format <name>    text (default) or json
@@ -114,6 +118,10 @@ function parse(argv) {
         var: { type: 'string', multiple: true },
         bail: { type: 'boolean', default: false },
         param: { type: 'string', multiple: true },
+        oauth: { type: 'string' },
+        'client-id': { type: 'string' },
+        'client-secret': { type: 'string' },
+        scope: { type: 'string', multiple: true },
         operation: { type: 'string', multiple: true },
         unsafe: { type: 'boolean', default: false },
         strict: { type: 'boolean', default: false },
@@ -446,6 +454,30 @@ const pairs = (list, flag) =>
     }),
   );
 
+/**
+ * The credentials for run and verify: --auth pairs, plus a token fetched for --oauth <scheme>.
+ * With a client secret the client signs in as itself; without one, the device flow prints a
+ * code to approve in a browser.
+ */
+async function credentials(core, model, values) {
+  const auth = pairs(values.auth, '--auth');
+  if (!values.oauth) return auth;
+  const clientId = values['client-id'] ?? process.env.KAGGER_CLIENT_ID;
+  const clientSecret = values['client-secret'] ?? process.env.KAGGER_CLIENT_SECRET;
+  if (!clientId) throw new UsageError('--oauth needs --client-id (or KAGGER_CLIENT_ID).');
+  try {
+    auth[values.oauth] = await core.oauthTokenFor(model, values.oauth, {
+      clientId,
+      clientSecret,
+      scopes: values.scope,
+      onDevicePrompt: (prompt) => console.error(`To sign in, open ${prompt.verificationUriComplete ?? prompt.verificationUri} and enter the code ${prompt.userCode}\nWaiting for approval…`),
+    });
+  } catch (err) {
+    throw new UsageError(`Could not sign in for "${values.oauth}": ${err.message}`);
+  }
+  return auth;
+}
+
 async function runSaved(specLocation, collectionLocation, values) {
   if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
   const core = await loadCore();
@@ -470,7 +502,7 @@ async function runSaved(specLocation, collectionLocation, values) {
   const report = await core.runCollection(imported.added, {
     model,
     serverUrl,
-    auth: pairs(values.auth, '--auth'),
+    auth: await credentials(core, model, values),
     variables: pairs(values.var, '--var'),
     bail: values.bail,
     onStep: (step) => {
@@ -499,7 +531,7 @@ async function verify(specLocation, values) {
   const report = await core.verifyServer({
     model,
     serverUrl,
-    auth: pairs(values.auth, '--auth'),
+    auth: await credentials(core, model, values),
     params: pairs(values.param, '--param'),
     only: values.operation,
     unsafe: values.unsafe,
