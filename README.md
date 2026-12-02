@@ -556,6 +556,10 @@ the mock, so "Try it" works for an API that is not built yet.
 
 Each adapter serves the page together with its script and stylesheet, so there is nothing to copy.
 
+The Node adapters compress the bundle (Brotli or gzip, about 140 kB instead of 470 kB for the
+script) and answer repeat visits with `304 Not Modified`. The other adapters serve the files as
+they are, so turn on your framework's response compression in front of them.
+
 ### Express, Connect and plain Node
 
 ```js
@@ -666,6 +670,37 @@ code --install-extension kagger-vscode-0.1.0.vsix
 
 Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The
 extension is not on the Marketplace yet. See [its README](editors/vscode/README.md) for the settings.
+
+## Security
+
+Kagger renders documents you may not have written, so it treats the spec, and whatever an identity
+provider answers, as untrusted:
+
+- **No HTML from the spec.** Descriptions are Markdown rendered to elements, never injected as
+  HTML. Links in them must be `http(s)`.
+- **No script URLs.** Authorization, token and device-verification addresses, the `logo`, `links`
+  and `editUrl` options are only used when they are web addresses (`mailto:` is allowed for links,
+  image data for logos). A `javascript:` address is dropped.
+- **Credentials stay in the tab.** What you enter under Authorize is kept in `sessionStorage`, per
+  spec and per server, and is only sent to the server it was entered for. Usage events and
+  feedback never contain it. (Console inputs and response history are a separate matter; see
+  [What is kept in the browser](#what-is-kept-in-the-browser).)
+- **OAuth.** The authorization-code flow uses PKCE and a random `state`; the result is only accepted
+  from a window on the page's own origin.
+- **Files a spec references.** A spec loaded from the network may reference other web addresses but
+  not local files, so `kagger build https://…` cannot be made to copy files from your machine into
+  the output. Only `http(s)` and `file` references are followed, and remote reads are limited to
+  30 seconds and 50 MB.
+- **Servers.** `kagger serve` and `kagger mock` listen on `127.0.0.1` only. The adapters answer
+  `GET` and `HEAD`, send `X-Content-Type-Options: nosniff`, and escape every option written into
+  the page.
+
+Two things remain yours to decide. The console sends requests from the visitor's browser to the
+servers the spec lists, so only publish specs whose servers you mean people to call. And
+`allowOpenSpec` (on in the standalone app, as is `?spec=`) lets a visitor load any spec under your
+origin's name; leave it off where that would be misleading.
+
+To report a vulnerability, open a private security advisory on the GitHub repository.
 
 ## Supported specs
 
