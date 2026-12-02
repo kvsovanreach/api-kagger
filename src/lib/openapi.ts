@@ -556,15 +556,16 @@ export async function loadDocument(
   return { model: buildModel(doc, baseUrl), doc };
 }
 
-export async function fetchSpec(url: string): Promise<string> {
+export async function fetchSpec(url: string, headers?: Record<string, string>): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(url);
+    res = await fetch(url, headers ? { headers } : undefined);
   } catch {
     throw new Error(
       `Could not reach ${url}. The server may be down, or it may not allow cross-origin requests (CORS) from this page.`,
     );
   }
+  if (res.status === 401 || res.status === 403) throw new Error(`You are not allowed to load ${url} (${res.status}). Sign in, or ask for access.`);
   if (!res.ok) throw new Error(`Loading ${url} failed with ${res.status} ${res.statusText}.`);
   return res.text();
 }

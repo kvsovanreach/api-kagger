@@ -245,7 +245,9 @@ function sampleApiMock() {
           oauthRefresh.add(refresh);
           // A client called "short-lived" gets tokens that expire at once, to try automatic renewal.
           const lifetime = clientId === 'short-lived' ? 1 : 3600;
-          return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: lifetime, refresh_token: refresh, scope: form.get('scope') ?? '' });
+          // An unsigned ID token, enough for the page to greet the visitor and read their roles.
+          const claims = Buffer.from(JSON.stringify({ sub: 'u_1', preferred_username: 'ada', realm_access: { roles: ['support'] } })).toString('base64url');
+          return send(res, 200, { access_token: `oauth_${randomBytes(6).toString('hex')}`, token_type: 'Bearer', expires_in: lifetime, refresh_token: refresh, scope: form.get('scope') ?? '', id_token: `e30.${claims}.` });
         }
 
         // A tiny GraphQL endpoint: it answers introspection with a fixed schema, and any other query with data.

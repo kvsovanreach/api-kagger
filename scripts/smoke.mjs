@@ -501,6 +501,47 @@ if (isChrome) {
   check('the reference exports to PDF', pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 50_000, `${Math.round(pdf.length / 1024)} kB`);
 }
 
+// Signing in to the docs: a gate, the visitor's roles, and their token on the spec request.
+{
+  const specRequests = [];
+  await page.route('**/roles-spec.json', (route) => {
+    specRequests.push(route.request().headers().authorization ?? null);
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      openapi: '3.0.3', info: { title: 'Members only', version: '1' }, servers: [{ url: '/mock/v1' }], security: [{ sso: [] }],
+      paths: {
+        '/guests/me': { get: { operationId: 'me', summary: 'Me', responses: { 200: { description: 'ok' }, 401: { description: 'no' } } } },
+        '/refunds': { post: { operationId: 'refund', summary: 'Refund', 'x-kagger-roles': ['support'], responses: { 200: { description: 'ok' } } } },
+        '/purge': { delete: { operationId: 'purge', summary: 'Purge', 'x-kagger-roles': ['admin'], responses: { 200: { description: 'ok' } } } },
+      },
+      components: { securitySchemes: { sso: { type: 'http', scheme: 'bearer' } } },
+    }) });
+  });
+  const issuer = encodeURIComponent(`${new URL(base).origin}/mock/v1`);
+  await page.goto(`${base}?spec=/roles-spec.json&login=${issuer}&client=docs&loginRequired=1&loginScheme=sso`);
+  await page.waitForSelector('[data-testid="sign-in-gate"]');
+  check('a required sign-in shows a gate and loads nothing', specRequests.length === 0 && (await page.locator('.intro h1').count()) === 0);
+  await page.click('[data-testid="sign-in"]');
+  await page.waitForSelector('.intro h1');
+  check('after signing in, the spec is fetched with the visitor\'s token', specRequests.length === 1 && /^Bearer oauth_/.test(specRequests[0] ?? ''), JSON.stringify(specRequests));
+  check('the top bar says who is signed in', (await page.textContent('[data-testid="session"] .session-name')) === 'ada');
+  check('the visitor\'s roles decide which endpoints are shown', (await page.locator('.op-title').allTextContents()).map((t) => t.trim()).join(',') === 'Me,Refund');
+  await page.click('[data-testid="try-me"]');
+  await page.click('[data-testid="send-me"]');
+  await page.waitForSelector('[data-testid="live-me"]');
+  check('the sign-in token is used by the console', (await page.textContent('[data-testid="live-me"] .status')).startsWith('200'), await page.textContent('[data-testid="live-me"] .status'));
+  await page.reload();
+  await page.waitForSelector('.intro h1');
+  check('the session survives a reload in the same tab', (await page.locator('[data-testid="session"]').count()) === 1 && specRequests.length === 2 && Boolean(specRequests[1]));
+  await page.click('[data-testid="sign-out"]');
+  await page.waitForSelector('[data-testid="sign-in-gate"]');
+  check('signing out returns to the gate', (await page.locator('.intro h1').count()) === 0);
+  // Optional sign-in: the page works without it, and the token never goes to another origin.
+  await page.goto(`${base}?spec=/roles-spec.json&login=${issuer}&client=docs`);
+  await page.waitForSelector('.intro h1');
+  check('an optional sign-in shows the public endpoints and a button', (await page.locator('.op-title').allTextContents()).map((t) => t.trim()).join(',') === 'Me' && (await page.locator('[data-testid="sign-in"]').count()) === 1 && specRequests.at(-1) === null);
+  await page.unroute('**/roles-spec.json');
+}
+
 // Khmer interface.
 check('the English page does not fetch the Khmer glyphs', (await page.locator('[data-kagger-khmer]').count()) === 0);
 await page.goto(`${base}?lang=km`);

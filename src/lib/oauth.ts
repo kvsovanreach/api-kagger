@@ -39,6 +39,8 @@ export interface OAuthToken {
   expiresIn?: number;
   /** Lets the token be renewed without signing in again, when the provider issues one. */
   refreshToken?: string;
+  /** OpenID Connect: who signed in, when the `openid` scope was granted. */
+  idToken?: string;
 }
 
 /** What is kept after a sign-in so the access token can be renewed without asking again. */
@@ -189,6 +191,7 @@ async function requestToken(tokenAddress: string, form: Record<string, string>, 
     tokenType: typeof data.token_type === 'string' ? data.token_type : 'Bearer',
     expiresIn: Number.isFinite(expires) && expires > 0 ? expires : undefined,
     refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : undefined,
+    idToken: typeof data.id_token === 'string' ? data.id_token : undefined,
   };
 }
 

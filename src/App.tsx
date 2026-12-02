@@ -1,3 +1,4 @@
+import { freshSession, loadSession, maySendTokenTo, saveSession, signIn, type Session } from './lib/login';
 import { ensureKhmerFont, hasKhmer } from './lib/khmerFont';
 import { safeImage, safeLink } from './lib/url';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -44,6 +45,8 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 type LoadState =
   | { status: 'loading' }
+  /** The docs ask for a sign-in before anything is loaded. */
+  | { status: 'signin' }
   | { status: 'error'; message: string }
   | { status: 'ready'; model: ApiModel; report: LintReport | null };
 
@@ -190,6 +193,15 @@ export default function App({ options }: { options: KaggerOptions }) {
   const accent =
     typeof options.accentColor === 'string' ? options.accentColor : options.accentColor?.[theme];
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // Signing in to the docs themselves (the `login` option).
+  const login = options.login;
+  const [session, setSession] = useState<Session | null>(() => (login ? loadSession(login) : null));
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [signInState, setSignInState] = useState<{ busy: boolean; error?: string }>({ busy: false });
+  // Who is signed in, not which token they hold: a renewed token must not reload the page.
+  const sessionKey = session ? `${session.name}|${session.roles.join(',')}` : '';
+  const gated = Boolean(login?.required && !session);
   const [serverIndex, setServerIndex] = useState(0);
   const [authByEnv, setAuthByEnv] = useState<AuthByEnvironment>({});
   const [customEnvs, setCustomEnvs] = useState<CustomEnvironment[]>([]);
@@ -271,18 +283,34 @@ export default function App({ options }: { options: KaggerOptions }) {
   // Load and parse the spec whenever the source changes.
   useEffect(() => {
     let cancelled = false;
+    if (gated) {
+      setState({ status: 'signin' });
+      return;
+    }
     setState({ status: 'loading' });
     (async () => {
       try {
+        // A signed-in visitor's token goes with the request, so the server can decide what to send back.
+        let headers: Record<string, string> | undefined;
+        const signedIn = sessionRef.current;
+        if (login && signedIn && source.kind === 'url' && maySendTokenTo(source.url, login)) {
+          const fresh = await freshSession(login, signedIn);
+          if (cancelled) return;
+          if (fresh !== signedIn) {
+            if (!fresh) saveSession(login, null);
+            setSession(fresh);
+          }
+          if (fresh) headers = { Authorization: `Bearer ${fresh.accessToken}` };
+        }
         if (source.kind !== 'text' && !source.url) {
           throw new Error('No spec was provided. Pass a `url` or a `spec` to Kagger.mount().');
         }
-        const text = source.kind === 'graphql' ? await introspect(source.url) : source.kind === 'url' ? await fetchSpec(source.url) : source.text;
+        const text = source.kind === 'graphql' ? await introspect(source.url) : source.kind === 'url' ? await fetchSpec(source.url, headers) : source.text;
         const base = source.kind !== 'text' ? new URL(source.url, location.href).href : location.href;
         const loaded = await loadDocument(text, base);
         if (hasKhmer(text)) ensureKhmerFont(optionsRef.current.khmerFontUrl);
         const doc = loaded.doc;
-        const model = restrictModel(loaded.model, { roles: optionsRef.current.roles, showInternal: optionsRef.current.showInternal });
+        const model = restrictModel(loaded.model, { roles: [...(optionsRef.current.roles ?? []), ...(sessionRef.current?.roles ?? [])], showInternal: optionsRef.current.showInternal });
         const lint = optionsRef.current.lint;
         const report = lint ? lintSpec(doc, model, typeof lint === 'object' ? lint : undefined) : null;
         if (cancelled) return;
@@ -308,7 +336,8 @@ export default function App({ options }: { options: KaggerOptions }) {
     return () => {
       cancelled = true;
     };
-  }, [source]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, sessionKey, gated]);
 
   const model = state.status === 'ready' ? state.model : null;
 
@@ -697,6 +726,35 @@ export default function App({ options }: { options: KaggerOptions }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const startSignIn = async () => {
+    if (!login) return;
+    setSignInState({ busy: true });
+    try {
+      setSession(await signIn(login));
+      setSignInState({ busy: false });
+      hostRef.current?.emit('sign-in', {});
+    } catch (err) {
+      setSignInState({ busy: false, error: (err as Error).message });
+    }
+  };
+  const signOut = () => {
+    if (!login) return;
+    saveSession(login, null);
+    setSession(null);
+    // The console must not keep sending a token the visitor has given up.
+    if (login.scheme && envIdRef.current) keepToken(login.scheme, '');
+    hostRef.current?.emit('sign-out', {});
+  };
+  // The visitor's token doubles as the credential for one of the spec's schemes, when asked.
+  const signedInToken = session?.accessToken;
+  useEffect(() => {
+    if (!login?.scheme || !session || !model?.securitySchemes.some((s) => s.key === login.scheme) || !env) return;
+    if (authRef.current[login.scheme] === session.accessToken) return;
+    keepToken(login.scheme, session.accessToken);
+    storeGrant(login.scheme, { refreshToken: session.refreshToken, tokenUrl: session.tokenUrl, clientId: login.clientId, clientSecret: '', expiresAt: session.expiresAt });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedInToken, model, env?.id]);
+
   /** The current credentials, after renewing any OAuth token that has expired (or is about to). */
   const freshAuth = useCallback(async (): Promise<AuthValues> => {
     const id = envIdRef.current;
@@ -993,6 +1051,21 @@ export default function App({ options }: { options: KaggerOptions }) {
               </a>
             ) : null;
           })}
+          {login &&
+            (session ? (
+              <span className="session" data-testid="session">
+                <span className="session-name">{session.name || t('Signed in')}</span>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={signOut} data-testid="sign-out">
+                  {t('Sign out')}
+                </button>
+              </span>
+            ) : (
+              !gated && (
+                <button type="button" className="btn btn-outline" onClick={startSignIn} disabled={signInState.busy} data-testid="sign-in">
+                  {signInState.busy ? t('Waiting…') : t('Sign in')}
+                </button>
+              )
+            ))}
           {options.languageSwitcher && (
             <Select
               variant="bare"
@@ -1025,6 +1098,23 @@ export default function App({ options }: { options: KaggerOptions }) {
       <SchemaLinks.Provider value={schemaLinks}>
       <main className={`main ${model ? '' : 'main-center'}`} id="kagger-main" tabIndex={-1}>
         {state.status === 'loading' && <p className="state">{t('Loading spec…')}</p>}
+
+        {state.status === 'signin' && (
+          <div className="state state-error" data-testid="sign-in-gate">
+            <h1>{t('Sign in to read this reference')}</h1>
+            <p>{t('These docs are for people with an account. You will be taken to the sign-in page and brought back here.')}</p>
+            <div className="state-actions">
+              <button type="button" className="btn btn-primary" onClick={startSignIn} disabled={signInState.busy} data-testid="sign-in">
+                {signInState.busy ? t('Waiting…') : t('Sign in')}
+              </button>
+            </div>
+            {signInState.error && (
+              <p className="form-error" role="alert">
+                {signInState.error}
+              </p>
+            )}
+          </div>
+        )}
 
         {state.status === 'error' && (
           <div className="state state-error" role="alert">

@@ -3029,6 +3029,27 @@ html.kagger-page body {
   font-size: 13.5px;
 }
 
+/* Who is signed in to the docs, in the top bar. */
+.session {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.session-name {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .session-name {
+    display: none;
+  }
+}
+
 /* Compact density: the same layout with less air, for long references. */
 .kagger.density-compact {
   font-size: 14px;

@@ -59,6 +59,8 @@ _OPTION_NAMES = {
     "pages": "pages",
     "previous": "previous",
     "lint": "lint",
+    "login": "login",
+    "khmer_font_url": "khmerFontUrl",
 }
 
 

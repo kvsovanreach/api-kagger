@@ -203,6 +203,7 @@ behind it, so the console works straight away.
 | `previous`      | `string \| object`            |          | The previous version of the spec (URL or document), to show what changed. |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
+| `login`         | `{ issuer, clientId, … }`     |          | Let visitors sign in to the docs; see [Signing in to the docs](#signing-in-to-the-docs). |
 | `khmerFontUrl`  | `string \| false`             |          | Where `kagger-khmer.css` is fetched from when Khmer text appears. Default: beside `kagger.css`. `false` never fetches it. |
 | `feedback`      | `string \| function`          |          | Ask "Was this helpful?" on each endpoint; a URL to POST to, or a handler. |
 | `editUrl`       | `string`                      |          | Template for an "Edit this endpoint" link: `{operationId}`, `{method}`, `{path}`, `{tag}`. |
@@ -393,6 +394,7 @@ whatever analytics you use.
 | `request`      | `operationId`, `method`, `path`, `status`, `ms`, `mock` |
 | `auth-saved`   | `schemes` (their names only)                            |
 | `feedback`     | `operationId`, `method`, `path`, `helpful`              |
+| `sign-in`, `sign-out` | (nothing)                                        |
 
 Details never contain credentials, request bodies, response bodies or feedback comments.
 
@@ -424,6 +426,48 @@ kagger build openapi.yaml --roles partner -o partner-docs   # a static site for 
 
 With an `audience`, the document is served with `Cache-Control: private, no-store`, so a shared
 cache cannot hand one visitor another's version.
+
+### Signing in to the docs
+
+With `login`, visitors sign in through your OpenID Connect provider (Keycloak, Auth0, Entra ID,
+Okta…) before or while reading:
+
+```js
+Kagger.mount('#docs', {
+  url: '/docs/openapi.json',
+  login: {
+    issuer: 'https://keycloak.example.com/realms/acme',
+    clientId: 'api-docs',      // a public client; authorization code with PKCE
+    required: true,            // show only a sign-in prompt until they have signed in
+    scheme: 'keycloak',        // also use their token for this security scheme in the console
+  },
+});
+```
+
+Signing in does three things:
+
+1. **Roles.** The visitor's roles are read from the token (Keycloak's `realm_access.roles` and
+   `resource_access.<clientId>.roles`, or `roles` and `groups`; `rolesClaim` names another place)
+   and added to `roles`, so endpoints marked `x-kagger-roles` appear for the people meant to see them.
+2. **The spec request carries the token**, as `Authorization: Bearer …`, when the spec comes from
+   the page's own origin or one listed in `sendTokenTo`. It is never sent anywhere else.
+3. **The console is ready**, when `scheme` names one of the spec's security schemes.
+
+The session lasts for the browser tab and is renewed with the provider's refresh token.
+
+A page cannot keep anything from the person using it, so on its own this is a convenience, not
+protection. To protect a spec, have the server check the token and filter what it returns:
+
+```js
+app.use('/docs', requireValidToken, kagger({
+  spec: document,
+  audience: (req) => ({ roles: req.user?.roles ?? [] }),   // see "Hiding endpoints"
+}));
+```
+
+`requireValidToken` is your own middleware: Kagger does not verify tokens on the server. The
+standalone app takes the same settings from its address: `?login=<issuer>&client=<clientId>`,
+with `&loginRequired=1` and `&loginScheme=<scheme>`.
 
 ### Request signing
 

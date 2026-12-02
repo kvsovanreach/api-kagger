@@ -27,5 +27,10 @@ mount('#root', {
   previous: params.get('previous') || undefined,
   lint: true,
   sampleUrl,
+  // ?login=<issuer>&client=<clientId> lets visitors sign in through an OpenID Connect provider;
+  // &loginRequired=1 asks for it before anything is shown, &loginScheme=<key> reuses the token in the console.
+  login: params.get('login') && params.get('client')
+    ? { issuer: params.get('login')!, clientId: params.get('client')!, required: params.get('loginRequired') === '1', scheme: params.get('loginScheme') || undefined }
+    : undefined,
   khmerFontUrl,
 });

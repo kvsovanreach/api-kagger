@@ -1,3 +1,4 @@
+import type { LoginOptions } from './login';
 import type { LintConfig } from './lint';
 /** Options accepted by `Kagger.mount()`. */
 export interface KaggerOptions {
@@ -164,6 +165,12 @@ export interface KaggerOptions {
     /** Scopes ticked by default. When omitted, every scope the flow offers is ticked. */
     scopes?: string[];
   };
+  /**
+   * Let visitors sign in to the docs through an OpenID Connect provider. Their roles decide
+   * which endpoints are shown, and their token is sent when the spec is fetched from the page's
+   * own origin, so the server can filter it. See "Signing in to the docs" in the README.
+   */
+  login?: LoginOptions;
   /**
    * Where the Khmer half of the typeface (kagger-khmer.css) is loaded from when a page shows
    * Khmer text. By default it is looked for beside kagger.css. `false` never loads it.
