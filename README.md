@@ -61,6 +61,8 @@ and one line to add it to your backend.
 
 <br />
 
+Coming from Swagger UI? See [Moving from Swagger UI to Kagger](docs/migrating-from-swagger-ui.md).
+
 ## Why Kagger
 
 Swagger UI does the job, but it is hard to read and harder to like. Kagger keeps what makes it
@@ -590,6 +592,7 @@ warning or a suggestion.
 kagger lint openapi.yaml                    # exit status 1 if there are errors
 kagger lint openapi.yaml --fail-on warning  # stricter, for CI
 kagger lint openapi.yaml --format json      # machine-readable
+kagger lint openapi.yaml --format github    # annotations on the file, in GitHub Actions
 ```
 
 Each finding says which line of the file it is about (`line` in the JSON output).
@@ -676,6 +679,35 @@ this browser)" environment, which is how a statically hosted demo keeps a workin
 
 `kagger serve openapi.yaml --mock` serves the docs and the mock together and points the console at
 the mock, so "Try it" works for an API that is not built yet.
+
+## GitHub Action
+
+The repository is also an action, so a pull request can be checked in a few lines:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: kvsovanreach/api-kagger@main
+  with:
+    command: lint            # findings appear as annotations on the spec's lines
+    spec: openapi.yaml
+    fail-on: warning
+- uses: kvsovanreach/api-kagger@main
+  with:
+    command: diff            # the change list goes to the job summary
+    spec: openapi.yaml
+    previous: https://api.acme.dev/openapi.yaml
+    args: --fail-on-breaking
+- uses: kvsovanreach/api-kagger@main
+  with:
+    command: verify          # does staging still match the spec?
+    spec: openapi.yaml
+    server: https://staging.acme.dev
+    args: --oauth keycloak --client-id ci --client-secret ${{ secrets.CI_SECRET }}
+```
+
+`command` is `lint`, `diff`, `verify`, `build` or `filter`; `args` takes any other command-line
+option. The action builds the command line from its own checkout on first use, which adds about
+half a minute to a job. Pin a tag or commit instead of `main` once there is a release.
 
 ## Framework adapters
 
