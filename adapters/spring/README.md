@@ -39,8 +39,8 @@ The servlet context path is added to `kagger.spec-url` and to the asset URLs aut
 
 The bundle (`kagger.js`, `kagger.css` and `kagger-khmer.css`, the last fetched only by pages that
 show Khmer text) is a static resource of the starter. Spring answers repeat visits with a `304`
-already; set `server.compression.enabled=true` and add `text/css,text/javascript` to
-`server.compression.mime-types` to send it compressed. The page itself carries
+already; set `server.compression.enabled=true` to send it compressed (Spring Boot's default
+list of compressible types already covers scripts and stylesheets). The page itself carries
 `X-Content-Type-Options: nosniff`.
 
 ## Install
