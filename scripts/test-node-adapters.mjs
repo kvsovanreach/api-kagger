@@ -69,6 +69,36 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   res = await fetch(`${server.url}/health`);
   check('express: other routes are untouched', (await res.text()) === 'ok');
 
+  // audience: what a visitor may not see is removed from the document that is served.
+  const guarded = {
+    openapi: '3.0.3', info: { title: 'Guarded', version: '1' },
+    paths: {
+      '/open': { get: { operationId: 'open', responses: { 200: { description: 'ok' } } } },
+      '/refunds': { post: { operationId: 'refund', 'x-kagger-roles': ['support'], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { $ref: '#/components/schemas/Refund' } } } } } } },
+      '/debug': { get: { operationId: 'debug', 'x-internal': true, responses: { 200: { description: 'ok' } } } },
+    },
+    components: { schemas: { Refund: { type: 'object' } } },
+  };
+  const gated = express();
+  gated.use('/docs', kagger({ spec: guarded, audience: (req) => ({ roles: String(req.headers['x-role'] ?? '').split(',').filter(Boolean) }) }));
+  gated.use('/static', kagger({ spec: JSON.stringify(guarded), audience: { showInternal: true } }));
+  const gate = await listen(gated);
+  res = await fetch(`${gate.url}/docs/openapi.json`);
+  let served = await res.text();
+  check('express: audience removes hidden endpoints and their schemas from the served spec', Object.keys(JSON.parse(served).paths).join() === '/open' && !served.includes('Refund') && !served.includes('debug') && res.headers.get('cache-control') === 'private, no-store', served);
+  served = await (await fetch(`${gate.url}/docs/openapi.json`, { headers: { 'x-role': 'support' } })).text();
+  check('express: audience can be decided per request', Object.keys(JSON.parse(served).paths).join() === '/open,/refunds' && served.includes('Refund') && !served.includes('x-kagger-roles'));
+  served = await (await fetch(`${gate.url}/static/openapi.json`)).text();
+  check('express: a fixed audience works with a JSON string spec', Object.keys(JSON.parse(served).paths).join() === '/open,/debug');
+  let whyRefused = '';
+  try {
+    kagger({ url: '/openapi.json', audience: { roles: [] } });
+  } catch (err) {
+    whyRefused = err.message;
+  }
+  check('express: audience without spec is refused with a reason', whyRefused.includes('needs `spec`'));
+  gate.close();
+
   html = await (await fetch(`${server.url}/ref`)).text();
   check('express: url option is passed through', html.includes('"url":"/static/openapi.yaml"') && html.includes('"tryIt":false'));
   res = await fetch(`${server.url}/ref/openapi.json`);

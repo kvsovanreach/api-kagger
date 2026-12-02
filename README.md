@@ -403,8 +403,27 @@ Details never contain credentials, request bodies, response bodies or feedback c
   role with it. An operation without the field is shown to everyone.
 - `x-kagger-try-it: false` keeps an operation documented but removes its console.
 
-This only decides what the page shows. Anyone who can download the spec can still read it, so it is
-not a substitute for serving different specs to different audiences.
+Those options only decide what the page shows: anyone who can download the spec can still read
+all of it. To really withhold endpoints, remove them from the document before it is served. Kagger
+does that for you, taking out the hidden operations together with the schemas, parameters,
+responses and tags only they used:
+
+```js
+// Node: decided per request, for example from the signed-in user
+app.use('/docs', kagger({ spec: document, audience: (req) => ({ roles: req.user?.roles ?? [] }) }));
+
+// or apply it yourself wherever the document is served
+const { filterSpec } = require('api-kagger/express');
+res.json(filterSpec(document, { roles: ['support'], showInternal: false }));
+```
+
+```sh
+kagger filter openapi.yaml --roles partner > partner.json   # for any other backend
+kagger build openapi.yaml --roles partner -o partner-docs   # a static site for one audience
+```
+
+With an `audience`, the document is served with `Cache-Control: private, no-store`, so a shared
+cache cannot hand one visitor another's version.
 
 ### Request signing
 

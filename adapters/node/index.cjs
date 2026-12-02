@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { filterSpec } = require('./filter-spec.cjs');
 
 const ASSET_DIR = path.join(__dirname, '..', '..', 'dist', 'lib');
 const ASSET_TYPES = {
@@ -106,7 +107,10 @@ function send(req, res, status, type, body) {
  *   app.use('/docs', kagger({ spec: openapiDocument }));
  */
 function kagger(config = {}) {
-  const { spec, basePath, assetsUrl, pageTitle, ...options } = config;
+  const { spec, basePath, assetsUrl, pageTitle, audience, ...options } = config;
+  if (audience !== undefined && spec === undefined) {
+    throw new Error('Kagger: `audience` filters the document Kagger serves, so it needs `spec`. With `url`, filter the document where it is served (see filterSpec).');
+  }
   if (spec === undefined && !options.url && !(Array.isArray(options.specs) && options.specs.length)) {
     throw new Error('Kagger: pass `url` (where your OpenAPI document is served), `spec` (the document itself) or `specs` (several).');
   }
@@ -160,8 +164,22 @@ function kagger(config = {}) {
       if (pathname === '/openapi.json' && spec !== undefined) {
         // The spec may be a value, a function, or a function returning a promise.
         return Promise.resolve()
-          .then(() => (typeof spec === 'function' ? spec(req) : spec))
-          .then((document) => {
+          .then(() => Promise.all([typeof spec === 'function' ? spec(req) : spec, typeof audience === 'function' ? audience(req) : audience]))
+          .then(([loaded, access]) => {
+            let document = loaded;
+            if (access) {
+              // What this visitor may not see is removed here, not merely hidden by the page.
+              if (typeof document === 'string') {
+                try {
+                  document = JSON.parse(document);
+                } catch {
+                  throw new Error('`audience` needs the spec as an object or as JSON text; parse YAML before passing it.');
+                }
+              }
+              document = filterSpec(document, access);
+              // Different visitors get different documents: never let a shared cache mix them up.
+              res.setHeader('Cache-Control', 'private, no-store');
+            }
             const body = typeof document === 'string' ? document : JSON.stringify(document);
             send(req, res, 200, 'application/json; charset=utf-8', body);
           })
@@ -174,4 +192,4 @@ function kagger(config = {}) {
   };
 }
 
-module.exports = { kagger, renderHtml, readAsset, assetVariant };
+module.exports = { kagger, renderHtml, readAsset, assetVariant, filterSpec };

@@ -21,6 +21,7 @@ Usage
   kagger diff <old> <new> [options]  List what changed between two versions
   kagger run <spec> <collection> [options]  Run saved requests and check the responses
   kagger verify <spec> [options]   Call a running server and report where it departs from the spec
+  kagger filter <spec> [options]   Print the spec without the endpoints an audience may not see
 
 <spec> is a path or URL to an OpenAPI document (JSON or YAML). Give build several
 specs to put them in one site with a switcher between them.
@@ -28,6 +29,11 @@ specs to put them in one site with a switcher between them.
 Build options
   -o, --out <dir>        Output directory (default: kagger-docs)
       --single-file      Put everything in one index.html
+
+Audience options (build, serve and filter)
+      --roles <a,b>      Keep endpoints restricted with x-kagger-roles to these roles (repeatable)
+      --show-internal    Keep endpoints marked x-internal
+                         Without either, build and serve leave the spec as it is.
 
 Serve options
   -p, --port <number>    Port to listen on (default: 4400)
@@ -118,6 +124,8 @@ function parse(argv) {
         var: { type: 'string', multiple: true },
         bail: { type: 'boolean', default: false },
         param: { type: 'string', multiple: true },
+        roles: { type: 'string', multiple: true },
+        'show-internal': { type: 'boolean', default: false },
         oauth: { type: 'string' },
         'client-id': { type: 'string' },
         'client-secret': { type: 'string' },
@@ -199,6 +207,26 @@ async function loadDocument(location) {
   return { title: document.info?.title || 'API', document, text, externalDocuments: documents.length };
 }
 
+/** The audience named on the command line, or null when the spec is to be left as it is. */
+function audienceOf(values, always = false) {
+  const roles = (values.roles ?? []).flatMap((entry) => entry.split(',')).map((role) => role.trim()).filter(Boolean);
+  return always || roles.length || values['show-internal'] ? { roles, showInternal: values['show-internal'] } : null;
+}
+
+/** loadDocument, then without what the audience may not see. */
+async function loadForAudience(location, values) {
+  const loaded = await loadDocument(location);
+  const audience = audienceOf(values);
+  return audience ? { ...loaded, document: adapter.filterSpec(loaded.document, audience) } : loaded;
+}
+
+async function filter(specLocation, values) {
+  if (!['text', 'json', 'yaml'].includes(values.format)) throw new UsageError('--format must be json or yaml.');
+  const { document } = await loadDocument(specLocation);
+  const filtered = adapter.filterSpec(document, audienceOf(values, true));
+  console.log(values.format === 'yaml' ? YAML.stringify(filtered).trimEnd() : JSON.stringify(filtered, null, 2));
+}
+
 function mountOptions(values) {
   if (values.theme && !['light', 'dark', 'auto'].includes(values.theme)) {
     throw new UsageError('--theme must be light, dark or auto.');
@@ -236,7 +264,7 @@ async function loadPages(values) {
 
 async function build(specLocations, values) {
   const loaded = [];
-  for (const location of specLocations) loaded.push(await loadDocument(location));
+  for (const location of specLocations) loaded.push(await loadForAudience(location, values));
   const { title, document } = loaded[0];
   const externalDocuments = loaded.reduce((n, l) => n + l.externalDocuments, 0);
   // Several specs become one site with a switcher; names are "Title version", made unique.
@@ -289,7 +317,7 @@ async function serve(specLocation, values) {
     ...(mockHandler ? { defaultServer: '/_mock' } : {}),
     pageTitle: values['page-title'] ?? `${title} reference`,
     // Re-read on every request so edits (to the spec or the files it references) show up on refresh.
-    spec: async () => (await loadDocument(specLocation)).document,
+    spec: async () => (await loadForAudience(specLocation, values)).document,
   });
   const handler = (req, res) => (mockHandler && req.url.startsWith('/_mock') ? mockHandler(req, res) : docs(req, res));
   listen(handler, port, (actual) => {
@@ -556,7 +584,7 @@ async function verify(specLocation, values) {
   if (report.counts.drift || report.counts.error) process.exitCode = 1;
 }
 
-const COMMANDS = { build, serve, lint, mock, diff, run: runSaved, verify };
+const COMMANDS = { build, serve, lint, mock, diff, run: runSaved, verify, filter };
 
 async function main() {
   const { values, positionals } = parse(process.argv.slice(2));

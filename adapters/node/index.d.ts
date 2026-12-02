@@ -14,7 +14,26 @@ export interface KaggerMiddlewareOptions extends Omit<KaggerOptions, 'spec'> {
   assetsUrl?: string;
   /** The page's `<title>`. Defaults to "API reference". */
   pageTitle?: string;
+  /**
+   * Who is asking. Operations they may not see (`x-internal`, `x-kagger-roles`) are removed from
+   * the served document, with the schemas only those operations used. Give a function to decide
+   * per request, for example from the signed-in user. Needs `spec`.
+   */
+  audience?: Audience | ((req: IncomingMessage) => Audience | Promise<Audience>);
 }
+
+export interface Audience {
+  /** Roles this visitor has; operations restricted with `x-kagger-roles` need one of them. */
+  roles?: string[];
+  /** Keep operations marked `x-internal: true`. Default false. */
+  showInternal?: boolean;
+}
+
+/**
+ * Returns a copy of an OpenAPI document without the operations this audience may not see, and
+ * without the components and tags only those operations used.
+ */
+export function filterSpec<T extends object>(document: T, audience?: Audience): T;
 
 export type KaggerMiddleware = (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void) => void;
 

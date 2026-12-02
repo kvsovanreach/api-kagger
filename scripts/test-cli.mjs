@@ -77,6 +77,35 @@ check('multi-file spec renders from file://', page.title === 'Multi-file API' &&
   remote.close();
 }
 
+// filter: the spec without what an audience may not see
+{
+  writeFileSync(join(tmp, 'guarded.yaml'), `openapi: 3.0.3
+info: { title: Guarded, version: '1' }
+paths:
+  /open:
+    get: { operationId: open, responses: { '200': { description: ok } } }
+  /refunds:
+    post:
+      operationId: refund
+      x-kagger-roles: [support]
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Refund' } } } } }
+  /debug:
+    get: { operationId: debug, x-internal: true, responses: { '200': { description: ok } } }
+components:
+  schemas:
+    Refund: { type: object }
+`);
+  res = await run('filter', 'guarded.yaml');
+  check('filter prints the spec for a visitor without roles', res.code === 0 && Object.keys(JSON.parse(res.stdout).paths).join() === '/open' && !res.stdout.includes('Refund'), res.stdout.slice(0, 200));
+  res = await run('filter', 'guarded.yaml', '--roles', 'support,billing', '--show-internal', '--format', 'yaml');
+  check('filter --roles and --show-internal keep what they allow, as YAML', res.code === 0 && res.stdout.includes('/refunds:') && res.stdout.includes('/debug:') && res.stdout.startsWith('openapi: 3.0.3') && !res.stdout.includes('x-kagger-roles'), res.stdout.slice(0, 200));
+  res = await run('build', 'guarded.yaml', '-o', 'guarded-site', '--roles', 'nobody');
+  const site = readFileSync(join(tmp, 'guarded-site/index.html'), 'utf8');
+  check('build --roles leaves hidden endpoints out of the page', res.code === 0 && site.includes('/open') && !site.includes('/refunds') && !site.includes('/debug'));
+  res = await run('build', 'guarded.yaml', '-o', 'unfiltered-site');
+  check('build without audience options leaves the spec as it is', readFileSync(join(tmp, 'unfiltered-site/index.html'), 'utf8').includes('/refunds'));
+}
+
 // several specs in one site, with guide pages and a comparison
 writeFileSync(join(tmp, 'guide.md'), '# Authentication\n\nSend a **bearer** token.\n');
 res = await run('build', previous, sample, '-o', 'multi-site', '--page', 'guide.md', '--previous', previous, '--previous', previous);
