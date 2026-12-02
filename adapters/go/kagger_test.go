@@ -2,6 +2,7 @@ package kagger
 
 import (
 	"compress/gzip"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,12 @@ func get(t *testing.T, h http.Handler, method, url string) (*http.Response, stri
 	return rec.Result(), string(body)
 }
 
+// has reports whether the page contains want, either as written or inside the HTML-escaped
+// options of the data-kagger attribute.
+func has(body, want string) bool {
+	return strings.Contains(body, want) || strings.Contains(html.UnescapeString(body), want)
+}
+
 func mounted(prefix string, opts Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(prefix+"/", http.StripPrefix(prefix, Handler(opts)))
@@ -38,12 +45,15 @@ func TestPageAndAssets(t *testing.T) {
 		t.Fatalf("page: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
 	for _, want := range []string{`"url":"/openapi.json"`, `src="/docs/kagger.js"`, `href="/docs/kagger.css"`, `<title>Acme &lt;API&gt;</title>`, `</script>`} {
-		if !strings.Contains(body, want) {
+		if !has(body, want) {
 			t.Errorf("page is missing %q in:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, `</script>"`) {
-		t.Error("an option value closed the script element")
+	if strings.Count(body, "<script") != 1 || strings.Contains(body, "Kagger.mount") {
+		t.Error("the page must load the bundle and contain no inline script")
+	}
+	if !strings.Contains(body, `rel="icon" href="/docs/kagger.svg"`) {
+		t.Error("the page has no icon link")
 	}
 
 	res, body = get(t, h, "GET", "/docs/kagger.js")
@@ -86,7 +96,7 @@ func TestInlineSpecAndOptions(t *testing.T) {
 		`"logo":{"dark":"/logo-white.svg","light":"/logo.svg"}`, `"logoLayout":"cobrand"`, `"accentColor":"#e11d48"`,
 		`"tryIt":false`, `"schemas":false`, `"persist":false`, `"lint":true`,
 	} {
-		if !strings.Contains(body, want) {
+		if !has(body, want) {
 			t.Errorf("page is missing %q in:\n%s", want, body)
 		}
 	}

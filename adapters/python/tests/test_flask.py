@@ -2,6 +2,7 @@ import pytest
 from flask import Flask
 
 from kagger.flask import init_kagger
+from helpers import assert_no_inline_script, options_of
 
 
 def client(**kwargs):
@@ -21,7 +22,8 @@ def test_serves_page_and_assets():
     assert page.status_code == 200
     assert page.mimetype == "text/html"
     html = page.get_data(as_text=True)
-    assert "Kagger.mount('#kagger', {\"url\": \"/openapi.json\"})" in html
+    assert options_of(html) == {"url": "/openapi.json"}
+    assert_no_inline_script(html)
     assert 'src="/docs/kagger.js"' in html and "<title>acme reference</title>" in html
     js = c.get("/docs/kagger.js")
     assert js.status_code == 200 and js.content_type.startswith("text/javascript") and b"Kagger" in js.data
@@ -33,10 +35,11 @@ def test_serves_page_and_assets():
 def test_options_path_and_script_root():
     c = client(path="reference/", openapi_url="/spec.yaml", title="Acme </script>", try_it=False, logo_layout="cobrand")
     html = c.get("/reference").get_data(as_text=True)
-    assert '"tryIt": false' in html and '"logoLayout": "cobrand"' in html
-    assert "\\u003c/script>" in html and '</script>"' not in html
+    options = options_of(html)
+    assert options["tryIt"] is False and options["logoLayout"] == "cobrand"
+    assert options["title"] == "Acme </script>" and html.count("</script>") == 1
     mounted = c.get("/reference", base_url="http://localhost/api").get_data(as_text=True)
-    assert '"url": "/api/spec.yaml"' in mounted and 'src="/api/reference/kagger.js"' in mounted
+    assert options_of(mounted)["url"] == "/api/spec.yaml" and 'src="/api/reference/kagger.js"' in mounted
 
 
 def test_external_assets_and_bad_options():

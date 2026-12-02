@@ -35,7 +35,9 @@ class KaggerAutoConfigurationTests {
       mvc.perform(get("/docs"))
           .andExpect(status().isOk())
           .andExpect(content().contentTypeCompatibleWith("text/html"))
-          .andExpect(content().string(containsString("Kagger.mount('#kagger', {\"url\":\"/v3/api-docs\"});")))
+          .andExpect(content().string(containsString("data-kagger=\"{&quot;url&quot;:&quot;/v3/api-docs&quot;}\"")))
+          .andExpect(content().string(not(containsString("Kagger.mount"))))
+          .andExpect(content().string(containsString("rel=\"icon\" href=\"/webjars/kagger/kagger.svg\"")))
           .andExpect(content().string(containsString("src=\"/webjars/kagger/kagger.js\"")));
     }
 
@@ -75,15 +77,15 @@ class KaggerAutoConfigurationTests {
     void appliesProperties() throws Exception {
       mvc.perform(get("/reference"))
           .andExpect(status().isOk())
-          .andExpect(content().string(containsString("\"url\":\"/openapi.yaml\"")))
-          .andExpect(content().string(containsString("\"accentColor\":{\"light\":\"#e11d48\",\"dark\":\"#ff9aa2\"}")))
-          .andExpect(content().string(containsString("\"logo\":{\"light\":\"/logo.svg\",\"dark\":\"/logo-white.svg\"}")))
-          .andExpect(content().string(containsString("\"schemas\":false")))
-          .andExpect(content().string(containsString("\"persist\":false")))
-          .andExpect(content().string(containsString("\"scopes\":[\"read\",\"write\"]")))
-          .andExpect(content().string(containsString("\"clientId\":\"web \\u003c/script\\u003e\"")))
-          .andExpect(content().string(containsString("\"theme\":\"dark\"")))
-          .andExpect(content().string(containsString("\"tryIt\":false")))
+          .andExpect(content().string(containsString("&quot;url&quot;:&quot;/openapi.yaml&quot;")))
+          .andExpect(content().string(containsString("&quot;accentColor&quot;:{&quot;light&quot;:&quot;#e11d48&quot;,&quot;dark&quot;:&quot;#ff9aa2&quot;}")))
+          .andExpect(content().string(containsString("&quot;logo&quot;:{&quot;light&quot;:&quot;/logo.svg&quot;,&quot;dark&quot;:&quot;/logo-white.svg&quot;}")))
+          .andExpect(content().string(containsString("&quot;schemas&quot;:false")))
+          .andExpect(content().string(containsString("&quot;persist&quot;:false")))
+          .andExpect(content().string(containsString("&quot;scopes&quot;:[&quot;read&quot;,&quot;write&quot;]")))
+          .andExpect(content().string(containsString("&quot;clientId&quot;:&quot;web \\u003c/script\\u003e&quot;")))
+          .andExpect(content().string(containsString("&quot;theme&quot;:&quot;dark&quot;")))
+          .andExpect(content().string(containsString("&quot;tryIt&quot;:false")))
           .andExpect(content().string(containsString("<title>Acme &lt;API&gt;</title>")))
           .andExpect(content().string(not(containsString("</script><b>"))));
       mvc.perform(get("/docs")).andExpect(status().isNotFound());
@@ -93,7 +95,7 @@ class KaggerAutoConfigurationTests {
     void prefixesTheContextPath() throws Exception {
       mvc.perform(get("/app/reference").contextPath("/app"))
           .andExpect(status().isOk())
-          .andExpect(content().string(containsString("\"url\":\"/app/openapi.yaml\"")))
+          .andExpect(content().string(containsString("&quot;url&quot;:&quot;/app/openapi.yaml&quot;")))
           .andExpect(content().string(containsString("href=\"/app/webjars/kagger/kagger.css\"")));
     }
   }

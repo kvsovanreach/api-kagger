@@ -14,10 +14,12 @@ const ASSETS = {
   'kagger.js': 'text/javascript; charset=utf-8',
   'kagger.css': 'text/css; charset=utf-8',
   'kagger-khmer.css': 'text/css; charset=utf-8',
+  'kagger.linked.css': 'text/css; charset=utf-8',
+  'kagger.svg': 'image/svg+xml',
 };
 
 function kaggerFastify(fastify, config, done) {
-  const { routePrefix = '/docs', spec, assetsUrl, pageTitle, ...options } = config;
+  const { routePrefix = '/docs', spec, assetsUrl, pageTitle, fonts, favicon, ...options } = config;
   if (spec === undefined && !options.url && !(Array.isArray(options.specs) && options.specs.length)) {
     return done(new Error('Kagger: pass `url`, `spec` or `specs` to the plugin.'));
   }
@@ -30,6 +32,8 @@ function kaggerFastify(fastify, config, done) {
       renderHtml({
         assetsUrl: assetsUrl ?? (mount || '/'),
         pageTitle,
+        fonts,
+        favicon,
         options: spec === undefined ? options : { ...options, url: `${mount}/openapi.json` },
       }),
     );
@@ -43,6 +47,10 @@ function kaggerFastify(fastify, config, done) {
     });
   }
   if (assetsUrl === undefined) {
+    fastify.get(`${base}/fonts/:file`, (request, reply) => {
+      if (!/^KhmerDigital-[A-Za-z]+\.(latin|khmer)\.woff2$/.test(request.params.file)) return reply.code(404).send();
+      return reply.header('Cache-Control', 'public, max-age=86400').header('X-Content-Type-Options', 'nosniff').type('font/woff2').send(readAsset(`fonts/${request.params.file}`));
+    });
     for (const [name, type] of Object.entries(ASSETS)) {
       fastify.get(`${base}/${name}`, (request, reply) => {
         // Compressed once and kept; an unchanged bundle is answered with a 304.

@@ -11,6 +11,7 @@ from django.test import Client  # noqa: E402
 from django.urls import path  # noqa: E402
 
 from kagger.django import kagger_urls  # noqa: E402
+from helpers import assert_no_inline_script, options_of
 
 
 def schema(request):
@@ -31,9 +32,11 @@ def test_serves_page_with_and_without_trailing_slash():
         assert page.status_code == 200, url
         assert page["Content-Type"].startswith("text/html")
     html = c.get("/docs/").content.decode()
-    assert '"url": "/api/schema/"' in html and '"accentColor": "#e11d48"' in html
+    options = options_of(html)
+    assert options["url"] == "/api/schema/" and options["accentColor"] == "#e11d48"
     assert 'src="/docs/kagger.js"' in html
-    assert "\\u003c/script>" in html and '</script>"' not in html
+    assert options["title"] == "Acme </script>" and html.count("</script>") == 1
+    assert_no_inline_script(html)
 
 
 def test_serves_assets():
@@ -49,13 +52,13 @@ def test_serves_assets():
 def test_external_spec_and_assets():
     c = Client()
     html = c.get("/reference/").content.decode()
-    assert '"url": "https://specs.example/acme.yaml"' in html and '"tryIt": false' in html
+    assert options_of(html)["url"] == "https://specs.example/acme.yaml" and options_of(html)["tryIt"] is False
     assert 'src="https://cdn.example/kagger/kagger.js"' in html
     assert c.get("/reference/kagger.js").status_code == 404
 
 
 def test_script_prefix_and_bad_options():
     html = Client().get("/docs/", SCRIPT_NAME="/app").content.decode()
-    assert '"url": "/app/api/schema/"' in html and 'src="/app/docs/kagger.js"' in html
+    assert options_of(html)["url"] == "/app/api/schema/" and 'src="/app/docs/kagger.js"' in html
     with pytest.raises(TypeError):
         kagger_urls(colour="red")

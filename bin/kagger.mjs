@@ -290,6 +290,7 @@ async function build(specLocations, values) {
   const html = renderHtml({
     pageTitle: values['page-title'] ?? `${title} reference`,
     options: { ...mountOptions(values), ...content },
+    inlineScript: true,
     // One file has nowhere to fetch the Khmer glyphs from, so they go in too.
     inline: values['single-file'] ? { js: js.toString('utf8'), css: css.toString('utf8') + khmerCss.toString('utf8') } : undefined,
   });

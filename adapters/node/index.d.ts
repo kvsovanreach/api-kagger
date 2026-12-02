@@ -15,6 +15,13 @@ export interface KaggerMiddlewareOptions extends Omit<KaggerOptions, 'spec'> {
   /** The page's `<title>`. Defaults to "API reference". */
   pageTitle?: string;
   /**
+   * `'linked'` serves the typeface as font files instead of `data:` URLs inside the stylesheet,
+   * for pages whose Content-Security-Policy does not allow `font-src data:`.
+   */
+  fonts?: 'embedded' | 'linked';
+  /** The page's icon: a URL, or `false` for none. Defaults to the Kagger mark. */
+  favicon?: string | false;
+  /**
    * Who is asking. Operations they may not see (`x-internal`, `x-kagger-roles`) are removed from
    * the served document, with the schemas only those operations used. Give a function to decide
    * per request, for example from the signed-in user. Needs `spec`.
@@ -48,4 +55,8 @@ export function renderHtml(page?: {
   options?: KaggerOptions;
   /** Embed the bundle in the page instead of linking to it. */
   inline?: { js: string; css: string };
+  fonts?: 'embedded' | 'linked';
+  favicon?: string | false;
+  /** Mount with an inline script instead of a `data-kagger` attribute. More compact for a spec inlined in the page; refused by a strict Content-Security-Policy. */
+  inlineScript?: boolean;
 }): string;

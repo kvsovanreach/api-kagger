@@ -78,6 +78,8 @@ var assetTypes = map[string]string{
 	"/kagger.css": "text/css; charset=utf-8",
 	// The Khmer glyphs of the typeface; the page asks for it only when it shows Khmer text.
 	"/kagger-khmer.css": "text/css; charset=utf-8",
+	// The mark, used as the page's icon.
+	"/kagger.svg": "image/svg+xml",
 }
 
 // Handler returns an http.Handler that serves the reference page at its root,
@@ -109,7 +111,7 @@ func Handler(opts Options) http.Handler {
 			_, _ = w.Write(opts.Spec)
 		case assetTypes[path] != "" && opts.AssetsURL == "":
 			asset, err := assetCache.get(opts.Assets, path[1:], acceptsGzip(r.Header.Get("Accept-Encoding")))
-			if err != nil && path == "/kagger-khmer.css" {
+			if err != nil && (path == "/kagger-khmer.css" || path == "/kagger.svg") {
 				// Optional: without it, Khmer text is shown in a system font.
 				http.NotFound(w, r)
 				return
@@ -262,7 +264,7 @@ func (o Options) mountOptions(mount string) map[string]any {
 }
 
 func (o Options) page(mount string) string {
-	// encoding/json escapes <, > and & by default, so the options are safe inside a script element.
+	// The options go into an attribute, HTML-escaped below.
 	options, _ := json.Marshal(o.mountOptions(mount))
 	assets := mount
 	if o.AssetsURL != "" {
@@ -278,12 +280,13 @@ func (o Options) page(mount string) string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>` + html.EscapeString(title) + `</title>
+    <link rel="icon" href="` + html.EscapeString(assets) + `/kagger.svg" />
     <link rel="stylesheet" href="` + html.EscapeString(assets) + `/kagger.css" />
   </head>
   <body>
-    <div id="kagger"></div>
+    <!-- The options ride on the element, so the page has no inline script for a Content-Security-Policy to refuse. -->
+    <div id="kagger" data-kagger="` + html.EscapeString(string(options)) + `"></div>
     <script src="` + html.EscapeString(assets) + `/kagger.js"></script>
-    <script>Kagger.mount('#kagger', ` + string(options) + `);</script>
   </body>
 </html>
 `

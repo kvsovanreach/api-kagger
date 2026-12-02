@@ -21,12 +21,16 @@ $html = Page::render('/docs/api.json', '/docs/', 'Acme <API>', [
     'accentColor' => '#e11d48',
 ]);
 
-$check('mounts with the spec URL', str_contains($html, '"url":"/docs/api.json"'));
+preg_match('/<div id="kagger" data-kagger="([^"]*)"><\/div>/', $html, $found);
+$options = json_decode(html_entity_decode($found[1] ?? '', ENT_QUOTES, 'UTF-8'), true);
+$check('mounts with the spec URL', ($options['url'] ?? null) === '/docs/api.json');
+$check('the page has no inline script', substr_count($html, '<script') === 1 && ! str_contains($html, 'Kagger.mount'));
+$check('the page links an icon', str_contains($html, 'rel="icon" href="/docs/kagger.svg"'));
 $check('links the assets without a doubled slash', str_contains($html, 'src="/docs/kagger.js"') && str_contains($html, 'href="/docs/kagger.css"'));
 $check('escapes the page title', str_contains($html, '<title>Acme &lt;API&gt;</title>'));
-$check('an option cannot close the script element', ! str_contains($html, '</script><b>') && str_contains($html, '</script>'));
-$check('passes options through and drops nulls', str_contains($html, '"tryIt":false') && str_contains($html, '"accentColor":"#e11d48"') && ! str_contains($html, '"logo"'));
-$check('an empty option list still renders an object', str_contains(Page::render('/s', '/a', 't'), "Kagger.mount('#kagger', {\"url\":\"/s\"});"));
+$check('an option that looks like markup stays a value', ! str_contains($html, '</script><b>') && $options['title'] === 'Acme </script><b>');
+$check('passes options through and drops nulls', $options['tryIt'] === false && $options['accentColor'] === '#e11d48' && ! array_key_exists('logo', $options));
+$check('an empty option list still renders an object', str_contains(Page::render('/s', '/a', 't'), 'data-kagger="{&quot;url&quot;:&quot;/s&quot;}"'));
 
 $file = tempnam(sys_get_temp_dir(), 'kagger');
 file_put_contents($file, str_repeat('console.log("kagger");', 2000));

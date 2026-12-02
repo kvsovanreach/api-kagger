@@ -30,6 +30,8 @@ function siblingUrl(): string | null {
  */
 export function ensureKhmerFont(url?: string | false): void {
   if (url === false || typeof document === 'undefined' || document.querySelector(`[${MARK}]`)) return;
+  // The linked-fonts stylesheet already declares the Khmer faces as files the browser fetches on demand.
+  if (url === undefined && getComputedStyle(document.documentElement).getPropertyValue('--kagger-fonts').trim() === 'linked') return;
   const href = url ?? siblingUrl();
   if (!href) return;
   const link = document.createElement('link');

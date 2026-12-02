@@ -64,15 +64,15 @@ public class KaggerController {
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
             <title>%s</title>
+            <link rel="icon" href="%s/kagger.svg" />
             <link rel="stylesheet" href="%s/kagger.css" />
           </head>
           <body>
-            <div id="kagger"></div>
+            <div id="kagger" data-kagger="%s"></div>
             <script src="%s/kagger.js"></script>
-            <script>Kagger.mount('#kagger', %s);</script>
           </body>
         </html>
-        """.formatted(escapeHtml(properties.getPageTitle()), escapeHtml(assets), escapeHtml(assets), toJson(options));
+        """.formatted(escapeHtml(properties.getPageTitle()), escapeHtml(assets), escapeHtml(assets), escapeHtml(toJson(options)), escapeHtml(assets));
   }
 
   /** One value for both themes, or a {light, dark} pair when a dark variant is set. */

@@ -3,6 +3,7 @@ import { createServer, get as httpGet } from 'node:http';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import express from 'express';
+import { launch } from './browser.mjs';
 import Fastify from 'fastify';
 import { kaggerFastify } from 'api-kagger/fastify';
 import { kagger, renderHtml } from 'api-kagger/express';
@@ -19,6 +20,11 @@ const listen = (handler) =>
       resolve({ url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() }),
     );
   });
+/** The options a page will mount with, read back from its data-kagger attribute. */
+const optionsOf = (html) => {
+  const found = /<div id="kagger" data-kagger="([^"]*)"><\/div>/.exec(html);
+  return found ? JSON.parse(found[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')) : {};
+};
 const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', version: '1' }, paths: {} };
 
 // ── Express ──
@@ -33,8 +39,9 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   let html = await res.text();
   check('express: serves the page at the mount path', res.status === 200 && res.headers.get('content-type').startsWith('text/html'));
   check('express: asset URLs are absolute to the mount', html.includes('href="/docs/kagger.css"') && html.includes('src="/docs/kagger.js"'));
-  check('express: spec option points the page at <mount>/openapi.json', html.includes('"url":"/docs/openapi.json"'));
-  check('express: options cannot break out of the script tag', !html.includes('</script><b>') && html.includes('\\u003c/script>'));
+  check('express: spec option points the page at <mount>/openapi.json', optionsOf(html).url === '/docs/openapi.json');
+  check('express: an option that looks like markup stays a value', !html.includes('</script><b>') && optionsOf(html).title === 'Acme </script><b>');
+  check('express: the page has no inline script, and links an icon', (html.match(/<script/g) ?? []).length === 1 && !html.includes('Kagger.mount') && html.includes('rel="icon" href="/docs/kagger.svg"'));
   check('express: page title is HTML-escaped', html.includes('<title>Acme &lt;API&gt;</title>'));
 
   res = await fetch(`${server.url}/docs/`);
@@ -64,6 +71,18 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   check('express: assets are compressed for clients that accept it', brotli.headers['content-encoding'] === 'br' && gzip.headers['content-encoding'] === 'gzip' && !plain.headers['content-encoding'] && !refused.headers['content-encoding'] && brotli.body.length < plain.body.length / 3 && brotliDecompressSync(brotli.body).equals(plain.body) && gunzipSync(gzip.body).equals(plain.body), `${plain.body.length} → br ${brotli.body.length}, gzip ${gzip.body.length}`);
   const again = await raw('/docs/kagger.js', { 'accept-encoding': 'br', 'if-none-match': brotli.headers.etag });
   check('express: an unchanged asset is answered with 304', again.status === 304 && again.body.length === 0 && brotli.headers.etag !== gzip.headers.etag && brotli.headers.vary === 'Accept-Encoding');
+  // Strict Content-Security-Policy: fonts as files, an icon, and nothing inline.
+  const strict = express();
+  strict.use('/docs', kagger({ url: '/openapi.json', fonts: 'linked', favicon: '/static/icon.png' }));
+  const strictServer = await listen(strict);
+  const strictHtml = await (await fetch(`${strictServer.url}/docs`)).text();
+  const linkedCss = await (await fetch(`${strictServer.url}/docs/kagger.linked.css`)).text();
+  const fontRes = await fetch(`${strictServer.url}/docs/fonts/KhmerDigital-Regular.latin.woff2`);
+  const fontBytes = Buffer.from(await fontRes.arrayBuffer());
+  check('express: fonts: "linked" serves a stylesheet without data: fonts, and the font files', strictHtml.includes('href="/docs/kagger.linked.css"') && !linkedCss.includes('data:font') && linkedCss.includes("url('./fonts/KhmerDigital-Regular.khmer.woff2')") && fontRes.headers.get('content-type') === 'font/woff2' && fontBytes.subarray(0, 4).toString() === 'wOF2', `${fontRes.status} ${fontRes.headers.get('content-type')}`);
+  check('express: font paths cannot wander', (await fetch(`${strictServer.url}/docs/fonts/..%2Fkagger.js`)).status === 404 && (await fetch(`${strictServer.url}/docs/fonts/OFL.txt`)).status === 404);
+  check('express: favicon can be yours, and the mark is served by default', strictHtml.includes('rel="icon" href="/static/icon.png"') && (await fetch(`${server.url}/docs/kagger.svg`)).headers.get('content-type') === 'image/svg+xml');
+  strictServer.close();
   const pageHeaders = (await raw('/docs', {})).headers;
   check('express: responses forbid content sniffing', pageHeaders['x-content-type-options'] === 'nosniff' && plain.headers['x-content-type-options'] === 'nosniff');
   res = await fetch(`${server.url}/health`);
@@ -100,7 +119,7 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   gate.close();
 
   html = await (await fetch(`${server.url}/ref`)).text();
-  check('express: url option is passed through', html.includes('"url":"/static/openapi.yaml"') && html.includes('"tryIt":false'));
+  check('express: url option is passed through', optionsOf(html).url === '/static/openapi.yaml' && optionsOf(html).tryIt === false);
   res = await fetch(`${server.url}/ref/openapi.json`);
   check('express: no spec route without the spec option', res.status === 404);
   server.close();
@@ -129,7 +148,7 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   await app.register(async (scope) => scope.register(kaggerFastify, { routePrefix: 'reference', url: '/static/openapi.yaml', tryIt: false }), { prefix: '/v2' });
   app.get('/health', async () => 'ok');
   let res = await app.inject({ url: '/docs' });
-  check('fastify: serves the page', res.statusCode === 200 && res.headers['content-type'].startsWith('text/html') && res.body.includes('"url":"/docs/openapi.json"') && res.body.includes('src="/docs/kagger.js"'));
+  check('fastify: serves the page', res.statusCode === 200 && res.headers['content-type'].startsWith('text/html') && optionsOf(res.body).url === '/docs/openapi.json' && res.body.includes('src="/docs/kagger.js"'));
   res = await app.inject({ url: '/docs/openapi.json' });
   check('fastify: serves a spec from an async function', res.statusCode === 200 && res.json().info.title === document.info.title);
   res = await app.inject({ url: '/docs/kagger.js' });
@@ -137,7 +156,7 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   res = await app.inject({ url: '/docs/kagger.css' });
   check('fastify: serves kagger.css', res.statusCode === 200 && res.headers['content-type'].startsWith('text/css'));
   res = await app.inject({ url: '/v2/reference' });
-  check('fastify: respects the prefix it is registered under', res.statusCode === 200 && res.body.includes('src="/v2/reference/kagger.js"') && res.body.includes('"url":"/static/openapi.yaml"') && res.body.includes('"tryIt":false'));
+  check('fastify: respects the prefix it is registered under', res.statusCode === 200 && res.body.includes('src="/v2/reference/kagger.js"') && optionsOf(res.body).url === '/static/openapi.yaml' && optionsOf(res.body).tryIt === false);
   res = await app.inject({ url: '/v2/reference/openapi.json' });
   check('fastify: no spec route without the spec option', res.statusCode === 404);
   res = await app.inject({ url: '/health' });
@@ -150,7 +169,55 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
 
 // ── Module formats ──
 check('CommonJS require works', typeof require('api-kagger/express').kagger === 'function');
-check('renderHtml is exported', renderHtml({ options: { url: '/x' } }).includes("Kagger.mount('#kagger', {\"url\":\"/x\"})"));
+// ── A strict Content-Security-Policy, in a real browser ──
+{
+  const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'";
+  const app = express();
+  app.use((_req, res, next) => (res.setHeader('Content-Security-Policy', POLICY), next()));
+  const spec = { openapi: '3.0.3', info: { title: 'ឯកសារ API', version: '1', description: 'Strict **policy** test.' }, paths: { '/ping': { get: { operationId: 'ping', summary: 'Ping', parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }], responses: { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object', properties: { ok: { type: 'boolean' } } } } } } } } } } };
+  app.use('/docs', kagger({ spec, fonts: 'linked', accentColor: '#b4232c', radius: 0, locale: 'km', mock: true, defaultServer: 'mock' }));
+  // The default stylesheet embeds its fonts, which this policy refuses: the page must still work.
+  app.use('/embedded', kagger({ spec }));
+  const server = await listen(app);
+  const browser = await launch();
+  const visit = async (path) => {
+    const page = await browser.newPage();
+    const problems = [];
+    const fonts = [];
+    page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+    page.on('pageerror', (error) => problems.push(error.message));
+    page.on('response', (response) => response.url().includes('/fonts/') && fonts.push(response.url().split('/').pop()));
+    await page.goto(`${server.url}${path}`);
+    await page.waitForSelector('.intro h1');
+    return { page, problems, fonts };
+  };
+
+  const strict = await visit('/docs');
+  await strict.page.evaluate(() => document.fonts.ready);
+  await strict.page.click('[data-testid="try-ping"]');
+  await strict.page.click('[data-testid="send-ping"]');
+  await strict.page.waitForSelector('[data-testid="live-ping"]');
+  const state = await strict.page.evaluate(() => ({
+    title: document.querySelector('.intro h1').textContent,
+    accent: getComputedStyle(document.querySelector('.kagger')).getPropertyValue('--accent').trim(),
+    khmer: document.fonts.check('600 16px "Khmer Digital"', 'ឯ'),
+    khmerLink: document.querySelectorAll('[data-kagger-khmer]').length,
+    status: document.querySelector('[data-testid="live-ping"] .status').textContent.trim(),
+    version: window.Kagger.version,
+  }));
+  check('strict CSP: the page mounts from its attribute, with options applied', state.title === 'ឯកសារ API' && state.accent.includes('#b4232c') && /^\d/.test(state.version), JSON.stringify(state));
+  check('strict CSP: nothing is refused by the policy', strict.problems.length === 0, strict.problems.join(' | ').slice(0, 300));
+  check('strict CSP: the typeface comes from font files, Khmer included', strict.fonts.some((f) => f.includes('.latin.')) && strict.fonts.some((f) => f.includes('.khmer.')) && state.khmer && state.khmerLink === 0, strict.fonts.join(','));
+  check('strict CSP: the console works', state.status.startsWith('200'), state.status);
+
+  const embedded = await visit('/embedded');
+  check('strict CSP: with the default stylesheet only the embedded fonts are refused', embedded.problems.length > 0 && embedded.problems.every((p) => /font/i.test(p)), embedded.problems.join(' | ').slice(0, 300));
+  await browser.close();
+  server.close();
+}
+
+check('renderHtml is exported', optionsOf(renderHtml({ options: { url: '/x' } })).url === '/x');
+check('renderHtml can still mount with an inline script, for a spec inlined in a static page', renderHtml({ options: { url: '/x' }, inlineScript: true }).includes("Kagger.mount('#kagger', {\"url\":\"/x\"})"));
 let threw = false;
 try {
   kagger({});

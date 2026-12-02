@@ -155,7 +155,8 @@ npm run build
 
 That produces `dist/lib/kagger.js`, `dist/lib/kagger.css` and `dist/lib/kagger-khmer.css`. Serve them
 from one folder (the third holds the Khmer glyphs and is only fetched by pages that show Khmer
-text; without it, Khmer falls back to a system font) and mount Kagger
+text; without it, Khmer falls back to a system font). Each file starts with the version it is, and
+`Kagger.version` reports it at run time; `dist/lib/SHA256SUMS` lists checksums. Then mount Kagger
 on a page:
 
 ```html
@@ -793,6 +794,8 @@ It accepts every option above, plus:
 | `spec`      | The document, or a function returning it or a promise for it (called per request).                            |
 | `pageTitle` | The page's `<title>`.                                                                                         |
 | `assetsUrl` | Load `kagger.js`, `kagger.css` and `kagger-khmer.css` from this URL instead of the bundled copies.            |
+| `fonts`     | `'linked'` serves the typeface as font files instead of `data:` URLs, for a strict [Content-Security-Policy](#content-security-policy). |
+| `favicon`   | The page's icon: a URL, or `false` for none. Defaults to the Kagger mark, so browsers do not ask for `/favicon.ico`. |
 | `audience`  | `{ roles, showInternal }`, or a function of the request returning it: [removes what that visitor may not see](#hiding-endpoints) from the served document. Needs `spec`. |
 | `basePath`  | Where the docs live when used as a plain `http` handler: `createServer(kagger({ spec, basePath: '/docs' }))`. |
 
@@ -911,8 +914,9 @@ provider answers, as untrusted:
   ([`audience`](#hiding-endpoints)) actually withholds anything.
 - **WebSocket consoles** connect only when the visitor presses Connect, to the address shown.
 - **Servers.** `kagger serve` and `kagger mock` listen on `127.0.0.1` only. The adapters answer
-  `GET` and `HEAD`, send `X-Content-Type-Options: nosniff`, and escape every option written into
-  the page.
+  `GET` and `HEAD`, send `X-Content-Type-Options: nosniff`, escape every option written into
+  the page, and emit no inline script, so they work under a strict
+  [Content-Security-Policy](#content-security-policy).
 
 Two things remain yours to decide. The console sends requests from the visitor's browser to the
 servers the spec lists, so only publish specs whose servers you mean people to call. And
@@ -920,6 +924,41 @@ servers the spec lists, so only publish specs whose servers you mean people to c
 origin's name; leave it off where that would be misleading.
 
 To report a vulnerability, open a private security advisory on the GitHub repository.
+
+### Content-Security-Policy
+
+Kagger runs under a policy that allows nothing inline. The adapters' page has no inline script (the
+options ride on the element as `data-kagger='{…}'`, which `kagger.js` reads when it loads) and no
+inline styles. What the policy must allow:
+
+| Directive | Needs | Why |
+| --- | --- | --- |
+| `script-src` | wherever `kagger.js` is served from | |
+| `style-src` | wherever the stylesheet is served from | No `'unsafe-inline'`. |
+| `font-src` | `data:` with `kagger.css`, or just the stylesheet's origin with `kagger.linked.css` | See below. |
+| `connect-src` | the spec, the API servers the console calls, and your identity provider's token endpoint | |
+| `img-src` | the origin of your logo; `blob:` to preview image responses | |
+| `frame-src` | nothing | Sign-in opens a window, not a frame. |
+
+**Fonts.** `kagger.css` carries the typeface as `data:` URLs so that it is one file, which needs
+`font-src data:`. For a policy without it, serve `kagger.linked.css` and the `fonts/` folder
+instead (both are in `dist/lib`); the Node adapters do that with `fonts: 'linked'`. The Khmer files
+are then fetched by the browser only when Khmer text is on the page, with no extra stylesheet.
+
+**Your own page.** Mount without an inline script the same way the adapters do:
+
+```html
+<link rel="stylesheet" href="/kagger/kagger.linked.css" />
+<div data-kagger='{"url": "/openapi.json", "title": "Acme API"}'></div>
+<script src="/kagger/kagger.js"></script>
+```
+
+Options that are functions (`onRequest`, `loadSpec`, `onError`) cannot be written in an attribute;
+for those, call `Kagger.mount()` from a script file of your own. `Kagger.autoMount()` picks up
+elements added after the page loaded, and `Kagger.mounted` lists the instances it created.
+
+A static site from `kagger build` inlines the spec in a script, so it needs `'unsafe-inline'` or a
+hash; serve the docs through an adapter when the policy is strict.
 
 ## Supported specs
 

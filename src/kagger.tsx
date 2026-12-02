@@ -47,3 +47,38 @@ export function mount(target: string | Element, options: KaggerOptions = {}): Ka
 }
 
 export const version = __KAGGER_VERSION__;
+
+/** Instances mounted from `data-kagger` attributes, in document order. */
+export const mounted: KaggerInstance[] = [];
+
+/**
+ * Mounts Kagger into every element that carries its options as JSON in a `data-kagger`
+ * attribute, so a page needs no inline script (which a strict Content-Security-Policy forbids):
+ *
+ *   <div data-kagger='{"url": "/openapi.json"}'></div>
+ *   <script src="kagger.js"></script>
+ *
+ * Runs by itself when the script loads; call it again after adding such elements later.
+ */
+export function autoMount(root: ParentNode = document): KaggerInstance[] {
+  const added: KaggerInstance[] = [];
+  for (const el of root.querySelectorAll<HTMLElement>('[data-kagger]:not([data-kagger-mounted])')) {
+    let options: KaggerOptions = {};
+    const text = el.getAttribute('data-kagger')?.trim();
+    try {
+      if (text) options = JSON.parse(text);
+    } catch (err) {
+      console.error('Kagger: the data-kagger attribute is not valid JSON.', err);
+      continue;
+    }
+    el.setAttribute('data-kagger-mounted', '');
+    added.push(mount(el, options));
+  }
+  mounted.push(...added);
+  return added;
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => autoMount(), { once: true });
+  else autoMount();
+}

@@ -19,10 +19,12 @@ final class Page
         $mount = array_filter($options, static fn ($value) => $value !== null);
         $mount['url'] = $specUrl;
 
-        // JSON_HEX_TAG and friends keep a value from closing the <script> element.
-        $json = json_encode(
-            (object) $mount,
-            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+        // The options ride on the element as an attribute, so the page has no inline script
+        // for a Content-Security-Policy to refuse.
+        $json = htmlspecialchars(
+            json_encode((object) $mount, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ENT_QUOTES,
+            'UTF-8'
         );
         $assets = htmlspecialchars(rtrim($assetsUrl, '/'), ENT_QUOTES, 'UTF-8');
         $title = htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8');
@@ -34,12 +36,12 @@ final class Page
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1" />
             <title>{$title}</title>
+            <link rel="icon" href="{$assets}/kagger.svg" />
             <link rel="stylesheet" href="{$assets}/kagger.css" />
           </head>
           <body>
-            <div id="kagger"></div>
+            <div id="kagger" data-kagger="{$json}"></div>
             <script src="{$assets}/kagger.js"></script>
-            <script>Kagger.mount('#kagger', {$json});</script>
           </body>
         </html>
 

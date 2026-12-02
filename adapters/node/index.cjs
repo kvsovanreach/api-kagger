@@ -10,7 +10,12 @@ const zlib = require('node:zlib');
 const { filterSpec } = require('./filter-spec.cjs');
 
 const ASSET_DIR = path.join(__dirname, '..', '..', 'dist', 'lib');
+const FONT_FILE = /^\/fonts\/(KhmerDigital-[A-Za-z]+\.(latin|khmer)\.woff2)$/;
 const ASSET_TYPES = {
+  // The mark, used as the page's icon so browsers do not go looking for /favicon.ico.
+  '/kagger.svg': 'image/svg+xml',
+  // The stylesheet for strict Content-Security-Policies: its fonts are files, not data: URLs.
+  '/kagger.linked.css': 'text/css; charset=utf-8',
   '/kagger.js': 'text/javascript; charset=utf-8',
   '/kagger.css': 'text/css; charset=utf-8',
   // The Khmer glyphs of the typeface; the page asks for it only when it shows Khmer text.
@@ -66,11 +71,12 @@ const scriptJson = (value) =>
  * Builds the HTML page that loads Kagger and mounts it with `options`. Pass
  * `inline: { js, css }` to embed the bundle in the page instead of linking it.
  */
-function renderHtml({ assetsUrl = '.', pageTitle = 'API reference', options = {}, inline } = {}) {
+function renderHtml({ assetsUrl = '.', pageTitle = 'API reference', options = {}, inline, fonts, favicon, inlineScript } = {}) {
   const assets = escapeHtml(String(assetsUrl).replace(/\/+$/, ''));
   const css = inline
     ? `<style>${String(inline.css).replace(/<\/style/gi, '<\\/style')}</style>`
-    : `<link rel="stylesheet" href="${assets}/kagger.css" />`;
+    : `<link rel="stylesheet" href="${assets}/${fonts === 'linked' ? 'kagger.linked.css' : 'kagger.css'}" />`;
+  const icon = favicon === false ? '' : `\n    <link rel="icon" href="${favicon ? escapeHtml(favicon) : `${assets}/kagger.svg`}" />`;
   const js = inline
     ? `<script>${String(inline.js).replace(/<\/script/gi, '<\\/script')}</script>`
     : `<script src="${assets}/kagger.js"></script>`;
@@ -79,13 +85,17 @@ function renderHtml({ assetsUrl = '.', pageTitle = 'API reference', options = {}
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(pageTitle)}</title>
+    <title>${escapeHtml(pageTitle)}</title>${inline ? '' : icon}
     ${css}
   </head>
   <body>
-    <div id="kagger"></div>
-    ${js}
-    <script>Kagger.mount('#kagger', ${scriptJson(options)});</script>
+    ${
+      inlineScript
+        ? // A static site with the whole spec in the page: a script holds it more compactly than an attribute.
+          `<div id="kagger"></div>\n    ${js}\n    <script>Kagger.mount('#kagger', ${scriptJson(options)});</script>`
+        : // The options ride on the element, so the page has no inline script for a Content-Security-Policy to refuse.
+          `<div id="kagger" data-kagger="${escapeHtml(JSON.stringify(options))}"></div>\n    ${js}`
+    }
   </body>
 </html>
 `;
@@ -107,7 +117,7 @@ function send(req, res, status, type, body) {
  *   app.use('/docs', kagger({ spec: openapiDocument }));
  */
 function kagger(config = {}) {
-  const { spec, basePath, assetsUrl, pageTitle, audience, ...options } = config;
+  const { spec, basePath, assetsUrl, pageTitle, audience, fonts, favicon, ...options } = config;
   if (audience !== undefined && spec === undefined) {
     throw new Error('Kagger: `audience` filters the document Kagger serves, so it needs `spec`. With `url`, filter the document where it is served (see filterSpec).');
   }
@@ -144,9 +154,17 @@ function kagger(config = {}) {
         const html = renderHtml({
           assetsUrl: assetsUrl ?? (base || '/'),
           pageTitle,
+          fonts,
+          favicon,
           options: spec === undefined ? options : { ...options, url: `${base}/openapi.json` },
         });
         return send(req, res, 200, 'text/html; charset=utf-8', html);
+      }
+      const font = assetsUrl === undefined ? FONT_FILE.exec(pathname) : null;
+      if (font) {
+        // Already compressed, and named by content that never changes for a version.
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        return send(req, res, 200, 'font/woff2', readAsset(`fonts/${font[1]}`));
       }
       if (ASSET_TYPES[pathname] && assetsUrl === undefined) {
         const asset = assetVariant(pathname.slice(1), req.headers['accept-encoding']);

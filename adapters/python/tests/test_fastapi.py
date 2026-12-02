@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from starlette.applications import Starlette
 
 from kagger import render_html, setup_kagger
+from helpers import assert_no_inline_script, options_of
 
 
 def make_app(**kwargs):
@@ -21,7 +22,9 @@ def test_replaces_swagger_ui_at_docs():
     res = make_app().get("/docs")
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/html")
-    assert "Kagger.mount('#kagger', {\"url\": \"/openapi.json\"})" in res.text
+    assert options_of(res.text) == {"url": "/openapi.json"}
+    assert_no_inline_script(res.text)
+    assert 'rel="icon" href="/docs/kagger.svg"' in res.text
     assert "swagger-ui" not in res.text
     assert "<title>Acme API reference</title>" in res.text
 
@@ -49,8 +52,10 @@ def test_custom_path_and_options():
     client = make_app(path="reference/", title="Acme </script>", accent_color="#e11d48", try_it=False)
     html = client.get("/reference").text
     assert 'src="/reference/kagger.js"' in html
-    assert '"accentColor": "#e11d48"' in html and '"tryIt": false' in html
-    assert "</script>\"" not in html and "\\u003c/script>" in html
+    options = options_of(html)
+    assert options["accentColor"] == "#e11d48" and options["tryIt"] is False
+    # A value that looks like markup comes back as it went in, and adds no element to the page.
+    assert options["title"] == "Acme </script>" and html.count("</script>") == 1
     # Swagger UI is left alone when Kagger lives elsewhere.
     assert "swagger-ui" in client.get("/docs").text
 
@@ -65,7 +70,7 @@ def test_respects_root_path_behind_a_proxy():
     app = FastAPI(root_path="/api")
     setup_kagger(app)
     html = TestClient(app, root_path="/api").get("/docs").text
-    assert '"url": "/api/openapi.json"' in html
+    assert options_of(html)["url"] == "/api/openapi.json"
     assert 'src="/api/docs/kagger.js"' in html
 
 
@@ -74,13 +79,13 @@ def test_starlette_needs_an_openapi_url():
         setup_kagger(Starlette())
     app = Starlette()
     setup_kagger(app, openapi_url="/schema.yaml")
-    assert '"url": "/schema.yaml"' in TestClient(app).get("/docs").text
+    assert options_of(TestClient(app).get("/docs").text)["url"] == "/schema.yaml"
 
 
 def test_unknown_options_are_rejected_at_setup():
     with pytest.raises(TypeError):
         setup_kagger(FastAPI(), colour="red")
-    assert '"theme": "dark"' in render_html(url="/x", theme="dark")
+    assert options_of(render_html(url="/x", theme="dark"))["theme"] == "dark"
 
 
 def test_assets_are_compressed_and_revalidated():

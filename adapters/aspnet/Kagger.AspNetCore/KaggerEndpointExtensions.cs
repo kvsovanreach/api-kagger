@@ -20,6 +20,8 @@ public static class KaggerEndpointExtensions
         ["kagger.css"] = "text/css; charset=utf-8",
         // The Khmer glyphs of the typeface; the page asks for it only when it shows Khmer text.
         ["kagger-khmer.css"] = "text/css; charset=utf-8",
+        // The mark, used as the page's icon.
+        ["kagger.svg"] = "image/svg+xml",
     };
 
     /// <summary>
@@ -131,8 +133,9 @@ public static class KaggerEndpointExtensions
         if (!options.Schemas) mount["schemas"] = false;
         if (!options.Persist) mount["persist"] = false;
 
-        // The default encoder escapes <, > and &, so a value cannot close the script element.
-        var json = JsonSerializer.Serialize(mount, new JsonSerializerOptions { Encoder = JavaScriptEncoder.Default });
+        // The options ride on the element as an attribute, so the page has no inline script for a
+        // Content-Security-Policy to refuse.
+        var json = WebUtility.HtmlEncode(JsonSerializer.Serialize(mount, new JsonSerializerOptions { Encoder = JavaScriptEncoder.Default }));
         var assets = WebUtility.HtmlEncode((options.AssetsUrl ?? root + prefix).TrimEnd('/'));
         var title = WebUtility.HtmlEncode(options.PageTitle);
 
@@ -143,12 +146,12 @@ public static class KaggerEndpointExtensions
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>{{title}}</title>
+                <link rel="icon" href="{{assets}}/kagger.svg" />
                 <link rel="stylesheet" href="{{assets}}/kagger.css" />
               </head>
               <body>
-                <div id="kagger"></div>
+                <div id="kagger" data-kagger="{{json}}"></div>
                 <script src="{{assets}}/kagger.js"></script>
-                <script>Kagger.mount('#kagger', {{json}});</script>
               </body>
             </html>
 

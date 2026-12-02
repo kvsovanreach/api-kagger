@@ -24,6 +24,8 @@ _ASSETS = {
     "kagger.css": "text/css; charset=utf-8",
     # The Khmer glyphs of the typeface; the page asks for it only when it shows Khmer text.
     "kagger-khmer.css": "text/css; charset=utf-8",
+    # The mark, used as the page's icon.
+    "kagger.svg": "image/svg+xml",
 }
 
 # Python keyword arguments and the Kagger.mount() options they map to.
@@ -134,12 +136,13 @@ def render_html(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{escape(page_title)}</title>
+    <link rel="icon" href="{assets}/kagger.svg" />
     <link rel="stylesheet" href="{assets}/kagger.css" />
   </head>
   <body>
-    <div id="kagger"></div>
+    <!-- The options ride on the element, so the page has no inline script for a Content-Security-Policy to refuse. -->
+    <div id="kagger" data-kagger="{escape(json.dumps(mount), quote=True)}"></div>
     <script src="{assets}/kagger.js"></script>
-    <script>Kagger.mount('#kagger', {_script_json(mount)});</script>
   </body>
 </html>
 """

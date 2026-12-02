@@ -50,7 +50,7 @@ def init_kagger(
         return Response(html, mimetype="text/html", headers=SECURITY_HEADERS)
 
     if assets_url is None:
-        @blueprint.route(f"{prefix}/<any(\"kagger.js\", \"kagger.css\", \"kagger-khmer.css\"):name>")
+        @blueprint.route(f"{prefix}/<any(\"kagger.js\", \"kagger.css\", \"kagger-khmer.css\", \"kagger.svg\"):name>")
         def kagger_asset(name: str) -> Response:
             status, body, headers = asset_response(
                 name, request.headers.get("Accept-Encoding"), request.headers.get("If-None-Match")
