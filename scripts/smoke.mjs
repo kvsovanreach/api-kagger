@@ -215,6 +215,12 @@ await page.fill('#oauth-oauth-client', 'demo-client');
 await page.click('[data-testid="oauth-oauth"]');
 await page.waitForSelector('.oauth-status.is-done, .oauth-status.is-error');
 check('OAuth authorization code flow returns a token', (await page.inputValue('#auth-oauth')).startsWith('oauth_'), await page.textContent('.oauth-status'));
+// A token from a sign-in is kept at once: closing the dialog with Escape must not lose it.
+await page.keyboard.press('Escape');
+await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+await page.click('[data-testid="authorize"]');
+check('a token survives closing the dialog without saving', (await page.inputValue('#auth-oauth')).startsWith('oauth_'));
+await page.click('[data-testid="oauth-open-oauth"]');
 const firstToken = await page.inputValue('#auth-oauth');
 // Client credentials: refused without a secret, accepted with one.
 await pick('[data-testid="oauth-flow-oauth"]', 'clientCredentials');

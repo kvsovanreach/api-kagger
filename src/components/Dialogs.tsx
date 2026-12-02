@@ -292,6 +292,7 @@ export function AuthDialog({
   environment,
   oauthDefaults,
   onGrant,
+  onToken,
   onSave,
   onClose,
 }: {
@@ -302,6 +303,8 @@ export function AuthDialog({
   oauthDefaults?: KaggerOptions['oauth'];
   /** Called when an OAuth sign-in succeeds, with what is needed to renew that scheme's token. */
   onGrant?: (schemeKey: string, grant: OAuthGrant) => void;
+  /** Called when a sign-in returns a token. It is kept at once, without waiting for "Save". */
+  onToken?: (schemeKey: string, token: string) => void;
   onSave: (auth: AuthValues) => void;
   onClose: () => void;
 }) {
@@ -343,7 +346,10 @@ export function AuthDialog({
                 <OAuthSignIn
                   scheme={s}
                   defaults={oauthDefaults}
-                  onToken={(token) => setDraft((v) => ({ ...v, [s.key]: token }))}
+                  onToken={(token) => {
+                    setDraft((v) => ({ ...v, [s.key]: token }));
+                    onToken?.(s.key, token);
+                  }}
                   onGrant={(grant) => onGrant?.(s.key, grant)}
                 />
               )}

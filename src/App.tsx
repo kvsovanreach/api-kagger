@@ -443,6 +443,21 @@ export default function App({ options }: { options: KaggerOptions }) {
     host.emit('auth-saved', { schemes: Object.keys(next).filter((key) => next[key]?.trim()) });
   };
 
+  /** Keeps a token the moment a sign-in returns it, so closing the dialog cannot lose it. */
+  const keepToken = (schemeKey: string, token: string) => {
+    if (!env || !specKey) return;
+    setAuthByEnv((current) => {
+      const all = { ...current, [env.id]: { ...current[env.id], [schemeKey]: token } };
+      try {
+        sessionStorage.setItem(`kagger.auth.${specKey}`, JSON.stringify(all));
+      } catch {
+        /* storage unavailable */
+      }
+      return all;
+    });
+    host.emit('auth-saved', { schemes: [schemeKey] });
+  };
+
   const selectEnv = (id: string) => {
     setEnvId(id);
     if (storageKey) saveEnvironments(storageKey, { custom: customEnvs, selected: id, variables: serverVars });
@@ -1185,6 +1200,7 @@ export default function App({ options }: { options: KaggerOptions }) {
           environment={environments.length > 1 ? env?.name : undefined}
           oauthDefaults={options.oauth}
           onGrant={storeGrant}
+          onToken={keepToken}
           onSave={saveAuth}
           onClose={closeDialog}
         />
