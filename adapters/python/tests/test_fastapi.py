@@ -81,3 +81,28 @@ def test_unknown_options_are_rejected_at_setup():
     with pytest.raises(TypeError):
         setup_kagger(FastAPI(), colour="red")
     assert '"theme": "dark"' in render_html(url="/x", theme="dark")
+
+
+def test_assets_are_compressed_and_revalidated():
+    import gzip
+
+    client = make_app()
+    plain = client.get("/docs/kagger.js", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers
+    assert plain.headers["x-content-type-options"] == "nosniff"
+
+    # Ask for the raw bytes: the test client would otherwise unpack them.
+    with client.stream("GET", "/docs/kagger.js", headers={"Accept-Encoding": "br;q=0, gzip"}) as packed:
+        raw = b"".join(packed.iter_raw())
+        assert packed.headers["content-encoding"] == "gzip"
+        assert packed.headers["vary"] == "Accept-Encoding"
+        etag = packed.headers["etag"]
+    assert len(raw) < len(plain.content) / 2
+    assert gzip.decompress(raw) == plain.content
+    assert etag != plain.headers["etag"]
+
+    again = client.get("/docs/kagger.js", headers={"Accept-Encoding": "gzip", "If-None-Match": etag})
+    assert again.status_code == 304 and again.content == b""
+    refused = client.get("/docs/kagger.js", headers={"Accept-Encoding": "gzip;q=0"})
+    assert "content-encoding" not in refused.headers
+    assert client.get("/docs").headers["x-content-type-options"] == "nosniff"

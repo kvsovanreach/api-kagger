@@ -40,16 +40,18 @@ class KaggerServiceProvider extends ServiceProvider
                     $assetsUrl ?: ($base.'/'.$path),
                     config('kagger.page_title') ?: config('app.name', 'API').' reference',
                     (array) config('kagger.options', []),
-                ))->header('Content-Type', 'text/html; charset=utf-8');
+                ))->header('Content-Type', 'text/html; charset=utf-8')->header('X-Content-Type-Options', 'nosniff');
             })->name('kagger');
 
             if (! $assetsUrl) {
                 foreach (self::ASSETS as $name => $type) {
-                    Route::get(($path === '' ? '' : $path.'/').$name, function () use ($name, $type) {
+                    Route::get(($path === '' ? '' : $path.'/').$name, function (Request $request) use ($name, $type) {
                         $file = __DIR__.'/../resources/dist/'.$name;
                         abort_unless(is_file($file), 500, "Kagger: {$name} is missing. Build Kagger so the bundle is copied into the package, or set kagger.assets_url.");
 
-                        return response()->file($file, ['Content-Type' => $type, 'Cache-Control' => 'public, max-age=3600']);
+                        [$status, $body, $headers] = Assets::respond($file, $type, (string) $request->header('Accept-Encoding'), (string) $request->header('If-None-Match'));
+
+                        return response($body, $status, $headers);
                     });
                 }
             }

@@ -14,7 +14,7 @@ schema view of drf-spectacular or Django Ninja.
 
 from typing import Any, List, Optional
 
-from . import _ASSETS, _read_asset, render_html
+from . import _ASSETS, SECURITY_HEADERS, asset_response, render_html
 
 __all__ = ["kagger_urls"]
 
@@ -49,7 +49,7 @@ def kagger_urls(
             page_title=page_title,
             **options,
         )
-        return HttpResponse(html, content_type="text/html; charset=utf-8")
+        return HttpResponse(html, content_type="text/html; charset=utf-8", headers=SECURITY_HEADERS)
 
     patterns = [path(prefix, kagger_page, name="kagger")]
     if route:
@@ -59,9 +59,10 @@ def kagger_urls(
     if assets_url is None:
         def asset(name: str) -> Any:
             def kagger_asset(request: Any) -> HttpResponse:
-                response = HttpResponse(_read_asset(name), content_type=_ASSETS[name])
-                response["Cache-Control"] = "public, max-age=3600"
-                return response
+                status, body, headers = asset_response(
+                    name, request.META.get("HTTP_ACCEPT_ENCODING"), request.META.get("HTTP_IF_NONE_MATCH")
+                )
+                return HttpResponse(body, status=status, headers=headers)
 
             return kagger_asset
 

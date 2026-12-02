@@ -604,9 +604,10 @@ the mock, so "Try it" works for an API that is not built yet.
 
 Each adapter serves the page together with its script and stylesheet, so there is nothing to copy.
 
-The Node adapters compress the bundle (Brotli or gzip, about 140 kB instead of 470 kB for the
-script) and answer repeat visits with `304 Not Modified`. The other adapters serve the files as
-they are, so turn on your framework's response compression in front of them.
+Every adapter sends the bundle compressed (about 140 kB instead of 470 kB for the script; Brotli
+or gzip from Node, gzip from the others), answers repeat visits with `304 Not Modified`, and sets
+`X-Content-Type-Options: nosniff`. The exception is Spring Boot, where the bundle is a static
+resource: set `server.compression.enabled=true` to compress it.
 
 ### Express, Connect and plain Node
 

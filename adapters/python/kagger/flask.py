@@ -9,7 +9,7 @@
 
 from typing import Any, Optional
 
-from . import _ASSETS, _read_asset, render_html
+from . import SECURITY_HEADERS, asset_response, render_html
 
 __all__ = ["init_kagger"]
 
@@ -47,13 +47,14 @@ def init_kagger(
             page_title=page_title or f"{app.name} reference",
             **options,
         )
-        return Response(html, mimetype="text/html")
+        return Response(html, mimetype="text/html", headers=SECURITY_HEADERS)
 
     if assets_url is None:
         @blueprint.route(f"{prefix}/<any(\"kagger.js\", \"kagger.css\"):name>")
         def kagger_asset(name: str) -> Response:
-            response = Response(_read_asset(name), content_type=_ASSETS[name])
-            response.headers["Cache-Control"] = "public, max-age=3600"
-            return response
+            status, body, headers = asset_response(
+                name, request.headers.get("Accept-Encoding"), request.headers.get("If-None-Match")
+            )
+            return Response(body, status=status, headers=headers)
 
     app.register_blueprint(blueprint)

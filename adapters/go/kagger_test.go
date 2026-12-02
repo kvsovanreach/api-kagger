@@ -1,6 +1,7 @@
 package kagger
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -112,5 +113,48 @@ func TestInvalidOptionsPanic(t *testing.T) {
 			}()
 			Handler(opts)
 		}()
+	}
+}
+
+func TestAssetCompressionAndCaching(t *testing.T) {
+	big := fstest.MapFS{
+		"kagger.js":  {Data: []byte(strings.Repeat(`console.log("kagger");`, 2000))},
+		"kagger.css": {Data: []byte("body{}")},
+	}
+	h := mounted("/docs", Options{SpecURL: "/openapi.json", Assets: big})
+	request := func(headers map[string]string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/docs/kagger.js", nil)
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	plain := request(nil)
+	if plain.Header().Get("Content-Encoding") != "" || plain.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("plain: %v", plain.Header())
+	}
+	packed := request(map[string]string{"Accept-Encoding": "br, gzip"})
+	if packed.Header().Get("Content-Encoding") != "gzip" || packed.Body.Len() >= plain.Body.Len()/10 || packed.Header().Get("Vary") != "Accept-Encoding" {
+		t.Errorf("gzip: %v, %d bytes of %d", packed.Header(), packed.Body.Len(), plain.Body.Len())
+	}
+	reader, err := gzip.NewReader(packed.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unpacked, _ := io.ReadAll(reader); string(unpacked) != plain.Body.String() {
+		t.Error("the gzipped body does not unpack to the original")
+	}
+	if packed.Header().Get("ETag") == plain.Header().Get("ETag") {
+		t.Error("the two encodings share an ETag")
+	}
+	again := request(map[string]string{"Accept-Encoding": "gzip", "If-None-Match": packed.Header().Get("ETag")})
+	if again.Code != 304 || again.Body.Len() != 0 {
+		t.Errorf("revalidation: %d with %d bytes", again.Code, again.Body.Len())
+	}
+	if refused := request(map[string]string{"Accept-Encoding": "gzip;q=0"}); refused.Header().Get("Content-Encoding") != "" {
+		t.Error("gzip;q=0 was ignored")
 	}
 }

@@ -17,12 +17,18 @@
 package kagger
 
 import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"html"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 // Options configures the reference page. The zero value of every field means
@@ -90,6 +96,8 @@ func Handler(opts Options) http.Handler {
 		mount = strings.TrimRight(mount, "/")
 		path := "/" + strings.Trim(r.URL.Path, "/")
 
+		// Never let a browser guess a different type for what is served here.
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		switch {
 		case path == "/":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -98,18 +106,94 @@ func Handler(opts Options) http.Handler {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			_, _ = w.Write(opts.Spec)
 		case assetTypes[path] != "" && opts.AssetsURL == "":
-			data, err := fs.ReadFile(opts.Assets, path[1:])
+			asset, err := assetCache.get(opts.Assets, path[1:], acceptsGzip(r.Header.Get("Accept-Encoding")))
 			if err != nil {
 				http.Error(w, "Kagger: "+path[1:]+" is missing from Options.Assets", http.StatusInternalServerError)
 				return
 			}
 			w.Header().Set("Content-Type", assetTypes[path])
-			w.Header().Set("Cache-Control", "public, max-age=3600")
-			_, _ = w.Write(data)
+			// Revalidated on every visit: an upgrade shows at once, an unchanged bundle costs a 304.
+			w.Header().Set("Cache-Control", "public, max-age=0, must-revalidate")
+			w.Header().Set("ETag", asset.etag)
+			w.Header().Set("Vary", "Accept-Encoding")
+			for _, tag := range strings.Split(r.Header.Get("If-None-Match"), ",") {
+				if strings.TrimSpace(tag) == asset.etag {
+					w.WriteHeader(http.StatusNotModified)
+					return
+				}
+			}
+			if asset.gzipped {
+				w.Header().Set("Content-Encoding", "gzip")
+			}
+			w.Header().Set("Content-Length", strconv.Itoa(len(asset.body)))
+			if r.Method != http.MethodHead {
+				_, _ = w.Write(asset.body)
+			}
 		default:
 			http.NotFound(w, r)
 		}
 	})
+}
+
+// variant is an asset ready to send, compressed once and kept.
+type variant struct {
+	body    []byte
+	etag    string
+	gzipped bool
+}
+
+type variantCache struct {
+	mu    sync.Mutex
+	items map[string]variant
+}
+
+var assetCache = variantCache{items: map[string]variant{}}
+
+func (c *variantCache) get(files fs.FS, name string, gzipped bool) (variant, error) {
+	data, err := fs.ReadFile(files, name)
+	if err != nil {
+		return variant{}, err
+	}
+	sum := sha1.Sum(data)
+	key := hex.EncodeToString(sum[:10])
+	if gzipped {
+		key += "-gzip"
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if found, ok := c.items[key]; ok {
+		return found, nil
+	}
+	out := variant{body: data, etag: `"` + key + `"`, gzipped: gzipped}
+	if gzipped {
+		var buffer bytes.Buffer
+		writer, _ := gzip.NewWriterLevel(&buffer, gzip.BestCompression)
+		_, _ = writer.Write(data)
+		_ = writer.Close()
+		out.body = buffer.Bytes()
+	}
+	c.items[key] = out
+	return out, nil
+}
+
+// acceptsGzip reports whether an Accept-Encoding header allows gzip (and does not rule it out with q=0).
+func acceptsGzip(header string) bool {
+	for _, part := range strings.Split(header, ",") {
+		fields := strings.Split(strings.TrimSpace(part), ";")
+		if !strings.EqualFold(strings.TrimSpace(fields[0]), "gzip") {
+			continue
+		}
+		for _, parameter := range fields[1:] {
+			parameter = strings.ReplaceAll(strings.TrimSpace(parameter), " ", "")
+			if value, ok := strings.CutPrefix(strings.ToLower(parameter), "q="); ok {
+				if q, err := strconv.ParseFloat(value, 64); err == nil && q == 0 {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func (o Options) validate() error {

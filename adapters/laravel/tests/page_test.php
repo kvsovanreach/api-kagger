@@ -3,7 +3,9 @@
 // A dependency-free check of the page builder: `php tests/page_test.php`.
 
 require __DIR__.'/../src/Page.php';
+require __DIR__.'/../src/Assets.php';
 
+use Kagger\Laravel\Assets;
 use Kagger\Laravel\Page;
 
 $failed = 0;
@@ -25,5 +27,16 @@ $check('escapes the page title', str_contains($html, '<title>Acme &lt;API&gt;</t
 $check('an option cannot close the script element', ! str_contains($html, '</script><b>') && str_contains($html, '</script>'));
 $check('passes options through and drops nulls', str_contains($html, '"tryIt":false') && str_contains($html, '"accentColor":"#e11d48"') && ! str_contains($html, '"logo"'));
 $check('an empty option list still renders an object', str_contains(Page::render('/s', '/a', 't'), "Kagger.mount('#kagger', {\"url\":\"/s\"});"));
+
+$file = tempnam(sys_get_temp_dir(), 'kagger');
+file_put_contents($file, str_repeat('console.log("kagger");', 2000));
+[$status, $plain, $headers] = Assets::respond($file, 'text/javascript');
+$check('an asset is sent as it is to clients that do not accept gzip', $status === 200 && ! isset($headers['Content-Encoding']) && $headers['X-Content-Type-Options'] === 'nosniff');
+[$status, $packed, $gzipHeaders] = Assets::respond($file, 'text/javascript', 'br;q=1, gzip');
+$check('an asset is gzipped for clients that accept it', $status === 200 && $gzipHeaders['Content-Encoding'] === 'gzip' && strlen($packed) < strlen($plain) / 10 && gzdecode($packed) === $plain && $gzipHeaders['ETag'] !== $headers['ETag']);
+[$status, $body] = Assets::respond($file, 'text/javascript', 'gzip', $gzipHeaders['ETag']);
+$check('an unchanged asset is answered with 304', $status === 304 && $body === '');
+$check('gzip;q=0 is respected', ! Assets::acceptsGzip('gzip;q=0, br') && Assets::acceptsGzip('deflate, GZIP;q=0.5') && ! Assets::acceptsGzip('identity'));
+unlink($file);
 
 exit($failed ? 1 : 0);

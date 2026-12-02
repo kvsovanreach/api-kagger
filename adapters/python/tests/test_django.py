@@ -40,7 +40,8 @@ def test_serves_assets():
     c = Client()
     js = c.get("/docs/kagger.js")
     assert js.status_code == 200 and js["Content-Type"].startswith("text/javascript") and b"Kagger" in js.content
-    assert js["Cache-Control"] == "public, max-age=3600"
+    assert js["Cache-Control"] == "public, max-age=0, must-revalidate"
+    assert js["ETag"] and js["X-Content-Type-Options"] == "nosniff"
     assert c.get("/docs/kagger.css")["Content-Type"].startswith("text/css")
     assert c.get("/api/schema/").json()["info"]["title"] == "Acme"
 

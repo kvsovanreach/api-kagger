@@ -1,6 +1,7 @@
 package io.github.kvsovanreach.kagger;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -24,7 +25,9 @@ public class KaggerController {
 
   @GetMapping(value = "${kagger.path:/docs}", produces = MediaType.TEXT_HTML_VALUE)
   @ResponseBody
-  public String page(HttpServletRequest request) {
+  public String page(HttpServletRequest request, HttpServletResponse response) {
+    // Never let a browser guess a different type for what is served here.
+    response.setHeader("X-Content-Type-Options", "nosniff");
     String context = request.getContextPath();
     String assets = properties.getAssetsUrl() != null
         ? properties.getAssetsUrl().replaceAll("/+$", "")

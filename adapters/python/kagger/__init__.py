@@ -7,10 +7,13 @@
     setup_kagger(app)            # replaces the default Swagger UI at /docs
 """
 
+import gzip
+import hashlib
 import json
+import re
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 __all__ = ["setup_kagger", "render_html", "__version__"]
 __version__ = "0.1.0"
@@ -70,6 +73,40 @@ def _read_asset(name: str) -> bytes:
             "repository (it copies the bundle here), or pass assets_url."
         )
     return file.read_bytes()
+
+
+_variants: Dict[Tuple[str, bool], Tuple[bytes, str]] = {}
+_ACCEPTS_GZIP = re.compile(r"(^|,)\s*gzip\s*(;\s*q=(?!0(\.0+)?\s*(,|$))[^,]*)?\s*(,|$)", re.I)
+
+#: Sent with every page and asset, so a browser never guesses a different type.
+SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff"}
+
+
+def asset_response(name: str, accept_encoding: Optional[str] = "", if_none_match: Optional[str] = "") -> Tuple[int, bytes, Dict[str, str]]:
+    """An asset ready to send: ``(status, body, headers)``.
+
+    The bundle is gzipped once for clients that accept it, and carries a
+    validator so a repeat visit is answered with ``304`` and no body.
+    """
+    compressed = bool(_ACCEPTS_GZIP.search(accept_encoding or ""))
+    key = (name, compressed)
+    if key not in _variants:
+        raw = _read_asset(name)
+        tag = hashlib.sha1(raw).hexdigest()[:20] + ("-gzip" if compressed else "")
+        _variants[key] = (gzip.compress(raw, 9, mtime=0) if compressed else raw, f'"{tag}"')
+    body, etag = _variants[key]
+    headers = {
+        "Content-Type": _ASSETS[name],
+        "Cache-Control": "public, max-age=0, must-revalidate",
+        "ETag": etag,
+        "Vary": "Accept-Encoding",
+        **SECURITY_HEADERS,
+    }
+    if etag in [part.strip() for part in (if_none_match or "").split(",")]:
+        return 304, b"", headers
+    if compressed:
+        headers["Content-Encoding"] = "gzip"
+    return 200, body, headers
 
 
 def render_html(
@@ -151,7 +188,8 @@ def setup_kagger(
                 assets_url=assets_url or (root + prefix) or "/",
                 page_title=title,
                 **options,
-            )
+            ),
+            headers=SECURITY_HEADERS,
         )
 
     app.add_route(path, kagger_page, methods=["GET"], include_in_schema=False)
@@ -159,11 +197,10 @@ def setup_kagger(
     if assets_url is None:
         def asset_route(name: str, media_type: str) -> None:
             async def kagger_asset(request: Request) -> Response:
-                return Response(
-                    _read_asset(name),
-                    media_type=media_type,
-                    headers={"Cache-Control": "public, max-age=3600"},
+                status, body, headers = asset_response(
+                    name, request.headers.get("accept-encoding"), request.headers.get("if-none-match")
                 )
+                return Response(body, status_code=status, headers=headers)
 
             app.add_route(f"{prefix}/{name}", kagger_asset, methods=["GET"], include_in_schema=False)
 
