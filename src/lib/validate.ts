@@ -1,3 +1,4 @@
+import { testPattern } from './safeRegex';
 import { CIRCULAR, type Operation, type ResponseDef, type Schema } from './openapi';
 import { translate as t } from './i18n';
 import type { LiveResponse } from './request';
@@ -129,11 +130,8 @@ function check(value: unknown, schema: Schema | undefined, path: string, out: Co
     if (typeof schema.minLength === 'number' && length < schema.minLength) out.add(path, `is ${length} characters long; the minimum is ${schema.minLength}`);
     if (typeof schema.maxLength === 'number' && length > schema.maxLength) out.add(path, `is ${length} characters long; the maximum is ${schema.maxLength}`);
     if (typeof schema.pattern === 'string') {
-      try {
-        if (!new RegExp(schema.pattern, 'u').test(value)) out.add(path, `${describe(value)} does not match the pattern ${schema.pattern}`);
-      } catch {
-        /* a pattern JavaScript cannot compile is not the response's fault */
-      }
+      // No verdict (null) for a pattern that cannot be compiled or is unsafe to run: not the response's fault.
+      if (testPattern(schema.pattern, value) === false) out.add(path, `${describe(value)} does not match the pattern ${schema.pattern}`);
     }
     const format = FORMATS[schema.format as string];
     if (format && !format.test(value)) out.add(path, `${describe(value)} is not a valid ${schema.format}`);

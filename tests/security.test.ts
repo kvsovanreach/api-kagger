@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { bundleExternalRefs } from '../shared/external-refs.mjs';
 import { buildModel, parseText } from '../src/lib/openapi';
 import { runOAuthFlow } from '../src/lib/oauth';
+import { looksCatastrophic, testPattern } from '../src/lib/safeRegex';
 import { safeImage, safeLink, safeUrl } from '../src/lib/url';
+import { validateSchema } from '../src/lib/validate';
 
 describe('URL guard', () => {
   it('lets web addresses through and refuses script URLs', () => {
@@ -73,5 +75,30 @@ describe('external references and the local disk', () => {
   it('does not resolve a pointer through the prototype chain', () => {
     const model = buildModel({ openapi: '3.0.3', info: { title: 'T', version: '1' }, paths: {}, components: { schemas: { A: { $ref: '#/constructor/prototype' } } } }, 'https://x.example/');
     expect(model.schemas[0].schema.description).toContain('Unresolved reference');
+  });
+});
+
+describe('patterns from a spec', () => {
+  it('recognises expressions that can take exponential time', () => {
+    for (const bad of ['(a+)+$', '^(a|a)*$', '(.*a){20}', '([a-zA-Z]+)*', '^(\\w+\\s?)+$', '((ab)*)+', '(x+x+)+y']) expect(looksCatastrophic(bad), bad).toBe(true);
+    for (const fine of ['^[a-z]+$', '^\\d{4}-\\d{2}-\\d{2}$', '^(GET|POST)$', '^cs_[a-z0-9_]+$', '(abc)+', '^[^()]+\\(\\w+\\)$', '^(a|b)?c$', '[(+*]+']) expect(looksCatastrophic(fine), fine).toBe(false);
+  });
+
+  it('gives no verdict instead of freezing', () => {
+    const started = Date.now();
+    expect(testPattern('(a+)+$', `${'a'.repeat(40)}!`)).toBeNull();
+    expect(testPattern('^[a-z]+$', 'x'.repeat(30_000))).toBeNull();
+    expect(testPattern('(', 'x')).toBeNull();
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(testPattern('^cs_[a-z_]+$', 'cs_pine_ridge')).toBe(true);
+    expect(testPattern('^cs_[a-z_]+$', 'Pine')).toBe(false);
+  });
+
+  it('is what response validation uses', () => {
+    const schema = { type: 'string', pattern: '(a+)+$' };
+    const started = Date.now();
+    expect(validateSchema(`${'a'.repeat(40)}!`, schema).issues).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(validateSchema('b', { type: 'string', pattern: '^a+$' }).issues).toHaveLength(1);
   });
 });
