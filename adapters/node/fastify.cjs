@@ -8,7 +8,7 @@
  *
  *   await app.register(kagger, { routePrefix: '/docs', spec: () => app.swagger() });
  */
-const { renderHtml, readAsset } = require('./index.cjs');
+const { renderHtml, readAsset, assetVariant } = require('./index.cjs');
 
 const ASSETS = {
   'kagger.js': 'text/javascript; charset=utf-8',
@@ -25,7 +25,7 @@ function kaggerFastify(fastify, config, done) {
   const mount = `${fastify.prefix ?? ''}${base}`;
 
   const page = (_request, reply) =>
-    reply.type('text/html; charset=utf-8').send(
+    reply.header('X-Content-Type-Options', 'nosniff').type('text/html; charset=utf-8').send(
       renderHtml({
         assetsUrl: assetsUrl ?? (mount || '/'),
         pageTitle,
@@ -43,7 +43,14 @@ function kaggerFastify(fastify, config, done) {
   }
   if (assetsUrl === undefined) {
     for (const [name, type] of Object.entries(ASSETS)) {
-      fastify.get(`${base}/${name}`, (_request, reply) => reply.header('Cache-Control', 'public, max-age=3600').type(type).send(readAsset(name)));
+      fastify.get(`${base}/${name}`, (request, reply) => {
+        // Compressed once and kept; an unchanged bundle is answered with a 304.
+        const asset = assetVariant(name, request.headers['accept-encoding']);
+        reply.header('Cache-Control', 'public, max-age=0, must-revalidate').header('ETag', asset.etag).header('Vary', 'Accept-Encoding').header('X-Content-Type-Options', 'nosniff');
+        if (String(request.headers['if-none-match'] ?? '').split(/\s*,\s*/).includes(asset.etag)) return reply.code(304).send();
+        if (asset.encoding) reply.header('Content-Encoding', asset.encoding);
+        return reply.type(type).send(asset.body);
+      });
     }
   }
   done();

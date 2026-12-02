@@ -3,8 +3,10 @@
  * Serves the Kagger API reference from a Node server. Works as Express or
  * Connect middleware and as a plain `http` request handler.
  */
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const ASSET_DIR = path.join(__dirname, '..', '..', 'dist', 'lib');
 const ASSET_TYPES = {
@@ -24,9 +26,38 @@ function readAsset(name) {
   return assetCache.get(name);
 }
 
+const variantCache = new Map();
+
+/**
+ * An asset ready to send: its bytes in the best encoding the client accepts,
+ * and a validator so a repeat visit costs a 304 instead of a download. Each
+ * variant is compressed once and kept.
+ */
+function assetVariant(name, acceptEncoding = '') {
+  const accepts = (encoding) => new RegExp(`(^|,)\\s*${encoding}\\s*(;\\s*q=(?!0(\\.0+)?\\s*(,|$))[^,]*)?\\s*(,|$)`, 'i').test(String(acceptEncoding));
+  const encoding = accepts('br') ? 'br' : accepts('gzip') ? 'gzip' : null;
+  const key = `${name}:${encoding}`;
+  if (!variantCache.has(key)) {
+    const raw = readAsset(name);
+    const body =
+      encoding === 'br'
+        ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
+        : encoding === 'gzip'
+          ? zlib.gzipSync(raw, { level: 9 })
+          : raw;
+    const etag = `"${crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 20)}${encoding ? `-${encoding}` : ''}"`;
+    variantCache.set(key, { body, encoding, etag });
+  }
+  return variantCache.get(key);
+}
+
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** JSON that is safe to place inside a <script> element. */
-const scriptJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
+const scriptJson = (value) =>
+  JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 
 /**
  * Builds the HTML page that loads Kagger and mounts it with `options`. Pass
@@ -60,6 +91,8 @@ function renderHtml({ assetsUrl = '.', pageTitle = 'API reference', options = {}
 function send(req, res, status, type, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', type);
+  // Never let a browser guess a different type for what is served here.
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Length', Buffer.byteLength(body));
   res.end(req.method === 'HEAD' ? undefined : body);
 }
@@ -83,7 +116,9 @@ function kagger(config = {}) {
     };
     const fail = (err) => {
       if (typeof next === 'function') return next(err);
-      send(req, res, 500, 'text/plain; charset=utf-8', err?.message ?? 'Internal error');
+      // The details stay on the server; a visitor has no use for a stack or a file path.
+      console.error('Kagger:', err);
+      send(req, res, 500, 'text/plain; charset=utf-8', 'The API reference could not be served. See the server log.');
     };
     if (req.method !== 'GET' && req.method !== 'HEAD') return pass();
 
@@ -108,8 +143,17 @@ function kagger(config = {}) {
         return send(req, res, 200, 'text/html; charset=utf-8', html);
       }
       if (ASSET_TYPES[pathname] && assetsUrl === undefined) {
-        res.setHeader('Cache-Control', 'public, max-age=3600');
-        return send(req, res, 200, ASSET_TYPES[pathname], readAsset(pathname.slice(1)));
+        const asset = assetVariant(pathname.slice(1), req.headers['accept-encoding']);
+        // Revalidated on every visit, so an upgrade shows at once and an unchanged bundle costs a 304.
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.setHeader('ETag', asset.etag);
+        res.setHeader('Vary', 'Accept-Encoding');
+        if (String(req.headers['if-none-match'] ?? '').split(/\s*,\s*/).includes(asset.etag)) {
+          res.statusCode = 304;
+          return res.end();
+        }
+        if (asset.encoding) res.setHeader('Content-Encoding', asset.encoding);
+        return send(req, res, 200, ASSET_TYPES[pathname], asset.body);
       }
       if (pathname === '/openapi.json' && spec !== undefined) {
         // The spec may be a value, a function, or a function returning a promise.
@@ -128,4 +172,4 @@ function kagger(config = {}) {
   };
 }
 
-module.exports = { kagger, renderHtml, readAsset };
+module.exports = { kagger, renderHtml, readAsset, assetVariant };

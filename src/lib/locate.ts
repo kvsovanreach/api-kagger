@@ -37,12 +37,13 @@ function walk(root: Node | null, pointer: string[]): { node: Node | null; depth:
 }
 
 /**
- * Finds the key that `pointer` (a path of keys, e.g. `['paths', '/pets', 'get']`)
- * names in a JSON or YAML document. When the full path is not there, the
- * deepest part that is there is returned, so a finding still lands near its
- * cause. Null when the text cannot be read at all.
+ * Reads a JSON or YAML document once and returns a function that finds the
+ * key a pointer (a path of keys, e.g. `['paths', '/pets', 'get']`) names.
+ * When the full path is not there, the deepest part that is there is
+ * returned, so a finding still lands near its cause. Null when the text
+ * cannot be read at all.
  */
-export function locate(text: string, pointer: string[]): Position | null {
+export function createLocator(text: string): ((pointer: string[]) => Position) | null {
   const lineCounter = new LineCounter();
   let root: Node | null;
   try {
@@ -51,18 +52,33 @@ export function locate(text: string, pointer: string[]): Position | null {
     return null;
   }
   if (!root) return null;
+  const seen = new Map<string, Position>();
 
-  let best = walk(root, pointer);
-  for (const [modern, legacy] of SWAGGER_2) {
-    if (best.depth === pointer.length) break;
-    if (modern.every((key, i) => pointer[i] === key)) {
-      const other = walk(root, [...legacy, ...pointer.slice(modern.length)]);
-      if (other.node && other.depth + modern.length - legacy.length > best.depth) best = other;
+  return (pointer) => {
+    const cacheKey = JSON.stringify(pointer);
+    const known = seen.get(cacheKey);
+    if (known) return known;
+    let best = walk(root, pointer);
+    for (const [modern, legacy] of SWAGGER_2) {
+      if (best.depth === pointer.length) break;
+      if (modern.every((key, i) => pointer[i] === key)) {
+        const other = walk(root, [...legacy, ...pointer.slice(modern.length)]);
+        if (other.node && other.depth + modern.length - legacy.length > best.depth) best = other;
+      }
     }
-  }
-  const range = best.node?.range;
-  if (!range) return { line: 1, column: 1, endColumn: 2 };
-  const start = lineCounter.linePos(range[0]);
-  const end = lineCounter.linePos(range[1]);
-  return { line: start.line, column: start.col, endColumn: end.line === start.line ? Math.max(end.col, start.col + 1) : start.col + 1 };
+    const range = best.node?.range;
+    let position: Position = { line: 1, column: 1, endColumn: 2 };
+    if (range) {
+      const start = lineCounter.linePos(range[0]);
+      const end = lineCounter.linePos(range[1]);
+      position = { line: start.line, column: start.col, endColumn: end.line === start.line ? Math.max(end.col, start.col + 1) : start.col + 1 };
+    }
+    seen.set(cacheKey, position);
+    return position;
+  };
+}
+
+/** One lookup. For many lookups in the same text, make a locator once with `createLocator`. */
+export function locate(text: string, pointer: string[]): Position | null {
+  return createLocator(text)?.(pointer) ?? null;
 }

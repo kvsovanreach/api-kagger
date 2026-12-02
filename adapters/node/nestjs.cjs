@@ -27,6 +27,7 @@ function setup(path, app, document, config = {}) {
   const base = `/${String(path).replace(/^\/+|\/+$/g, '')}`.replace(/\/$/, '');
   const reply = (res, type, body) => {
     http.setHeader(res, 'Content-Type', type);
+    http.setHeader(res, 'X-Content-Type-Options', 'nosniff');
     http.reply(res, body, 200);
   };
 

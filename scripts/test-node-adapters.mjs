@@ -1,5 +1,6 @@
 // Tests the Node adapters against real servers. Usage: `npm run build:lib && npm run test:adapters`.
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import express from 'express';
 import Fastify from 'fastify';
@@ -46,6 +47,25 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   check('express: serves the spec', res.status === 200 && (await res.json()).info.title === document.info.title);
   res = await fetch(`${server.url}/docs/nope`);
   check('express: unknown paths fall through', res.status === 404);
+
+  // Compression, validators and headers. fetch would decompress, so ask for the raw bytes.
+  const raw = (path, headers) =>
+    new Promise((resolve) => {
+      httpGet(`${server.url}${path}`, { headers }, (response) => {
+        const chunks = [];
+        response.on('data', (chunk) => chunks.push(chunk));
+        response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) }));
+      });
+    });
+  const plain = await raw('/docs/kagger.js', {});
+  const brotli = await raw('/docs/kagger.js', { 'accept-encoding': 'gzip, deflate, br' });
+  const gzip = await raw('/docs/kagger.js', { 'accept-encoding': 'gzip' });
+  const refused = await raw('/docs/kagger.js', { 'accept-encoding': 'br;q=0, gzip;q=0' });
+  check('express: assets are compressed for clients that accept it', brotli.headers['content-encoding'] === 'br' && gzip.headers['content-encoding'] === 'gzip' && !plain.headers['content-encoding'] && !refused.headers['content-encoding'] && brotli.body.length < plain.body.length / 3 && brotliDecompressSync(brotli.body).equals(plain.body) && gunzipSync(gzip.body).equals(plain.body), `${plain.body.length} → br ${brotli.body.length}, gzip ${gzip.body.length}`);
+  const again = await raw('/docs/kagger.js', { 'accept-encoding': 'br', 'if-none-match': brotli.headers.etag });
+  check('express: an unchanged asset is answered with 304', again.status === 304 && again.body.length === 0 && brotli.headers.etag !== gzip.headers.etag && brotli.headers.vary === 'Accept-Encoding');
+  const pageHeaders = (await raw('/docs', {})).headers;
+  check('express: responses forbid content sniffing', pageHeaders['x-content-type-options'] === 'nosniff' && plain.headers['x-content-type-options'] === 'nosniff');
   res = await fetch(`${server.url}/health`);
   check('express: other routes are untouched', (await res.text()) === 'ok');
 
