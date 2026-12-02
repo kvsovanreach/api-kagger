@@ -1,5 +1,7 @@
 // Checks the embeddable bundle (dist/lib) through examples/embed.html.
 // Usage: `npm run build:lib`, then `npm run smoke:embed`.
+import { createHash } from 'node:crypto';
+import { createServer as createHttpServer } from 'node:http';
 import { engine, isChrome, launch } from './browser.mjs';
 import { fileURLToPath } from 'node:url';
 import { serve } from './serve.mjs';
@@ -226,6 +228,70 @@ const guarded = await page.evaluate(() => ({ links: [...document.querySelectorAl
 check('script URLs in options are dropped', guarded.links.join() === 'mailto:api@acme.example' && guarded.edit === 0 && guarded.logo === 0 && guarded.scripts === 0, JSON.stringify(guarded));
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Plain', version: '1' }, paths: {} } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Plain');
+
+// AsyncAPI over WebSocket: connect to a channel, send a message, see what comes back.
+{
+  const frame = (text) => {
+    const data = Buffer.from(text);
+    return Buffer.concat([data.length < 126 ? Buffer.from([0x81, data.length]) : Buffer.from([0x81, 126, data.length >> 8, data.length & 255]), data]);
+  };
+  const paths = [];
+  const wsServer = createHttpServer().on('upgrade', (request, socket) => {
+    paths.push(request.url);
+    const accept = createHash('sha1').update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.write(frame(JSON.stringify({ type: 'welcome', room: request.url })));
+    socket.on('data', (buffer) => {
+      const opcode = buffer[0] & 0x0f;
+      if (opcode === 8) return socket.end(Buffer.from([0x88, 0x02, 0x03, 0xe8]));
+      if (opcode !== 1) return;
+      let length = buffer[1] & 0x7f;
+      let at = 2;
+      if (length === 126) {
+        length = buffer.readUInt16BE(2);
+        at = 4;
+      }
+      const mask = buffer.subarray(at, at + 4);
+      const text = Buffer.from(buffer.subarray(at + 4, at + 4 + length).map((byte, i) => byte ^ mask[i % 4])).toString();
+      socket.write(frame(JSON.stringify({ type: 'echo', got: JSON.parse(text) })));
+    });
+    socket.on('error', () => {});
+  });
+  await new Promise((done) => wsServer.listen(0, '127.0.0.1', done));
+  const wsPort = wsServer.address().port;
+  await page.evaluate((port) => window.instance.update({
+    persist: false,
+    spec: {
+      asyncapi: '2.6.0', info: { title: 'Chat', version: '1' },
+      servers: { live: { url: `127.0.0.1:${port}`, protocol: 'ws' } },
+      channels: { 'rooms/{roomId}': {
+        publish: { operationId: 'say', summary: 'Say something', message: { payload: { type: 'object', properties: { text: { type: 'string', example: 'hello' } } } } },
+        subscribe: { operationId: 'listen', summary: 'Hear the room', message: { payload: { type: 'object', properties: { type: { type: 'string' } } } } },
+      } },
+    },
+  }), wsPort);
+  await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Chat');
+  check('WebSocket channels get a console', (await page.locator('.channel-console').count()) === 2);
+  await page.click('[data-testid="try-say"]');
+  await page.click('[data-testid="ws-connect-say"]');
+  check('a missing channel parameter is asked for before connecting', (await page.textContent('[data-testid="ws-log-say"]')).includes('Fill in roomId first.') && paths.length === 0);
+  await page.fill('#ws-say-roomId', 'lobby 1');
+  check('the address follows the parameter', (await page.inputValue('[data-testid="ws-url-say"]')) === `ws://127.0.0.1:${wsPort}/rooms/lobby%201`);
+  await page.click('[data-testid="ws-connect-say"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="ws-log-say"]')?.textContent.includes('welcome'));
+  check('connecting shows what the server sends', (await page.textContent('[data-testid="ws-status-say"]')).trim() === 'Connected' && paths[0] === '/rooms/lobby%201' && (await page.textContent('[data-testid="ws-log-say"]')).includes('"room": "/rooms/lobby%201"'));
+  check('the message starts as the example from the spec', (await page.inputValue('#ws-message-say')).includes('"text": "hello"'));
+  await page.click('[data-testid="ws-send-say"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="ws-log-say"]')?.textContent.includes('echo'));
+  const wsLog = await page.textContent('[data-testid="ws-log-say"]');
+  check('a sent message and its answer are logged', wsLog.includes('↑ sent') && wsLog.includes('↓ received') && wsLog.includes('"got"'), wsLog.slice(0, 300));
+  await page.click('[data-testid="ws-disconnect-say"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="ws-status-say"]')?.textContent.trim() === 'Not connected');
+  check('disconnecting closes the connection and says so', (await page.textContent('[data-testid="ws-log-say"]')).includes('Closed (1000)') && (await page.isDisabled('[data-testid="ws-send-say"]')));
+  await page.click('[data-testid="try-listen"]');
+  check('a receive-only channel has no message box', (await page.locator('#ws-message-listen').count()) === 0 && (await page.locator('[data-testid="ws-connect-listen"]').count()) === 1);
+  wsServer.close();
+}
 
 // Server variables can be changed from the Environments dialog.
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Regions', version: '1' }, servers: [{ url: 'https://{region}.api.example/{version}', description: 'Cloud', variables: { region: { default: 'eu', enum: ['eu', 'us'] }, version: { default: 'v1' } } }], paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));

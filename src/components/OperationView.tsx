@@ -1,3 +1,4 @@
+import { ChannelConsole } from './ChannelConsole';
 import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { HostContext } from '../lib/host';
 import { exampleFromSchema } from '../lib/example';
@@ -603,6 +604,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
       </div>
 
       <aside className="op-aside">
+        {tryIt && isWebhook && (op.verb === 'pub' || op.verb === 'sub') && /^wss?:\/\//i.test(serverUrl) && <ChannelConsole op={op} serverUrl={serverUrl} />}
         {tryIt && !isWebhook && op.tryIt && (
         <div className={`console ${consoleOpen ? 'is-open' : ''}`}>
           <div className="console-bar">
@@ -649,7 +651,6 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
               )}
 
               {op.parameters
-                .filter((p) => p.in !== 'cookie')
                 .map((p) => {
                   const key = paramKey(p);
                   const id = `${op.id}-${key}`;

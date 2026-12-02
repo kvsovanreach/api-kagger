@@ -97,6 +97,7 @@ Boot, Go, Laravel and ASP.NET Core.
 - [Asks before anything that cannot be undone](#confirmation-prompts), such as sending a DELETE.
 - Image previews and downloads for binary responses.
 - Streaming responses (Server-Sent Events, line-delimited JSON) shown as they arrive, with Stop.
+- [WebSocket channels](#websocket-channels) from AsyncAPI documents: connect, send and watch messages.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and the differences are listed.
 - Authorize with API keys, bearer and basic auth, AWS Signature V4, or OAuth 2 (authorization code
@@ -468,6 +469,16 @@ app.use('/docs', requireValidToken, kagger({
 `requireValidToken` is your own middleware: Kagger does not verify tokens on the server. The
 standalone app takes the same settings from its address: `?login=<issuer>&client=<clientId>`,
 with `&loginRequired=1` and `&loginScheme=<scheme>`.
+
+### WebSocket channels
+
+For an AsyncAPI document whose selected server is `ws://` or `wss://`, each channel gets a live
+console: fill in the channel's parameters, connect, and messages are listed as they arrive. Channels
+you may publish to also get a message box, starting from the example in the spec.
+
+A browser cannot set headers on a WebSocket, so the address is editable: add a token or anything
+else the server expects to the query string. Other protocols (MQTT, Kafka, AMQP) are documented
+but cannot be tried from a page.
 
 ### Request signing
 

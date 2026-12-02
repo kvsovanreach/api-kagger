@@ -42,6 +42,8 @@ export function convertAsyncApi(doc: any): any {
     webhooks[key] = {
       post: {
         'x-kagger-verb': verb,
+        // The channel's own address, which the entry's key may have a suffix after.
+        'x-kagger-request-path': channelName,
         operationId: operation.operationId,
         summary: operation.summary ?? operation.title ?? first.title ?? first.summary ?? `${action === 'send' ? 'Publish to' : 'Subscribe to'} ${channelName}`,
         description: [operation.description, channel?.description, first.description].filter(Boolean).join('\n\n') || undefined,
