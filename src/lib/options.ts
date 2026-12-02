@@ -164,6 +164,11 @@ export interface KaggerOptions {
     /** Scopes ticked by default. When omitted, every scope the flow offers is ticked. */
     scopes?: string[];
   };
+  /**
+   * Where the Khmer half of the typeface (kagger-khmer.css) is loaded from when a page shows
+   * Khmer text. By default it is looked for beside kagger.css. `false` never loads it.
+   */
+  khmerFontUrl?: string | false;
   /** @internal URL of a sample document offered in the "Open spec" dialog. */
   sampleUrl?: string;
 }

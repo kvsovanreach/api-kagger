@@ -502,8 +502,18 @@ if (isChrome) {
 }
 
 // Khmer interface.
+check('the English page does not fetch the Khmer glyphs', (await page.locator('[data-kagger-khmer]').count()) === 0);
 await page.goto(`${base}?lang=km`);
 await page.waitForSelector('.intro h1');
+const khmerFaces = await page.evaluate(async () => {
+  await new Promise((done) => {
+    const link = document.querySelector('[data-kagger-khmer]');
+    if (!link || link.sheet) done();
+    else link.addEventListener('load', done), link.addEventListener('error', done);
+  });
+  return (await document.fonts.load('600 16px "Khmer Digital"', 'ស')).length;
+});
+check('the Khmer page fetches the Khmer glyphs', (await page.locator('[data-kagger-khmer]').count()) === 1 && khmerFaces === 1, String(khmerFaces));
 const km = await page.evaluate(() => ({
   lang: document.querySelector('.kagger').lang,
   search: document.querySelector('.search-trigger span').textContent,

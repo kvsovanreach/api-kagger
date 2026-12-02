@@ -76,6 +76,8 @@ type Options struct {
 var assetTypes = map[string]string{
 	"/kagger.js":  "text/javascript; charset=utf-8",
 	"/kagger.css": "text/css; charset=utf-8",
+	// The Khmer glyphs of the typeface; the page asks for it only when it shows Khmer text.
+	"/kagger-khmer.css": "text/css; charset=utf-8",
 }
 
 // Handler returns an http.Handler that serves the reference page at its root,
@@ -107,6 +109,11 @@ func Handler(opts Options) http.Handler {
 			_, _ = w.Write(opts.Spec)
 		case assetTypes[path] != "" && opts.AssetsURL == "":
 			asset, err := assetCache.get(opts.Assets, path[1:], acceptsGzip(r.Header.Get("Accept-Encoding")))
+			if err != nil && path == "/kagger-khmer.css" {
+				// Optional: without it, Khmer text is shown in a system font.
+				http.NotFound(w, r)
+				return
+			}
 			if err != nil {
 				http.Error(w, "Kagger: "+path[1:]+" is missing from Options.Assets", http.StatusInternalServerError)
 				return

@@ -101,8 +101,20 @@ check('the switcher loads another API and records it in the URL', (await page.te
 await page.evaluate(() => history.replaceState(null, '', location.pathname));
 
 // Language: a built-in locale, and messages that override or add strings.
+const latinOnly = await page.evaluate(() => ({ link: document.querySelectorAll('[data-kagger-khmer]').length, latin: document.fonts.check('400 16px "Khmer Digital"', 'Search') }));
+check('a page without Khmer text does not fetch the Khmer glyphs', latinOnly.link === 0 && latinOnly.latin, JSON.stringify(latinOnly));
 await page.evaluate(() => window.instance.update({ persist: false, locale: 'km', messages: { Search: 'ស្វែង' }, spec: { openapi: '3.0.3', info: { title: 'ភាសា', version: '1' }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('.search-trigger span')?.textContent === 'ស្វែង');
+const khmerFont = await page.evaluate(async () => {
+  await new Promise((done) => {
+    const link = document.querySelector('[data-kagger-khmer]');
+    if (!link || link.sheet) done();
+    else link.addEventListener('load', done), link.addEventListener('error', done);
+  });
+  const faces = await document.fonts.load('400 16px "Khmer Digital"', 'ក');
+  return { href: document.querySelector('[data-kagger-khmer]')?.getAttribute('href') ?? '', faces: faces.length, links: document.querySelectorAll('[data-kagger-khmer]').length };
+});
+check('Khmer text fetches the Khmer glyphs, once, from beside kagger.css', khmerFont.href.endsWith('/dist/lib/kagger-khmer.css') && khmerFont.faces === 1 && khmerFont.links === 1, JSON.stringify(khmerFont));
 check('locale and messages translate the interface', (await page.textContent('.nav-intro')).trim() === 'សេចក្តីផ្តើម' && (await page.getAttribute('.kagger', 'lang')) === 'km');
 await page.evaluate(() => window.instance.update({ persist: false, locale: 'fr', messages: { 'Try it': 'Essayer' }, spec: { openapi: '3.0.3', info: { title: 'Langue', version: '1' }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('[data-testid="try-get-ping"]')?.textContent.trim() === 'Essayer');

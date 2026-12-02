@@ -7,6 +7,7 @@ const media = `${root}editors/vscode/media`;
 const files = [
   ['dist/lib/kagger.js', 'kagger.js'],
   ['dist/lib/kagger.css', 'kagger.css'],
+  ['dist/lib/kagger-khmer.css', 'kagger-khmer.css'],
   ['dist/node/core.mjs', 'core.mjs'],
 ];
 

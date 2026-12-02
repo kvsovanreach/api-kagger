@@ -12,7 +12,7 @@ const targets = [
 
 for (const target of targets) {
   mkdirSync(`${root}${target}`, { recursive: true });
-  for (const file of ['kagger.js', 'kagger.css']) {
+  for (const file of ['kagger.js', 'kagger.css', 'kagger-khmer.css']) {
     cpSync(`${root}dist/lib/${file}`, `${root}${target}/${file}`);
   }
   console.log(`copied bundle → ${target}`);

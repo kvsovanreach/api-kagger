@@ -18,6 +18,7 @@
       "default": "./dist/lib/kagger.js"
     },
     "./kagger.css": "./dist/lib/kagger.css",
+    "./kagger-khmer.css": "./dist/lib/kagger-khmer.css",
     "./package.json": "./package.json",
     "./express": {
       "types": "./adapters/node/index.d.ts",
@@ -47,7 +48,7 @@
     "dev": "vite",
     "build": "npm run typecheck && npm run build:app && npm run build:lib && npm run build:core && npm run build:types && npm run build:adapters",
     "build:app": "vite build",
-    "build:lib": "vite build --config vite.lib.config.ts",
+    "build:lib": "vite build --config vite.lib.config.ts && node scripts/build-khmer-css.mjs",
     "build:types": "tsc -p tsconfig.types.json",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",

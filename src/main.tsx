@@ -1,4 +1,5 @@
 import { mount } from './kagger';
+import khmerFontUrl from './khmer.css?url';
 
 // The standalone app: reads the spec URL from `?spec=` and lets visitors open their own.
 // `?url=` (the Swagger UI name) is accepted too, but the Vite dev server reserves it.
@@ -26,4 +27,5 @@ mount('#root', {
   previous: params.get('previous') || undefined,
   lint: true,
   sampleUrl,
+  khmerFontUrl,
 });

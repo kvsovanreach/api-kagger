@@ -20,6 +20,7 @@
   <ItemGroup>
     <EmbeddedResource Include="assets\kagger.js" LogicalName="kagger.js" Condition="Exists('assets\kagger.js')" />
     <EmbeddedResource Include="assets\kagger.css" LogicalName="kagger.css" Condition="Exists('assets\kagger.css')" />
+    <EmbeddedResource Include="assets\kagger-khmer.css" LogicalName="kagger-khmer.css" Condition="Exists('assets\kagger-khmer.css')" />
   </ItemGroup>
 
 </Project>

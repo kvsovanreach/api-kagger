@@ -11,6 +11,7 @@ class KaggerServiceProvider extends ServiceProvider
     private const ASSETS = [
         'kagger.js' => 'text/javascript; charset=utf-8',
         'kagger.css' => 'text/css; charset=utf-8',
+        'kagger-khmer.css' => 'text/css; charset=utf-8',
     ];
 
     public function register(): void

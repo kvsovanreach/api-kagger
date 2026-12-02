@@ -18,6 +18,8 @@ public static class KaggerEndpointExtensions
     {
         ["kagger.js"] = "text/javascript; charset=utf-8",
         ["kagger.css"] = "text/css; charset=utf-8",
+        // The Khmer glyphs of the typeface; the page asks for it only when it shows Khmer text.
+        ["kagger-khmer.css"] = "text/css; charset=utf-8",
     };
 
     /// <summary>

@@ -1,3 +1,4 @@
+import { ensureKhmerFont, hasKhmer } from './lib/khmerFont';
 import { safeImage, safeLink } from './lib/url';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CopyLinkButton } from './components/CodeBlock';
@@ -172,6 +173,11 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [chosenLocale, setChosenLocale] = useState(() => (options.languageSwitcher ? savedLocale() : null));
   const activeLocale = chosenLocale ?? options.locale ?? 'en';
   useState(() => setLocale(activeLocale, options.messages));
+  // The Khmer glyphs are a separate stylesheet, fetched only when Khmer text is on the page.
+  const hostText = `${options.title ?? ''}${options.footer ?? ''}${(options.pages ?? []).map((p) => p.title + p.content).join('')}${(options.links ?? []).map((l) => l.label).join('')}${JSON.stringify(options.messages ?? '')}`;
+  useEffect(() => {
+    if (activeLocale === 'km' || hasKhmer(hostText)) ensureKhmerFont(options.khmerFontUrl);
+  }, [activeLocale, hostText, options.khmerFontUrl]);
   useLayoutEffect(() => {
     setLocale(activeLocale, optionsRef.current.messages);
   }, [localeKey, activeLocale]);
@@ -274,6 +280,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         const text = source.kind === 'graphql' ? await introspect(source.url) : source.kind === 'url' ? await fetchSpec(source.url) : source.text;
         const base = source.kind !== 'text' ? new URL(source.url, location.href).href : location.href;
         const loaded = await loadDocument(text, base);
+        if (hasKhmer(text)) ensureKhmerFont(optionsRef.current.khmerFontUrl);
         const doc = loaded.doc;
         const model = restrictModel(loaded.model, { roles: optionsRef.current.roles, showInternal: optionsRef.current.showInternal });
         const lint = optionsRef.current.lint;

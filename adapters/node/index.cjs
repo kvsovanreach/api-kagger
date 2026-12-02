@@ -12,6 +12,8 @@ const ASSET_DIR = path.join(__dirname, '..', '..', 'dist', 'lib');
 const ASSET_TYPES = {
   '/kagger.js': 'text/javascript; charset=utf-8',
   '/kagger.css': 'text/css; charset=utf-8',
+  // The Khmer glyphs of the typeface; the page asks for it only when it shows Khmer text.
+  '/kagger-khmer.css': 'text/css; charset=utf-8',
 };
 const assetCache = new Map();
 

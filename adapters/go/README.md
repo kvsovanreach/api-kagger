@@ -6,7 +6,7 @@ A plain `http.Handler`, so it works with `net/http`, chi and gorilla/mux directl
 ```go
 import kagger "github.com/kvsovanreach/api-kagger/adapters/go"
 
-//go:embed kagger.js kagger.css
+//go:embed kagger.js kagger.css kagger-khmer.css
 var assets embed.FS
 
 mux.Handle("/docs/", http.StripPrefix("/docs", kagger.Handler(kagger.Options{
@@ -21,8 +21,9 @@ With gin: `r.GET("/docs/*any", gin.WrapH(http.StripPrefix("/docs", kagger.Handle
 ## Assets
 
 Go modules are fetched from source, so the built bundle is not included. Build Kagger
-(`npm install && npm run build` in the repository), copy `dist/lib/kagger.js` and
-`dist/lib/kagger.css` next to your code, and embed them as above. Or set `AssetsURL` to load them
+(`npm install && npm run build` in the repository), copy `dist/lib/kagger.js`,
+`dist/lib/kagger.css` and `dist/lib/kagger-khmer.css` (the Khmer glyphs; leave it out and Khmer
+text uses a system font) next to your code, and embed them as above. Or set `AssetsURL` to load them
 from wherever you host them.
 
 ## Options

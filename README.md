@@ -145,7 +145,9 @@ npm install
 npm run build
 ```
 
-That produces `dist/lib/kagger.js` and `dist/lib/kagger.css`. Serve those two files and mount Kagger
+That produces `dist/lib/kagger.js`, `dist/lib/kagger.css` and `dist/lib/kagger-khmer.css`. Serve them
+from one folder (the third holds the Khmer glyphs and is only fetched by pages that show Khmer
+text; without it, Khmer falls back to a system font) and mount Kagger
 on a page:
 
 ```html
@@ -201,6 +203,7 @@ behind it, so the console works straight away.
 | `previous`      | `string \| object`            |          | The previous version of the spec (URL or document), to show what changed. |
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
+| `khmerFontUrl`  | `string \| false`             |          | Where `kagger-khmer.css` is fetched from when Khmer text appears. Default: beside `kagger.css`. `false` never fetches it. |
 | `feedback`      | `string \| function`          |          | Ask "Was this helpful?" on each endpoint; a URL to POST to, or a handler. |
 | `editUrl`       | `string`                      |          | Template for an "Edit this endpoint" link: `{operationId}`, `{method}`, `{path}`, `{tag}`. |
 | `onEvent`       | `(name, detail) => void`      |          | Receive usage events; see [Events](#events).                     |
@@ -690,7 +693,7 @@ A plain `http.Handler` for `net/http`, chi, gin and echo. See [adapters/go](adap
 ```go
 mux.Handle("/docs/", http.StripPrefix("/docs", kagger.Handler(kagger.Options{
 	SpecURL: "/openapi.json",
-	Assets:  assets, // an embed.FS holding kagger.js and kagger.css
+	Assets:  assets, // an embed.FS holding kagger.js, kagger.css and (optionally) kagger-khmer.css
 })))
 ```
 

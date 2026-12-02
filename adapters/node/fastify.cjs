@@ -13,6 +13,7 @@ const { renderHtml, readAsset, assetVariant } = require('./index.cjs');
 const ASSETS = {
   'kagger.js': 'text/javascript; charset=utf-8',
   'kagger.css': 'text/css; charset=utf-8',
+  'kagger-khmer.css': 'text/css; charset=utf-8',
 };
 
 function kaggerFastify(fastify, config, done) {

@@ -255,20 +255,23 @@ async function build(specLocations, values) {
   const out = resolve(values.out);
   const js = readAsset('kagger.js');
   const css = readAsset('kagger.css');
+  const khmerCss = readAsset('kagger-khmer.css');
   await mkdir(out, { recursive: true });
 
   // The spec is inlined so the page also works when opened straight from disk.
   const html = renderHtml({
     pageTitle: values['page-title'] ?? `${title} reference`,
     options: { ...mountOptions(values), ...content },
-    inline: values['single-file'] ? { js: js.toString('utf8'), css: css.toString('utf8') } : undefined,
+    // One file has nowhere to fetch the Khmer glyphs from, so they go in too.
+    inline: values['single-file'] ? { js: js.toString('utf8'), css: css.toString('utf8') + khmerCss.toString('utf8') } : undefined,
   });
   await writeFile(join(out, 'index.html'), html);
   const written = ['index.html'];
   if (!values['single-file']) {
     await writeFile(join(out, 'kagger.js'), js);
     await writeFile(join(out, 'kagger.css'), css);
-    written.push('kagger.js', 'kagger.css');
+    await writeFile(join(out, 'kagger-khmer.css'), khmerCss);
+    written.push('kagger.js', 'kagger.css', 'kagger-khmer.css');
   }
   const bundled = externalDocuments ? ` (bundled ${externalDocuments} referenced ${externalDocuments === 1 ? 'file' : 'files'})` : '';
   const what = loaded.length > 1 ? `${loaded.length} APIs` : `"${title}"`;
