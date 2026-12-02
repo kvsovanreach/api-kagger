@@ -171,6 +171,7 @@ function ValidationNotice({ validation }: { validation: Validation }) {
 /** The edit link and the "Was this helpful?" prompt under an endpoint, when the page asked for them. */
 function EndpointFooter({ op }: { op: Operation }) {
   const host = useContext(HostContext);
+  const t = useT();
   const [helpful, setHelpful] = useState<boolean | null>(null);
   const [comment, setComment] = useState('');
   const [state, setState] = useState<'asking' | 'sending' | 'sent' | 'failed'>('asking');
@@ -192,16 +193,16 @@ function EndpointFooter({ op }: { op: Operation }) {
       {host.sendFeedback && (
         <div className="feedback" data-testid={`feedback-${op.id}`}>
           {state === 'sent' ? (
-            <span role="status">Thanks for the feedback.</span>
+            <span role="status">{t('Thanks for the feedback.')}</span>
           ) : helpful === null ? (
             <>
-              <span id={`feedback-q-${op.id}`}>Was this helpful?</span>
+              <span id={`feedback-q-${op.id}`}>{t('Was this helpful?')}</span>
               <span role="group" aria-labelledby={`feedback-q-${op.id}`} className="feedback-answers">
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setHelpful(true)}>
-                  Yes
+                <button type="button" className="btn btn-outline btn-sm" data-answer="yes" onClick={() => setHelpful(true)}>
+                  {t('Yes')}
                 </button>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setHelpful(false)}>
-                  No
+                <button type="button" className="btn btn-outline btn-sm" data-answer="no" onClick={() => setHelpful(false)}>
+                  {t('No')}
                 </button>
               </span>
             </>
@@ -213,12 +214,12 @@ function EndpointFooter({ op }: { op: Operation }) {
                 void submit(helpful, comment);
               }}
             >
-              <label htmlFor={`feedback-${op.id}`}>{helpful ? 'Glad to hear it. Anything to add?' : 'Sorry about that. What was missing or wrong?'}</label>
+              <label htmlFor={`feedback-${op.id}`}>{helpful ? t('Glad to hear it. Anything to add?') : t('Sorry about that. What was missing or wrong?')}</label>
               <textarea id={`feedback-${op.id}`} rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
               <span className="feedback-actions">
-                {state === 'failed' && <span className="form-error">It could not be sent. Try again?</span>}
+                {state === 'failed' && <span className="form-error">{t('It could not be sent. Try again?')}</span>}
                 <button type="submit" className="btn btn-primary btn-sm" disabled={state === 'sending'}>
-                  Send feedback
+                  {t('Send feedback')}
                 </button>
               </span>
             </form>
@@ -227,7 +228,7 @@ function EndpointFooter({ op }: { op: Operation }) {
       )}
       {editHref && (
         <a className="edit-link" href={editHref} target="_blank" rel="noopener noreferrer">
-          Edit this endpoint
+          {t('Edit this endpoint')}
         </a>
       )}
     </div>

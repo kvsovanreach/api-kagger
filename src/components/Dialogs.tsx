@@ -232,7 +232,7 @@ function OAuthSignIn({
 
       {flow.scopes.length > 0 && (
         <fieldset className="oauth-scopes">
-          <legend>Scopes</legend>
+          <legend>{translate('Scopes')}</legend>
           {flow.scopes.map((s) => (
             <label key={s.name}>
               <input
@@ -274,7 +274,7 @@ function OAuthSignIn({
 
       {interactive && (
         <p className="auth-hint">
-          Register this redirect URL with the provider: <code className="chip">{redirectUri()}</code>
+          {translate('Register this redirect URL with the provider:')} <code className="chip">{redirectUri()}</code>
         </p>
       )}
 
@@ -285,7 +285,7 @@ function OAuthSignIn({
           </span>
         )}
         <button type="button" className="btn btn-outline btn-sm" onClick={start} disabled={status.kind === 'busy'} data-testid={`oauth-${scheme.key}`}>
-          {status.kind === 'busy' ? 'Waiting…' : interactive ? 'Sign in' : flow.kind === 'deviceCode' ? 'Get a code' : 'Get token'}
+          {status.kind === 'busy' ? translate('Waiting…') : interactive ? translate('Sign in') : flow.kind === 'deviceCode' ? translate('Get a code') : translate('Get token')}
         </button>
       </div>
     </div>
@@ -606,8 +606,8 @@ export function LintDialog({ report, onPick, onClose }: { report: LintReport; on
       <div className="dialog-body">
         <p className="dialog-lead">
           {report.issues.length
-            ? 'Things in the spec that make this reference harder to read or the console harder to use. Shown to you because the lint option is on; visitors of embedded docs do not see it.'
-            : 'No problems found. Every endpoint has what the reference and the console need.'}
+            ? translate('Things in the spec that make this reference harder to read or the console harder to use. Shown to you because the lint option is on; visitors of embedded docs do not see it.')
+            : translate('No problems found. Every endpoint has what the reference and the console need.')}
         </p>
         {(['error', 'warning', 'info'] as const).map((severity) => {
           const group = report.issues.filter((i) => i.severity === severity);
@@ -615,7 +615,7 @@ export function LintDialog({ report, onPick, onClose }: { report: LintReport; on
           return (
             <section key={severity} className={`lint-group lint-${severity}`}>
               <h3>
-                {SEVERITY_LABEL[severity]} <span>{group.length}</span>
+                {translate(SEVERITY_LABEL[severity])} <span>{group.length}</span>
               </h3>
               <ul>
                 {group.map((issue, i) => (

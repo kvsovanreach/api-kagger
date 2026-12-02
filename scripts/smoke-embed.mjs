@@ -116,6 +116,11 @@ const khmerFont = await page.evaluate(async () => {
 });
 check('Khmer text fetches the Khmer glyphs, once, from beside kagger.css', khmerFont.href.endsWith('/dist/lib/kagger-khmer.css') && khmerFont.faces === 1 && khmerFont.links === 1, JSON.stringify(khmerFont));
 check('locale and messages translate the interface', (await page.textContent('.nav-intro')).trim() === 'សេចក្តីផ្តើម' && (await page.getAttribute('.kagger', 'lang')) === 'km');
+await page.evaluate(() => window.instance.update({ persist: false, locale: 'km', feedback: () => {}, spec: { openapi: '3.0.3', info: { title: 'ភាសា', version: '1' }, paths: { '/ping': { get: { operationId: 'ping', summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
+await page.waitForSelector('[data-testid="feedback-ping"]');
+check('the feedback question is translated too', (await page.textContent('[data-testid="feedback-ping"]')).includes('តើព័ត៌មាននេះមានប្រយោជន៍ទេ?'));
+await page.evaluate(() => window.instance.update({ persist: false, locale: 'km', feedback: undefined, spec: { openapi: '3.0.3', info: { title: 'ភាសា', version: '1' }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
+await page.waitForFunction(() => !document.querySelector('[data-testid="feedback-ping"]'));
 await page.evaluate(() => window.instance.update({ persist: false, locale: 'fr', messages: { 'Try it': 'Essayer' }, spec: { openapi: '3.0.3', info: { title: 'Langue', version: '1' }, paths: { '/ping': { get: { summary: 'Ping', responses: { 200: { description: 'ok' } } } } } } }));
 await page.waitForFunction(() => document.querySelector('[data-testid="try-get-ping"]')?.textContent.trim() === 'Essayer');
 check('a custom locale falls back to English for untranslated text', (await page.textContent('.nav-intro')).trim() === 'Introduction');
@@ -197,7 +202,7 @@ check('x-kagger-try-it: false removes the console for that endpoint', (await pag
 const look = await page.evaluate(() => ({ font: getComputedStyle(document.querySelector('.intro h1')).fontFamily, radius: getComputedStyle(document.querySelector('.code-card')).borderRadius, compact: document.querySelector('.kagger').classList.contains('density-compact'), link: document.querySelector('.topbar-link')?.textContent, footer: document.querySelector('.page-footer')?.textContent }));
 check('font, radius, density, links and footer options apply', look.font.startsWith('Georgia') && look.radius === '0px' && look.compact && look.link === 'Status' && look.footer.includes('Write to support.'), JSON.stringify(look));
 check('edit links are built from the template', (await page.getAttribute('#op-listtickets .edit-link', 'href')) === 'https://github.com/acme/api/search?q=listTickets&path=%2Ftickets');
-await page.locator('[data-testid="feedback-listtickets"] button', { hasText: 'No' }).click();
+await page.locator('[data-testid="feedback-listtickets"] button[data-answer="no"]').click();
 await page.fill('#feedback-listtickets', 'The pagination is not explained.');
 await page.locator('[data-testid="feedback-listtickets"] button[type="submit"]').click();
 await page.waitForFunction(() => document.querySelector('[data-testid="feedback-listtickets"]')?.textContent.includes('Thanks'));

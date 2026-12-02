@@ -148,6 +148,28 @@ const KM: Messages = {
   Format: 'រៀបចំទម្រង់',
   'Save a value as a variable…': 'រក្សាទុកតម្លៃជាអថេរ…',
   'Update it from every response of this endpoint': 'ធ្វើបច្ចុប្បន្នភាពវាពីគ្រប់ចម្លើយតបរបស់ចំណុចបញ្ចប់នេះ',
+  // Feedback, sign-in and the spec health dialog. Machine-drafted like the rest; not yet reviewed by a native speaker.
+  'Was this helpful?': 'តើព័ត៌មាននេះមានប្រយោជន៍ទេ?',
+  Yes: 'បាទ/ចាស',
+  No: 'ទេ',
+  'Glad to hear it. Anything to add?': 'រីករាយដែលបានឮដូច្នេះ។ មានអ្វីចង់បន្ថែមទេ?',
+  'Sorry about that. What was missing or wrong?': 'សូមអភ័យទោស។ តើមានអ្វីខ្វះ ឬមិនត្រឹមត្រូវ?',
+  'Send feedback': 'ផ្ញើមតិយោបល់',
+  'Thanks for the feedback.': 'សូមអរគុណចំពោះមតិយោបល់។',
+  'It could not be sent. Try again?': 'មិនអាចផ្ញើបានទេ។ សាកល្បងម្តងទៀត?',
+  'Edit this endpoint': 'កែសម្រួលចំណុចបញ្ចប់នេះ',
+  Scopes: 'វិសាលភាពសិទ្ធិ',
+  'Register this redirect URL with the provider:': 'សូមចុះបញ្ជី URL បញ្ជូនបន្តនេះជាមួយអ្នកផ្តល់សេវា៖',
+  'Waiting…': 'កំពុងរង់ចាំ…',
+  'Sign in': 'ចូលគណនី',
+  'Get a code': 'យកកូដ',
+  'Get token': 'យក token',
+  Errors: 'កំហុស',
+  Warnings: 'ការព្រមាន',
+  Suggestions: 'សំណូមពរ',
+  'Things in the spec that make this reference harder to read or the console harder to use. Shown to you because the lint option is on; visitors of embedded docs do not see it.':
+    'ចំណុចនៅក្នុង spec ដែលធ្វើឱ្យឯកសារនេះពិបាកអាន ឬធ្វើឱ្យកុងសូលពិបាកប្រើ។ បង្ហាញដល់អ្នកដោយសារជម្រើស lint ត្រូវបានបើក អ្នកទស្សនាឯកសារដែលបានបង្កប់មិនឃើញវាទេ។',
+  'No problems found. Every endpoint has what the reference and the console need.': 'រកមិនឃើញបញ្ហាទេ។ គ្រប់ចំណុចបញ្ចប់មានអ្វីដែលឯកសារ និងកុងសូលត្រូវការ។',
 };
 
 const BUILT_IN: Record<string, Messages> = { en: {}, km: KM };
