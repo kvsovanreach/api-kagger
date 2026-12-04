@@ -1073,7 +1073,9 @@ Set `BROWSER=firefox` or `BROWSER=webkit` to run `smoke` and `smoke:embed` in th
 
 The other adapters have their own tests under `adapters/`: `pytest` in `adapters/python`,
 `go test ./...` in `adapters/go`, `mvn test` in `adapters/spring`, and
-`php tests/page_test.php` in `adapters/laravel`. The ASP.NET adapter has no test project yet.
+`php tests/page_test.php` in `adapters/laravel` and `dotnet test` in
+`adapters/aspnet/Kagger.AspNetCore.Tests`. `npm run test:all-adapters` runs all of them, using
+Docker for the languages that are not installed.
 `npm run version:set <version>` writes a version into every package at once, and
 `node scripts/perf.mjs <pageUrl>` times a page becoming usable and a burst of scrolling.
 
@@ -1108,8 +1110,8 @@ Known limits:
 - **Khmer** is a draft that a native speaker has not reviewed. The individual lint findings, the
   version comparison and field-level validation messages are English only.
 - **Mutual TLS** is left to the browser, and message brokers other than WebSocket have no console.
-- **The ASP.NET adapter** has no automated tests, and the VS Code extension and the GitHub Action
-  have only been exercised outside their hosts (a stand-in editor; the action's script run locally).
+- **The VS Code extension and the GitHub Action** have only been exercised outside their hosts (a
+  stand-in editor; the action's script run locally).
 
 ## Credits
 

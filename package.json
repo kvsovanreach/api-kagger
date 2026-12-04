@@ -55,6 +55,7 @@
     "smoke": "node scripts/smoke.mjs",
     "smoke:embed": "node scripts/smoke-embed.mjs",
     "test:adapters": "node scripts/test-node-adapters.mjs",
+    "test:all-adapters": "node scripts/test-all-adapters.mjs",
     "build:adapters": "node scripts/sync-adapter-assets.mjs",
     "test:cli": "node scripts/test-cli.mjs",
     "build:vscode": "node scripts/build-vscode.mjs",

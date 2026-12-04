@@ -27,8 +27,8 @@ to let visitors sign in to the docs.
 
 The bundle is sent gzipped, with an `ETag`, so repeat visits cost a `304`, and every response carries
 `X-Content-Type-Options: nosniff`. Three files are embedded: `kagger.js`, `kagger.css` and
-`kagger-khmer.css` (the Khmer glyphs, fetched only by pages that show Khmer text). There is no
-automated test project for this adapter yet.
+`kagger-khmer.css` (the Khmer glyphs, fetched only by pages that show Khmer text). Its tests are in
+`Kagger.AspNetCore.Tests` (`dotnet test`).
 
 ## Install
 
