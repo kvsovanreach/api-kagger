@@ -132,6 +132,15 @@ Boot, Go, Laravel and ASP.NET Core.
 - [A sign-in for the docs themselves](#signing-in-to-the-docs), through your OpenID Connect
   provider.
 - A [GitHub Action](#github-action) for lint, diff and verify in pull requests.
+- [Plugins](#plugins) for content under an endpoint, response viewers and request changes.
+
+**Fits into your application**
+
+- [React and Vue components](#react-and-vue), and an [embedded mode](#inside-another-application)
+  that leaves your router and layout alone.
+- Works under a strict [Content-Security-Policy](#content-security-policy).
+- Adapters for Node, Python, Ruby, Go, Spring Boot, Laravel, plain PHP and ASP.NET Core, each
+  tested, with [token verification](#signing-in-to-the-docs) built into the Node and Python ones.
 
 **Everything else**
 
@@ -1202,6 +1211,11 @@ Known limits:
 - **Khmer** is a draft that a native speaker has not reviewed. The individual lint findings, the
   version comparison and field-level validation messages are English only.
 - **Mutual TLS** is left to the browser, and message brokers other than WebSocket have no console.
+- **The spec filter** exists for Node, Python and Go. For Ruby, PHP, Java and .NET, run
+  `kagger filter` or filter where the document is produced. Token verification exists for Node
+  and Python.
+- **Embedded mode is not isolated** in a shadow root, so a host stylesheet's bare element
+  selectors reach Kagger's elements.
 - **The VS Code extension and the GitHub Action** have only been exercised outside their hosts (a
   stand-in editor; the action's script run locally).
 
