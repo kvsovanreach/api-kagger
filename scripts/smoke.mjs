@@ -542,6 +542,30 @@ if (isChrome) {
   await page.unroute('**/roles-spec.json');
 }
 
+// The React and Vue components, in small applications served by the dev server.
+for (const framework of ['react', 'vue']) {
+  const host = await browser.newPage({ viewport: { width: 1400, height: 850 } });
+  const hostErrors = [];
+  host.on('pageerror', (e) => hostErrors.push(e.message));
+  host.on('console', (m) => m.type() === 'error' && hostErrors.push(m.text()));
+  await host.goto(`${new URL(base).origin}/examples/${framework}.html#/keep-me`);
+  await host.waitForSelector('.docs .intro h1');
+  const first = await host.evaluate(() => ({ roots: document.querySelectorAll('.kagger').length, embedded: document.querySelector('.kagger').classList.contains('is-embedded'), theme: document.querySelector('.kagger').dataset.theme, inside: document.querySelector('.docs').contains(document.querySelector('.kagger')) }));
+  check(`${framework}: the component mounts Kagger once, embedded, inside its element`, first.roots === 1 && first.embedded && first.theme === 'light' && first.inside, JSON.stringify(first));
+  await host.click('#toggle-theme');
+  await host.waitForFunction(() => document.querySelector('.kagger')?.dataset.theme === 'dark');
+  check(`${framework}: changing a prop updates Kagger in place`, (await host.locator('.kagger').count()) === 1);
+  await host.click('.docs .sidebar [data-nav="op-createreservation"]');
+  await host.waitForFunction(() => document.querySelector('#section').textContent === 'op-createreservation');
+  check(`${framework}: events reach the application, and its address is left alone`, (await host.evaluate(() => location.hash)) === '#/keep-me');
+  await host.click('#toggle-docs');
+  await host.waitForFunction(() => !document.querySelector('.kagger'));
+  await host.click('#toggle-docs');
+  await host.waitForSelector('.docs .intro h1');
+  check(`${framework}: it unmounts and mounts again cleanly`, (await host.locator('.kagger').count()) === 1 && hostErrors.length === 0, hostErrors.join(' | ').slice(0, 300));
+  await host.close();
+}
+
 // Khmer interface.
 check('the English page does not fetch the Khmer glyphs', (await page.locator('[data-kagger-khmer]').count()) === 0);
 await page.goto(`${base}?lang=km`);

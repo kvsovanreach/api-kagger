@@ -20,6 +20,14 @@
     "./kagger.css": "./dist/lib/kagger.css",
     "./kagger-khmer.css": "./dist/lib/kagger-khmer.css",
     "./package.json": "./package.json",
+    "./react": {
+      "types": "./wrappers/react.d.ts",
+      "default": "./wrappers/react.mjs"
+    },
+    "./vue": {
+      "types": "./wrappers/vue.d.ts",
+      "default": "./wrappers/vue.mjs"
+    },
     "./express": {
       "types": "./adapters/node/index.d.ts",
       "import": "./adapters/node/index.mjs",
@@ -40,6 +48,7 @@
     "dist/lib",
     "dist/types",
     "adapters/node",
+    "wrappers",
     "bin",
     "shared",
     "dist/node"
@@ -66,6 +75,14 @@
     "version:set": "node scripts/set-version.mjs",
     "prepublishOnly": "npm run build"
   },
+  "peerDependencies": {
+    "react": ">=17",
+    "vue": ">=3"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "vue": { "optional": true }
+  },
   "dependencies": {
     "yaml": "^2.5.0"
   },
@@ -81,7 +98,8 @@
     "react-dom": "^18.3.1",
     "typescript": "^5.5.4",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47"
   },
   "bin": {
     "kagger": "./bin/kagger.mjs"

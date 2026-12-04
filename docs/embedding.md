@@ -46,6 +46,9 @@ Kagger.mount('#docs', {
 });
 ```
 
+In a React or Vue application there is a component for this: `import { Kagger } from
+'api-kagger/react'` (options as props) or `'api-kagger/vue'` (`:options="{…}"`).
+
 The box needs a height. Pass `section: 'op-listpets'` (and `update()` it later) to move Kagger from
 your own router. [`examples/embedded.html`](../examples/embedded.html) is a working dashboard with a
 hash router.

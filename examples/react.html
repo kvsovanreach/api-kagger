@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="../dist/lib/kagger.svg" />
+    <title>Kagger in a React application</title>
+    <style>
+      body { margin: 0; font: 15px/1.5 system-ui, sans-serif; display: grid; grid-template-rows: 48px 1fr; height: 100vh; }
+      header { display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #14142b; color: #fff; }
+      .docs { min-height: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="app" style="display: contents"></div>
+    <!-- Served by the dev server (npm run dev), which resolves "react" from node_modules. In your own
+         application: import { Kagger } from 'api-kagger/react' and import 'api-kagger/kagger.css'. -->
+    <script type="module">
+      import { createElement as h, StrictMode, useState } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import '../dist/lib/kagger.css';
+      import { Kagger } from '../wrappers/react.mjs';
+
+      function App() {
+        const [theme, setTheme] = useState('light');
+        const [section, setSection] = useState('');
+        const [shown, setShown] = useState(true);
+        return h(StrictMode, null,
+          h('header', null,
+            h('strong', null, 'Acme dashboard'),
+            h('button', { id: 'toggle-theme', onClick: () => setTheme(theme === 'light' ? 'dark' : 'light') }, `Theme: ${theme}`),
+            h('button', { id: 'toggle-docs', onClick: () => setShown(!shown) }, shown ? 'Hide docs' : 'Show docs'),
+            h('span', { id: 'section' }, section),
+          ),
+          shown && h(Kagger, { className: 'docs', url: '../public/sample.yaml', theme, persist: false, onEvent: (name, detail) => (name === 'navigate' || name === 'section') && setSection(detail.section) }),
+        );
+      }
+      createRoot(document.getElementById('app')).render(h(App));
+    </script>
+  </body>
+</html>

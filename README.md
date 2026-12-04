@@ -466,6 +466,35 @@ kagger build openapi.yaml --roles partner -o partner-docs   # a static site for 
 With an `audience`, the document is served with `Cache-Control: private, no-store`, so a shared
 cache cannot hand one visitor another's version.
 
+### React and Vue
+
+Inside a React or Vue application, use the component instead of calling `mount()` yourself. Both
+are thin wrappers (Kagger brings its own renderer), and both default to `embedded: true`, so give
+the element a height.
+
+```jsx
+import { Kagger } from 'api-kagger/react';
+import 'api-kagger/kagger.css';
+
+<Kagger className="docs" url="/openapi.json" title="Acme API" theme={theme}
+        onEvent={(name, detail) => name === 'navigate' && router.replace(`/docs/${detail.section}`)} />
+```
+
+```vue
+<script setup>
+import { Kagger } from 'api-kagger/vue';
+import 'api-kagger/kagger.css';
+</script>
+
+<template>
+  <Kagger class="docs" :options="{ url: '/openapi.json', title: 'Acme API', theme }" @event="onKaggerEvent" />
+</template>
+```
+
+In React the options are props; in Vue they are one `options` object, and events also arrive as
+`@event(name, detail)`. Changing a prop updates Kagger in place. `examples/react.html` and
+`examples/vue.html` are small applications that use them (open them through `npm run dev`).
+
 ### Plugins
 
 Three places where you can add to Kagger without forking it. A plugin is a plain object, and each
