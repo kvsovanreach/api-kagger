@@ -463,11 +463,11 @@ await page.waitForFunction(() => document.querySelector('.intro h1')?.textConten
   await host.evaluate(() => (location.hash = '#/docs/op-getcampsite'));
   await host.waitForFunction(() => { const el = document.querySelector('#docs #op-getcampsite'); const root = document.querySelector('#docs .kagger-scroll'); return el && Math.abs(el.getBoundingClientRect().top - root.getBoundingClientRect().top - 80) < 4; });
   check('embedded: the section option moves it from the host\'s router', true);
-  await host.click('header');
+  await host.click('.app-header');
   await host.keyboard.press('/');
   check('embedded: shortcuts are ignored while the focus is in the host', (await host.locator('#docs .palette').count()) === 0);
   // A narrow box gets the phone layout even though the window is wide.
-  await host.evaluate(() => (document.querySelector('nav').style.width = '900px', document.body.style.gridTemplateColumns = '900px 1fr'));
+  await host.evaluate(() => (document.querySelector('.app-nav').style.width = '900px', document.body.style.gridTemplateColumns = '900px minmax(0, 1fr)'));
   await host.waitForFunction(() => getComputedStyle(document.querySelector('#docs .sidebar')).visibility === 'hidden');
   at = await box();
   check('embedded: the layout follows the width of the box, not the window', at.rootWidth < 620 && (await host.isVisible('#docs .menu-button, #docs [aria-controls="kagger-nav"]')), JSON.stringify(at));

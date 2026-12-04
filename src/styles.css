@@ -3128,6 +3128,13 @@ html.kagger-page body {
   font-family: var(--mono);
 }
 
+/* Kagger's landmarks are ordinary elements, so a host stylesheet's `main { display: grid }` or
+   `nav { display: flex }` would reach them. These two decide the whole layout, so they say so. */
+.kagger .main,
+.kagger .sidebar {
+  display: block;
+}
+
 /* ───────── Embedded in another application ─────────
    On a page of its own the wrapper below does nothing. Embedded, the root becomes a box with a
    height of its own: the wrapper scrolls inside it, and because the root is a container,

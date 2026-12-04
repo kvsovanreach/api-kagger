@@ -7,24 +7,28 @@
     <title>Acme dashboard</title>
     <link rel="stylesheet" href="../dist/lib/kagger.css" />
     <style>
-      /* A stand-in for an existing application: its own layout, its own hash router. */
-      body { margin: 0; font: 15px/1.5 system-ui, sans-serif; display: grid; grid-template: 56px 1fr / 200px 1fr; height: 100vh; }
-      header { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 20px; background: #14142b; color: #fff; font-weight: 600; }
-      nav { padding: 16px; background: #f3f1ec; display: grid; align-content: start; gap: 8px; }
-      nav a { color: #1b2559; }
-      main { min-height: 0; padding: 20px; display: grid; grid-template-rows: auto 1fr; gap: 12px; }
-      /* Kagger fills whatever box it is given; the box needs a height. */
-      #docs { min-height: 0; border: 1px solid #d8d4ca; }
+      /* A stand-in for an existing application: its own layout, its own hash router.
+         Its rules use classes, not bare element names: Kagger is not sealed off in a shadow root, so a
+         rule such as `main { … }` or `nav a { … }` would also match the <main> and <nav> inside it. */
+      body { margin: 0; font: 15px/1.5 system-ui, sans-serif; display: grid; grid-template: 56px minmax(0, 1fr) / 200px minmax(0, 1fr); height: 100vh; }
+      .app-header { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 20px; background: #14142b; color: #fff; font-weight: 600; }
+      .app-nav { padding: 16px; background: #f3f1ec; display: grid; align-content: start; gap: 8px; }
+      .app-nav a { color: #1b2559; }
+      /* minmax(0, 1fr), not 1fr: a plain 1fr track grows to fit its content, and the docs are long. */
+      /* overflow: hidden keeps Safari from letting this nested grid grow past its cell. */
+      .app-main { min-width: 0; min-height: 0; overflow: hidden; padding: 20px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+      /* Kagger fills whatever box it is given; the box needs a height that does not depend on its content. */
+      #docs { min-width: 0; min-height: 0; overflow: hidden; border: 1px solid #d8d4ca; }
       [hidden] { display: none !important; }
     </style>
   </head>
   <body>
-    <header>Acme dashboard</header>
-    <nav>
+    <header class="app-header">Acme dashboard</header>
+    <nav class="app-nav">
       <a href="#/overview">Overview</a>
       <a href="#/docs">API reference</a>
     </nav>
-    <main>
+    <main class="app-main">
       <h1 id="heading">Overview</h1>
       <p id="overview">The rest of the application lives here.</p>
       <div id="docs" hidden></div>

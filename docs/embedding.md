@@ -49,7 +49,11 @@ Kagger.mount('#docs', {
 In a React or Vue application there is a component for this: `import { Kagger } from
 'api-kagger/react'` (options as props) or `'api-kagger/vue'` (`:options="{…}"`).
 
-The box needs a height. Pass `section: 'op-listpets'` (and `update()` it later) to move Kagger from
+The box needs a height that does not depend on its content (in a grid, give its track
+`minmax(0, 1fr)`, not `1fr`, and the cell `overflow: hidden`). Rules in your stylesheet that name bare elements (`main { … }`,
+`nav a { … }`) also reach the elements inside Kagger, so scope them with a class.
+
+ Pass `section: 'op-listpets'` (and `update()` it later) to move Kagger from
 your own router. [`examples/embedded.html`](../examples/embedded.html) is a working dashboard with a
 hash router.
 

@@ -5,9 +5,9 @@
     <link rel="icon" href="../dist/lib/kagger.svg" />
     <title>Kagger in a Vue application</title>
     <style>
-      body { margin: 0; font: 15px/1.5 system-ui, sans-serif; display: grid; grid-template-rows: 48px 1fr; height: 100vh; }
-      header { display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #14142b; color: #fff; }
-      .docs { min-height: 0; }
+      body { margin: 0; font: 15px/1.5 system-ui, sans-serif; display: grid; grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
+      .app-header { display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #14142b; color: #fff; }
+      .docs { min-height: 0; overflow: hidden; }
     </style>
   </head>
   <body>
@@ -25,7 +25,7 @@
           const section = ref('');
           const shown = ref(true);
           return () => [
-            h('header', null, [
+            h('header', { class: 'app-header' }, [
               h('strong', null, 'Acme dashboard'),
               h('button', { id: 'toggle-theme', onClick: () => (options.theme = options.theme === 'light' ? 'dark' : 'light') }, `Theme: ${options.theme}`),
               h('button', { id: 'toggle-docs', onClick: () => (shown.value = !shown.value) }, shown.value ? 'Hide docs' : 'Show docs'),

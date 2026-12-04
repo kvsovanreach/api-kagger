@@ -571,6 +571,13 @@ Embedded, Kagger:
 - only answers its keyboard shortcuts while the focus is inside it;
 - does not reset the page's margins or add anything to `<html>`.
 
+Two things to get right on your side. The box needs a height that does not depend on its content
+(in a grid, use `minmax(0, 1fr)` rather than `1fr` for its track and `overflow: hidden` on the
+cell, or it grows to fit the docs, in Safari especially). And
+Kagger is not sealed off in a shadow root: a rule in your stylesheet that names bare elements, such
+as `main { … }` or `nav a { … }`, also matches the `<main>` and `<nav>` inside Kagger. Scope such
+rules with a class.
+
 The buttons that copy a link to a section are hidden, since the address is yours to shape.
 [`examples/embedded.html`](examples/embedded.html) is a small dashboard with a hash router that
 does all of this.
