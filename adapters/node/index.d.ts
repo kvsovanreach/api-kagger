@@ -22,12 +22,51 @@ export interface KaggerMiddlewareOptions extends Omit<KaggerOptions, 'spec'> {
   /** The page's icon: a URL, or `false` for none. Defaults to the Kagger mark. */
   favicon?: string | false;
   /**
+   * Check the visitor's access token before the document is served: its signature against the
+   * identity provider's keys, its issuer, its expiry and, when given, its audience. Without a
+   * valid token the document answers 401. `true` uses `login.issuer`. The verified token is on
+   * `req.kagger` (`{ claims, roles }`) for `spec` and `audience`, and when no `audience` is
+   * given the token's roles are used. Needs `spec`.
+   */
+  verify?: boolean | VerifyOptions;
+  /**
    * Who is asking. Operations they may not see (`x-internal`, `x-kagger-roles`) are removed from
    * the served document, with the schemas only those operations used. Give a function to decide
    * per request, for example from the signed-in user. Needs `spec`.
    */
   audience?: Audience | ((req: IncomingMessage) => Audience | Promise<Audience>);
 }
+
+export interface VerifyOptions {
+  /** The provider's issuer. Defaults to `login.issuer`. */
+  issuer?: string;
+  /** Where the provider's keys are, when it has no discovery document. */
+  jwksUri?: string;
+  /** Accept only tokens whose `aud` (or `azp`) is this, or one of these. */
+  audience?: string | string[];
+  /** Used to find client roles. Defaults to `login.clientId`. */
+  clientId?: string;
+  /** Dot path(s) to the roles in the token, instead of the usual places. */
+  rolesClaim?: string | string[];
+  /** Seconds of clock difference to allow. Default 30. */
+  clockTolerance?: number;
+  /** Signature algorithms to accept. Default: RS*, PS* and ES*; never `none` or HMAC. */
+  algorithms?: string[];
+}
+
+/** Who a verified token belongs to. */
+export interface Verified {
+  claims: Record<string, unknown>;
+  roles: string[];
+}
+
+/** Why a token was refused; `status` is the HTTP status to answer with. */
+export class TokenError extends Error {
+  status: number;
+}
+
+/** Makes a function that checks a token (or an `Authorization` header) against an identity provider. */
+export function createTokenVerifier(options: VerifyOptions & { issuer: string }): (token: string | undefined) => Promise<Verified>;
 
 export interface Audience {
   /** Roles this visitor has; operations restricted with `x-kagger-roles` need one of them. */

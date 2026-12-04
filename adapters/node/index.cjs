@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { filterSpec } = require('./filter-spec.cjs');
+const { createTokenVerifier, TokenError } = require('./verify-token.cjs');
 
 const ASSET_DIR = path.join(__dirname, '..', '..', 'dist', 'lib');
 const FONT_FILE = /^\/fonts\/(KhmerDigital-[A-Za-z]+\.(latin|khmer)\.woff2)$/;
@@ -117,7 +118,17 @@ function send(req, res, status, type, body) {
  *   app.use('/docs', kagger({ spec: openapiDocument }));
  */
 function kagger(config = {}) {
-  const { spec, basePath, assetsUrl, pageTitle, audience, fonts, favicon, ...options } = config;
+  const { spec, basePath, assetsUrl, pageTitle, audience, fonts, favicon, verify, ...options } = config;
+  // `verify` checks the visitor's token before the document is served. With `login` in the
+  // options it needs nothing more: the page signs visitors in, and this checks what they got.
+  let verifier = null;
+  if (verify) {
+    if (spec === undefined) throw new Error('Kagger: `verify` protects the document Kagger serves, so it needs `spec`.');
+    const settings = verify === true ? {} : verify;
+    const issuer = settings.issuer ?? options.login?.issuer;
+    if (!issuer) throw new Error('Kagger: `verify` needs an issuer: pass `verify: { issuer }`, or set `login`.');
+    verifier = createTokenVerifier({ clientId: options.login?.clientId, ...settings, issuer });
+  }
   if (audience !== undefined && spec === undefined) {
     throw new Error('Kagger: `audience` filters the document Kagger serves, so it needs `spec`. With `url`, filter the document where it is served (see filterSpec).');
   }
@@ -182,7 +193,12 @@ function kagger(config = {}) {
       if (pathname === '/openapi.json' && spec !== undefined) {
         // The spec may be a value, a function, or a function returning a promise.
         return Promise.resolve()
-          .then(() => Promise.all([typeof spec === 'function' ? spec(req) : spec, typeof audience === 'function' ? audience(req) : audience]))
+          .then(async () => {
+            if (!verifier) return;
+            // Who is asking, proven: available to `spec` and `audience` as req.kagger.
+            req.kagger = await verifier(req.headers.authorization);
+          })
+          .then(() => Promise.all([typeof spec === 'function' ? spec(req) : spec, typeof audience === 'function' ? audience(req) : (audience ?? (verifier ? { roles: req.kagger.roles } : undefined))]))
           .then(([loaded, access]) => {
             let document = loaded;
             if (access) {
@@ -201,7 +217,12 @@ function kagger(config = {}) {
             const body = typeof document === 'string' ? document : JSON.stringify(document);
             send(req, res, 200, 'application/json; charset=utf-8', body);
           })
-          .catch(fail);
+          .catch((err) => {
+            if (!(err instanceof TokenError)) return fail(err);
+            res.setHeader('Cache-Control', 'no-store');
+            if (err.status === 401) res.setHeader('WWW-Authenticate', `Bearer error="invalid_token", error_description="${err.message.replace(/["\\]/g, '')}"`);
+            send(req, res, err.status, 'application/json; charset=utf-8', JSON.stringify({ error: err.message }));
+          });
       }
     } catch (err) {
       return fail(err);
@@ -210,4 +231,4 @@ function kagger(config = {}) {
   };
 }
 
-module.exports = { kagger, renderHtml, readAsset, assetVariant, filterSpec };
+module.exports = { kagger, renderHtml, readAsset, assetVariant, filterSpec, createTokenVerifier, TokenError };

@@ -550,17 +550,35 @@ Signing in does three things:
 The session lasts for the browser tab and is renewed with the provider's refresh token.
 
 A page cannot keep anything from the person using it, so on its own this is a convenience, not
-protection. To protect a spec, have the server check the token and filter what it returns:
+protection. To protect a spec, the server must check the token before it answers. The adapters do
+that for you:
 
 ```js
-app.use('/docs', requireValidToken, kagger({
+// Node: `verify` checks the token; the roles in it decide what the document contains.
+app.use('/docs', kagger({
   spec: document,
-  audience: (req) => ({ roles: req.user?.roles ?? [] }),   // see "Hiding endpoints"
+  login: { issuer: 'https://keycloak.example.com/realms/acme', clientId: 'api-docs', required: true },
+  verify: { audience: 'api-docs' },        // or `true` to check issuer, signature and expiry only
 }));
 ```
 
-`requireValidToken` is your own middleware: Kagger does not verify tokens on the server. The
-standalone app takes the same settings from its address: `?login=<issuer>&client=<clientId>`,
+```python
+# Python (FastAPI, Starlette, Flask, Django): the same check as a guard
+from kagger.auth import token_guard
+setup_kagger(app, spec=load_spec, login={"issuer": ISSUER, "clientId": "api-docs", "required": True},
+             guard=token_guard(ISSUER, audience="api-docs"))
+```
+
+A token is accepted when its signature matches the keys the provider publishes, it comes from that
+issuer, it has not expired and, when `audience` is given, it was issued for it. Unsigned and
+HMAC-signed tokens are always refused. Without a valid token the document answers `401`; the page
+itself stays reachable, since that is where the visitor signs in. The verified token is passed on
+(`req.kagger` in Node; `request.state.kagger`, `flask.g.kagger` or `request.kagger` in Python) as
+`{ claims, roles }`, so `spec` and `audience` can use it. Neither adapter needs a dependency for
+this; the Python one verifies RSA signatures (RS256/384/512), which is what Keycloak, Auth0, Entra
+ID and Okta issue by default. `createTokenVerifier()` is exported for use in your own routes.
+
+The standalone app takes the same settings from its address: `?login=<issuer>&client=<clientId>`,
 with `&loginRequired=1` and `&loginScheme=<scheme>`.
 
 ### WebSocket channels
@@ -836,6 +854,7 @@ It accepts every option above, plus:
 | `assetsUrl` | Load `kagger.js`, `kagger.css` and `kagger-khmer.css` from this URL instead of the bundled copies.            |
 | `fonts`     | `'linked'` serves the typeface as font files instead of `data:` URLs, for a strict [Content-Security-Policy](#content-security-policy). |
 | `favicon`   | The page's icon: a URL, or `false` for none. Defaults to the Kagger mark, so browsers do not ask for `/favicon.ico`. |
+| `verify`    | Check the visitor's access token before serving the document: `true`, or `{ issuer, audience, … }`. See [Signing in to the docs](#signing-in-to-the-docs). |
 | `audience`  | `{ roles, showInternal }`, or a function of the request returning it: [removes what that visitor may not see](#hiding-endpoints) from the served document. Needs `spec`. |
 | `basePath`  | Where the docs live when used as a plain `http` handler: `createServer(kagger({ spec, basePath: '/docs' }))`. |
 
@@ -953,9 +972,9 @@ provider answers, as untrusted:
 - **Patterns from a spec.** A schema `pattern` that could take exponential time on the wrong
   input is recognised and not run, so a spec cannot freeze the reader's tab with it.
 - **The docs sign-in.** A visitor's token is only sent with the spec request to the page's own
-  origin, or to origins you list in `login.sendTokenTo`. The roles read from it decide what the
-  page shows, which is a convenience: only a server that checks the token and filters the spec
-  ([`audience`](#hiding-endpoints)) actually withholds anything.
+  origin, or to origins you list in `login.sendTokenTo`. The roles the page reads from it are a
+  convenience; what withholds anything is the server checking the token
+  ([`verify`](#signing-in-to-the-docs)) and filtering the spec ([`audience`](#hiding-endpoints)).
 - **WebSocket consoles** connect only when the visitor presses Connect, to the address shown.
 - **Servers.** `kagger serve` and `kagger mock` listen on `127.0.0.1` only. The adapters answer
   `GET` and `HEAD`, send `X-Content-Type-Options: nosniff`, escape every option written into

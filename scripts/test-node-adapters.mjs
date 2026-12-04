@@ -1,6 +1,7 @@
 // Tests the Node adapters against real servers. Usage: `npm run build:lib && npm run test:adapters`.
 import { createServer, get as httpGet } from 'node:http';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { createHmac, generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
 import { createRequire } from 'node:module';
 import express from 'express';
 import { launch } from './browser.mjs';
@@ -169,6 +170,85 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
 
 // ── Module formats ──
 check('CommonJS require works', typeof require('api-kagger/express').kagger === 'function');
+// ── Token verification: the document is only served to a visitor with a valid token ──
+{
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  let keyRequests = 0;
+  const idp = await listen((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/realms/acme/.well-known/openid-configuration') return res.end(JSON.stringify({ issuer: `${idp.url}/realms/acme`, jwks_uri: `${idp.url}/keys` }));
+    if (req.url === '/keys') {
+      keyRequests++;
+      return res.end(JSON.stringify({ keys: [{ ...rsa.publicKey.export({ format: 'jwk' }), kid: 'r1', use: 'sig', alg: 'RS256' }, { ...ec.publicKey.export({ format: 'jwk' }), kid: 'e1', use: 'sig' }] }));
+    }
+    res.statusCode = 404;
+    res.end('{}');
+  });
+  const issuer = `${idp.url}/realms/acme`;
+  const b64 = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const token = (claims = {}, { alg = 'RS256', kid = 'r1', key = rsa.privateKey, signature } = {}) => {
+    const body = `${b64({ alg, kid, typ: 'JWT' })}.${b64({ iss: issuer, exp: now + 300, aud: 'api-docs', azp: 'docs-page', realm_access: { roles: ['support'] }, ...claims })}`;
+    const made = signature ?? (alg === 'none' ? '' : alg.startsWith('HS') ? createHmac('sha256', key).update(body).digest('base64url') : cryptoSign('sha256', Buffer.from(body), alg.startsWith('ES') ? { key, dsaEncoding: 'ieee-p1363' } : key).toString('base64url'));
+    return `${body}.${made}`;
+  };
+  const guarded = {
+    openapi: '3.0.3', info: { title: 'Members', version: '1' },
+    paths: {
+      '/open': { get: { operationId: 'open', responses: { 200: { description: 'ok' } } } },
+      '/refunds': { post: { operationId: 'refund', 'x-kagger-roles': ['support'], responses: { 200: { description: 'ok' } } } },
+      '/purge': { delete: { operationId: 'purge', 'x-kagger-roles': ['admin'], responses: { 200: { description: 'ok' } } } },
+    },
+  };
+  const app = express();
+  app.use('/docs', kagger({ spec: guarded, login: { issuer, clientId: 'docs-page' }, verify: { audience: 'api-docs' } }));
+  app.use('/who', kagger({ spec: (req) => ({ ...guarded, info: { title: String(req.kagger.claims.sub), version: '1' } }), verify: { issuer }, audience: () => ({ roles: ['admin'] }) }));
+  const server = await listen(app);
+  const ask = (path, bearer) => fetch(`${server.url}${path}/openapi.json`, bearer === undefined ? {} : { headers: { authorization: `Bearer ${bearer}` } });
+
+  let res = await ask('/docs');
+  check('verify: no token is answered with 401 and a challenge', res.status === 401 && res.headers.get('www-authenticate').startsWith('Bearer error="invalid_token"') && (await res.json()).error === 'No token was sent.');
+  check('verify: the page itself stays reachable, so visitors can sign in', (await fetch(`${server.url}/docs`)).status === 200);
+  res = await ask('/docs', token());
+  let served = await res.json();
+  check('verify: a valid token gets the document, filtered by the roles in it', res.status === 200 && Object.keys(served.paths).join() === '/open,/refunds' && res.headers.get('cache-control') === 'private, no-store', JSON.stringify(Object.keys(served.paths ?? served)));
+  res = await ask('/docs', token({}, { alg: 'ES256', kid: 'e1', key: ec.privateKey }));
+  check('verify: elliptic-curve signatures are accepted', res.status === 200);
+  res = await ask('/who', token({ sub: 'u_42', aud: 'something-else' }));
+  served = await res.json();
+  check('verify: the verified token is available to spec and audience', served.info.title === 'u_42' && Object.keys(served.paths).join() === '/open,/purge');
+
+  const refused = async (name, bearer, status, word) => {
+    const response = await ask('/docs', bearer);
+    const body = await response.json();
+    check(`verify: ${name} is refused`, response.status === status && body.error.includes(word), `${response.status} ${body.error}`);
+  };
+  await refused('an expired token', token({ exp: now - 120 }), 401, 'expired');
+  await refused('a token that is not valid yet', token({ nbf: now + 600 }), 401, 'not valid yet');
+  await refused('a token from another issuer', token({ iss: 'https://evil.example/realms/acme' }), 401, 'different issuer');
+  await refused('a token for another audience', token({ aud: 'billing', azp: 'billing-page' }), 403, 'different audience');
+  await refused('a token signed by someone else', token({}, { key: stranger.privateKey }), 401, 'signature');
+  const [head, , signature] = token().split('.');
+  await refused('a token whose claims were changed', `${head}.${b64({ iss: issuer, exp: now + 300, aud: 'api-docs', realm_access: { roles: ['admin'] } })}.${signature}`, 401, 'signature');
+  await refused('an unsigned token', token({}, { alg: 'none' }), 401, 'not accepted');
+  await refused('a token signed with the public key as an HMAC secret', token({}, { alg: 'HS256', key: rsa.publicKey.export({ type: 'spki', format: 'pem' }) }), 401, 'not accepted');
+  await refused('a token naming an unknown key', token({}, { kid: 'rotated-away' }), 401, 'does not list');
+  await refused('something that is not a token', 'not.a.jwt', 401, 'well-formed');
+  check('verify: each verifier fetches the provider\'s keys once and keeps them', keyRequests === 2, String(keyRequests));
+
+  let why = '';
+  try {
+    kagger({ url: '/openapi.json', verify: { issuer } });
+  } catch (err) {
+    why = err.message;
+  }
+  check('verify: needs spec, and says so', why.includes('needs `spec`'));
+  server.close();
+  idp.close();
+}
+
 // ── A strict Content-Security-Policy, in a real browser ──
 {
   const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'";

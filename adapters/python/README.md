@@ -125,6 +125,24 @@ async def spec(request):
 setup_kagger(app, "/admin/docs", spec=spec, guard=guard, title="Admin API")
 ```
 
+To require a valid access token from your identity provider, use the guard that ships with the
+package. It checks the signature against the provider's published keys, the issuer, the expiry and
+(when given) the audience, with nothing extra to install:
+
+```python
+from kagger.auth import token_guard
+
+def spec(request):
+    roles = request.state.kagger["roles"]        # what the verified token says
+    return filter_for(roles, load_openapi())
+
+setup_kagger(app, "/docs", spec=spec, guard=token_guard("https://id.example.com/realms/acme", audience="api-docs"),
+             login={"issuer": "https://id.example.com/realms/acme", "clientId": "api-docs", "required": True})
+```
+
+The page stays reachable so that visitors can sign in on it; the document answers `401` without a
+valid token. RSA-signed tokens (RS256, RS384, RS512) are supported.
+
 The script and stylesheets are not behind the guard: they are the same public files for everyone.
 Flask (`init_kagger(app, spec=…, guard=…)`, both called without arguments; read `flask.request`)
 and Django (`kagger_urls("docs/", spec=…, guard=…)`, both called with the request) work the same way.
