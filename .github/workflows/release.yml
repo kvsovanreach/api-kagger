@@ -9,6 +9,9 @@ on:
 
 permissions:
   contents: write
+  # For the signed statement of where the release files were built (see "Attest" below).
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -36,7 +39,17 @@ jobs:
           python3 -m pip install --quiet build
           python3 -m build --outdir release adapters/python
           cp "kagger-${GITHUB_REF_NAME}.zip" dist/lib/kagger.js dist/lib/kagger.css dist/lib/kagger-khmer.css dist/lib/kagger.linked.css release/
+          # What the bundle is made of, for anyone who has to account for their dependencies.
+          npm sbom --sbom-format cyclonedx --omit dev > release/kagger-sbom.cdx.json
           cd release && sha256sum * > SHA256SUMS
+      # A signed record that these exact files were built by this workflow from this commit.
+      # Verify with: gh attestation verify <file> --repo kvsovanreach/api-kagger
+      # (Private repositories need a GitHub plan that includes attestations; without it this step is skipped.)
+      - name: Attest where the files were built
+        uses: actions/attest-build-provenance@v2
+        continue-on-error: true
+        with:
+          subject-path: 'release/*'
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

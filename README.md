@@ -1001,7 +1001,7 @@ servers the spec lists, so only publish specs whose servers you mean people to c
 `allowOpenSpec` (on in the standalone app, as is `?spec=`) lets a visitor load any spec under your
 origin's name; leave it off where that would be misleading.
 
-To report a vulnerability, open a private security advisory on the GitHub repository.
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ### Content-Security-Policy
 

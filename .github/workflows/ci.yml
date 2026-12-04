@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Nothing here needs to write to the repository.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -36,6 +40,10 @@ jobs:
           dotnet-version: 8.0.x
       - run: pip install requests
       - run: npm ci
+      - name: No known vulnerabilities in what is shipped or what builds it
+        run: npm audit --audit-level=moderate
+      - name: The shared filter cases are current
+        run: node scripts/make-filter-cases.mjs --check
       - run: npm run build
       - name: Unit tests and code samples
         run: npm test

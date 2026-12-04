@@ -1,0 +1,28 @@
+# Weekly pull requests for dependency updates, grouped so they arrive as a handful rather than a flood.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      tooling: { dependency-type: development }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ['*'] }
+  - package-ecosystem: pip
+    directory: /adapters/python
+    schedule: { interval: monthly }
+  - package-ecosystem: gomod
+    directory: /adapters/go
+    schedule: { interval: monthly }
+  - package-ecosystem: maven
+    directory: /adapters/spring
+    schedule: { interval: monthly }
+  - package-ecosystem: composer
+    directory: /adapters/laravel
+    schedule: { interval: monthly }
+  - package-ecosystem: nuget
+    directory: /adapters/aspnet/Kagger.AspNetCore
+    schedule: { interval: monthly }
