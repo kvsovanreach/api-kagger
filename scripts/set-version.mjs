@@ -17,6 +17,8 @@ const files = [
   ['adapters/spring/README.md', /(<version>)[^<]+(<\/version>)/],
   ['adapters/aspnet/Kagger.AspNetCore/Kagger.AspNetCore.csproj', /(<Version>)[^<]+(<)/],
   ['editors/vscode/package.json', /("version":\s*")[^"]+(")/],
+  ['adapters/python/README.md', /(releases\/download\/v)\d+\.\d+\.\d+[\w.-]*?(\/api_kagger-)/],
+  ['adapters/python/README.md', /(api_kagger-)\d+\.\d+\.\d+[\w.]*?(-py3-none-any\.whl)/],
   ['README.md', /(kagger-vscode-)\d+\.\d+\.\d+[\w.-]*?(\.vsix)/],
 ];
 for (const [file, pattern] of files) {

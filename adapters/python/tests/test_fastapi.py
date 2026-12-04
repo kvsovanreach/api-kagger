@@ -111,3 +111,48 @@ def test_assets_are_compressed_and_revalidated():
     refused = client.get("/docs/kagger.js", headers={"Accept-Encoding": "gzip;q=0"})
     assert "content-encoding" not in refused.headers
     assert client.get("/docs").headers["x-content-type-options"] == "nosniff"
+
+
+def test_a_spec_of_your_own_and_a_guard():
+    from starlette.responses import RedirectResponse
+
+    calls = []
+
+    async def spec(request):
+        # Depends on who is asking, as a filtered or wrapped document would.
+        return {"openapi": "3.0.3", "info": {"title": request.headers.get("x-user", "anonymous"), "version": "1"}, "paths": {}}
+
+    def guard(request):
+        calls.append(request.url.path)
+        user = request.headers.get("x-user")
+        if user is None:
+            return RedirectResponse("/login", status_code=302)
+        return user != "blocked"
+
+    app = FastAPI(title="Acme API")
+    setup_kagger(app, "/admin/docs", spec=spec, guard=guard, title="Acme")
+    client = TestClient(app, follow_redirects=False)
+
+    page = client.get("/admin/docs", headers={"X-User": "ada"})
+    assert page.status_code == 200 and options_of(page.text)["url"] == "/admin/docs/openapi.json"
+    served = client.get("/admin/docs/openapi.json", headers={"X-User": "ada"})
+    assert served.json()["info"]["title"] == "ada" and served.headers["cache-control"] == "private, no-store"
+
+    # Nobody signed in: the guard's own response is sent, for the page and for the document.
+    assert client.get("/admin/docs").headers["location"] == "/login"
+    assert client.get("/admin/docs/openapi.json").status_code == 302
+    assert client.get("/admin/docs", headers={"X-User": "blocked"}).status_code == 403
+    assert client.get("/admin/docs/openapi.json", headers={"X-User": "blocked"}).status_code == 403
+    # The bundle is public code, so it is not behind the guard.
+    assert client.get("/admin/docs/kagger.js").status_code == 200
+    assert "/admin/docs/kagger.js" not in calls
+    # The app's own schema route is untouched, and the docs routes stay out of it.
+    assert "/admin/docs/openapi.json" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_a_fixed_spec_needs_no_openapi_url():
+    app = Starlette()
+    setup_kagger(app, spec='{"openapi": "3.0.3", "info": {"title": "Text", "version": "1"}, "paths": {}}')
+    client = TestClient(app)
+    assert options_of(client.get("/docs").text)["url"] == "/docs/openapi.json"
+    assert client.get("/docs/openapi.json").json()["info"]["title"] == "Text"

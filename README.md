@@ -61,6 +61,8 @@ and one line to add it to your backend.
 
 <br />
 
+**Short on time?** [Embedding Kagger in an existing application](docs/embedding.md) is one page:
+files, mounting, branding, a spec behind your sign-in, and your Content-Security-Policy.
 Coming from Swagger UI? See [Moving from Swagger UI to Kagger](docs/migrating-from-swagger-ui.md).
 
 ## Why Kagger
@@ -864,6 +866,10 @@ KaggerModule.setup('docs', app, document, { title: 'Acme API' });
 
 ### FastAPI and Starlette
 
+`spec=` serves a document of your own (a dict, or a function of the request) and `guard=` decides
+who may see the page and the document; Flask and Django take the same two. See
+[the Python adapter's README](adapters/python/README.md).
+
 ```python
 from fastapi import FastAPI
 from kagger import setup_kagger
@@ -1050,7 +1056,7 @@ tests/          unit tests and fixtures
 scripts/        browser tests, the accessibility audit and build helpers
 action.yml      the GitHub Action (it runs scripts/action.sh)
 assets/         logo files
-docs/           README screenshots and the guide for moving from Swagger UI
+docs/           README screenshots, the embedding guide and the guide for moving from Swagger UI
 src/fonts/      the bundled Khmer Digital font, split into Latin and Khmer files, and its license
 ```
 

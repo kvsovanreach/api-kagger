@@ -65,6 +65,8 @@ Every option:
 | `path`            | `"/docs"`      | Where the page is served. A route already there is replaced.        |
 | `openapi_url`     | the app's own  | Where the OpenAPI document is served.                               |
 | `page_title`      | app title      | The page's `<title>`.                                               |
+| `spec`            |                | A document of your own to serve and show; see below.                |
+| `guard`           |                | Decides who may see the page and the document; see below.           |
 | `assets_url`      | bundled copies | Load `kagger.js`, `kagger.css` and `kagger-khmer.css` from this URL instead. |
 | `title`           | `"Kagger"`     | Name in the top bar.                                                |
 | `logo`            |                | Logo URL, or `{"light": ..., "dark": ...}` for one per theme.       |
@@ -100,6 +102,33 @@ To withhold endpoints from some visitors, filter the document where your app ser
 option `roles` only hides them. `kagger filter openapi.json --roles partner` (from the main
 package) prints a filtered copy.
 
+## A document of your own, and who may see it
+
+By default the page shows the app's own OpenAPI document. `spec` serves another one at
+`<path>/openapi.json`: a dict, JSON or YAML text, or a function of the request (it may be `async`)
+when the document depends on who is asking. `guard` runs before the page and the document are
+served.
+
+```python
+from starlette.responses import RedirectResponse
+
+def guard(request):
+    user = request.session.get("user")
+    if user is None:
+        return RedirectResponse(f"/login?next={request.url.path}")   # a response is sent as it is
+    return user["is_admin"]                                           # False answers 403
+
+async def spec(request):
+    document = await load_admin_openapi()
+    return document            # filter it for this user here, if you need to
+
+setup_kagger(app, "/admin/docs", spec=spec, guard=guard, title="Admin API")
+```
+
+The script and stylesheets are not behind the guard: they are the same public files for everyone.
+Flask (`init_kagger(app, spec=…, guard=…)`, both called without arguments; read `flask.request`)
+and Django (`kagger_urls("docs/", spec=…, guard=…)`, both called with the request) work the same way.
+
 Unknown arguments raise `TypeError` when `setup_kagger` is called, not on the first request.
 Behind a proxy that strips a prefix, set the app's `root_path`; the page's links follow it.
 
@@ -108,7 +137,13 @@ For a plain Starlette app, say where the OpenAPI document lives:
 
 ## Install
 
-The package is not on PyPI yet. From a checkout of the repository:
+The package is not on PyPI yet. Once the repository has a release, install the wheel attached to it:
+
+```sh
+pip install https://github.com/kvsovanreach/api-kagger/releases/download/v0.1.0/api_kagger-0.1.0-py3-none-any.whl
+```
+
+Until then, from a checkout of the repository:
 
 ```sh
 npm install && npm run build      # builds the bundle and copies it into this package

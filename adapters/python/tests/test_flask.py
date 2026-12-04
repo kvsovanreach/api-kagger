@@ -48,3 +48,22 @@ def test_external_assets_and_bad_options():
     assert c.get("/docs/kagger.js").status_code == 404
     with pytest.raises(TypeError):
         init_kagger(Flask("x"), colour="red")
+
+
+def test_a_spec_of_your_own_and_a_guard():
+    from flask import redirect, request
+
+    def guard():
+        user = request.headers.get("X-User")
+        if user is None:
+            return redirect("/login")
+        return user != "blocked"
+
+    c = client(path="/admin/docs", spec=lambda: {"openapi": "3.0.3", "info": {"title": request.headers["X-User"], "version": "1"}, "paths": {}}, guard=guard)
+    page = c.get("/admin/docs", headers={"X-User": "ada"})
+    assert options_of(page.get_data(as_text=True))["url"] == "/admin/docs/openapi.json"
+    served = c.get("/admin/docs/openapi.json", headers={"X-User": "ada"})
+    assert served.json["info"]["title"] == "ada" and served.headers["Cache-Control"] == "private, no-store"
+    assert c.get("/admin/docs").headers["Location"] == "/login"
+    assert c.get("/admin/docs/openapi.json", headers={"X-User": "blocked"}).status_code == 403
+    assert c.get("/admin/docs/kagger.js").status_code == 200

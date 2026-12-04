@@ -158,6 +158,8 @@ def setup_kagger(
     openapi_url: Optional[str] = None,
     page_title: Optional[str] = None,
     assets_url: Optional[str] = None,
+    spec: Any = None,
+    guard: Any = None,
     **options: Any,
 ) -> None:
     """Serve the API reference at ``path``.
@@ -166,6 +168,15 @@ def setup_kagger(
     ``/docs``, for example) is replaced. ``openapi_url`` defaults to the app's
     own ``openapi_url``; pass it explicitly for a plain Starlette app.
 
+    ``spec`` serves a document of your own instead, at ``<path>/openapi.json``:
+    a dict, JSON or YAML text, or a function of the request returning either
+    (it may be ``async``), for a document that depends on who is asking.
+
+    ``guard`` decides who may see the page and the document. It is called with
+    the request (and may be ``async``). Return nothing, or ``True``, to allow;
+    ``False`` answers 403; a response object is sent as it is, for example a
+    redirect to your sign-in page. Raising ``HTTPException`` works too.
+
     Extra keyword arguments are Kagger options: ``theme``, ``title``, ``logo``, ``logo_layout``,
     ``accent_color``, ``default_server``, ``try_it``, ``allow_open_spec`` and
     ``oauth`` (a dict such as ``{"clientId": "...", "scopes": [...]}``).
@@ -173,8 +184,11 @@ def setup_kagger(
     from starlette.requests import Request
     from starlette.responses import HTMLResponse, Response
 
+    import inspect
+
     path = "/" + path.strip("/")
-    spec_url = openapi_url or getattr(app, "openapi_url", None)
+    own_spec_path = ("" if path == "/" else path) + "/openapi.json"
+    spec_url = openapi_url or (own_spec_path if spec is not None else getattr(app, "openapi_url", None))
     if not spec_url:
         raise ValueError(
             "Kagger needs to know where the OpenAPI document is served: pass "
@@ -187,9 +201,41 @@ def setup_kagger(
 
     # Kagger takes over this path: drop whatever was there (e.g. Swagger UI).
     taken = {path, f"{prefix}/kagger.js", f"{prefix}/kagger.css"}
+    if spec is not None:
+        taken.add(own_spec_path)
     app.router.routes[:] = [r for r in app.router.routes if getattr(r, "path", None) not in taken]
 
+    async def refusal(request: Request) -> Optional[Response]:
+        """What to answer instead, when the guard does not let this request through."""
+        if guard is None:
+            return None
+        verdict = guard(request)
+        if inspect.isawaitable(verdict):
+            verdict = await verdict
+        if verdict is None or verdict is True:
+            return None
+        if verdict is False:
+            return Response("Forbidden", status_code=403, media_type="text/plain", headers=SECURITY_HEADERS)
+        return verdict
+
+    if spec is not None:
+        async def kagger_spec(request: Request) -> Response:
+            refused = await refusal(request)
+            if refused is not None:
+                return refused
+            document = spec(request) if callable(spec) else spec
+            if inspect.isawaitable(document):
+                document = await document
+            text = document if isinstance(document, str) else json.dumps(document)
+            # It may differ from one visitor to the next, so no shared cache may keep it.
+            return Response(text, media_type="application/json", headers={"Cache-Control": "private, no-store", **SECURITY_HEADERS})
+
+        app.add_route(own_spec_path, kagger_spec, methods=["GET"], include_in_schema=False)
+
     async def kagger_page(request: Request) -> HTMLResponse:
+        refused = await refusal(request)
+        if refused is not None:
+            return refused  # type: ignore[return-value]
         # root_path is set when the app is served behind a proxy prefix.
         root = request.scope.get("root_path", "").rstrip("/")
         relative = spec_url.startswith("/")
