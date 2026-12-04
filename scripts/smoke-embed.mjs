@@ -19,7 +19,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 // The guarded-server checks deliberately call a host that does not exist.
 // (each browser words that failure differently).
-const expectedFailure = /ERR_NAME_NOT_RESOLVED|prod\.invalid|hostname could not be found|access control checks|status of 401 \(Unauthorized\)/;
+const expectedFailure = /ERR_NAME_NOT_RESOLVED|prod\.invalid|hostname could not be found|access control checks|plugin|status of 401 \(Unauthorized\)/;
 page.on('pageerror', (e) => !expectedFailure.test(e.message) && errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && !expectedFailure.test(m.text()) && errors.push(m.text()));
 
@@ -276,6 +276,56 @@ check('the bundle says which version it is', /^\d+\.\d+\.\d+/.test(await page.ev
   check('onError hears the status and can reword the message', failure.errors.length === 1 && failure.errors[0].status === 401 && failure.errors[0].url.endsWith('/private/denied') && failure.shown === 'Your session has ended. Sign in to the dashboard again.', JSON.stringify(failure));
   await page.unroute('**/private/**');
 }
+
+// Plugins: content under an endpoint, a response viewer of your own, and a change to each request.
+await page.evaluate(() => {
+  window.pluginLog = { requests: [], cleaned: 0 };
+  window.instance.update({
+    persist: false, mock: true, defaultServer: 'mock',
+    plugins: [
+      { name: 'rate-limits', operation: (op, el) => { if (op.extensions['x-rate-limit']) el.textContent = `Limit: ${op.extensions['x-rate-limit']} (${op.method} ${op.path})`; } },
+      {
+        name: 'csv-table',
+        response: {
+          match: (res) => res.contentType.startsWith('text/csv'),
+          render: (res, el) => {
+            const table = document.createElement('table');
+            for (const line of res.body.trim().split('\n')) {
+              const row = table.insertRow();
+              for (const cell of line.split(',')) row.insertCell().textContent = cell;
+            }
+            el.append(table);
+            return () => window.pluginLog.cleaned++;
+          },
+        },
+        request: (request) => (window.pluginLog.requests.push(request.url), { ...request, headers: { ...request.headers, 'X-Plugin': 'yes' } }),
+      },
+      { name: 'broken', operation: () => { throw new Error('plugin bug'); } },
+      'not a plugin',
+    ],
+    spec: { openapi: '3.0.3', info: { title: 'Plugged', version: '1' }, paths: {
+      '/report': { get: { operationId: 'report', summary: 'Report', 'x-rate-limit': '60/min', responses: { 200: { description: 'ok', content: { 'text/csv': { example: 'name,total\nPine,3\nOak,5' } } } } } },
+      '/plain': { get: { operationId: 'plain', summary: 'Plain', responses: { 200: { description: 'ok', content: { 'application/json': { example: { ok: true } } } } } } },
+    } },
+  });
+});
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Plugged');
+const plugged = await page.evaluate(() => ({ report: document.querySelector('#op-report .plugin-rate-limits')?.textContent, plain: getComputedStyle(document.querySelector('#op-plain .plugin-rate-limits')).display, failed: document.querySelectorAll('.plugin-failed').length, titles: document.querySelectorAll('.op-title').length }));
+check('plugins: an operation hook adds content from a vendor extension, and nothing where there is none', plugged.report === 'Limit: 60/min (get /report)' && plugged.plain === 'none', JSON.stringify(plugged));
+check('plugins: one that throws does not disturb the page', plugged.failed === 0 && plugged.titles === 2, JSON.stringify(plugged));
+await page.click('[data-testid="try-report"]');
+await page.click('[data-testid="send-report"]');
+await page.waitForSelector('#op-report .plugin-csv-table table');
+const csv = await page.evaluate(() => ({ cells: [...document.querySelectorAll('#op-report .plugin-csv-table td')].map((td) => td.textContent).join('|'), status: document.querySelector('[data-testid="live-report"] .status').textContent.trim(), requests: window.pluginLog.requests.length }));
+check('plugins: a response viewer replaces the default body for what it matches', csv.cells === 'name|total|Pine|3|Oak|5' && csv.status.startsWith('200'), JSON.stringify(csv));
+check('plugins: a request hook sees each request', csv.requests === 1);
+await page.click('[data-testid="try-plain"]');
+await page.click('[data-testid="send-plain"]');
+await page.waitForSelector('[data-testid="live-plain"]');
+check('plugins: other responses keep the default view', (await page.locator('#op-plain .plugin-csv-table').count()) === 0 && (await page.textContent('#op-plain .op-aside')).includes('"ok": true'));
+await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Unplugged', version: '1' }, paths: {} } }));
+await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Unplugged');
+check('plugins: what a hook returned is called when its element goes away', (await page.evaluate(() => window.pluginLog.cleaned)) >= 1);
 
 // Script URLs in options never become links or images.
 await page.evaluate(() => window.instance.update({

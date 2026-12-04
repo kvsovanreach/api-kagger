@@ -69,7 +69,7 @@ The generator that produces your document stays as it is. Only the viewer change
 | `operationsSorter`, `tagsSorter` | (none) | Endpoints follow the order of the spec; order tags with the top-level `tags` list. |
 | `withCredentials` | (none) | Cookies are sent for schemes and parameters the spec places in a cookie. |
 | `showExtensions`, `showCommonExtensions` | (none) | |
-| `layout`, `presets`, `plugins` | (none) | Kagger has no plugin system. Branding goes through options (`logo`, `accentColor`, `font`, `links`, `footer`). |
+| `layout`, `presets`, `plugins` | `plugins`, in part | Kagger's plugins add content under an endpoint, a response viewer, or a change to each request. They cannot replace its components or layout. Branding goes through options (`logo`, `accentColor`, `font`, `links`, `footer`). |
 | `queryConfigEnabled` (`?url=`) | the standalone app's `?spec=` (or `?url=`) | Only the standalone app reads the address; an embedded page loads what you configured. |
 
 ## Addresses that change
@@ -88,7 +88,9 @@ Swagger UI ignores are used when present: `x-codeSamples` and `x-internal`.
 
 ## What you would lose
 
-- **Plugins and custom layouts.** If you depend on a Swagger UI plugin, there is no equivalent.
+- **Custom layouts and component overrides.** Kagger's [plugins](../README.md#plugins) cover extra
+  content per endpoint, response viewers and request changes, but a Swagger UI plugin that
+  replaces components has no equivalent.
 - **Collapsed-by-default operations.** Kagger shows the reference as one page rather than
   accordions; a very large spec is rendered lazily instead.
 - **Per-model rendering switches** ("Example Value" versus "Schema" tabs): both are always shown.

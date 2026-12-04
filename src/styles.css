@@ -3156,6 +3156,23 @@ html.kagger-page body {
   display: none;
 }
 
+/* Elements handed to the host page's plugins. Empty ones take no room. */
+.plugin-slot:empty {
+  display: none;
+}
+.plugin-operation {
+  margin-top: 22px;
+}
+.plugin-response {
+  padding: 12px 14px;
+  overflow: auto;
+}
+.plugin-failed {
+  margin: 8px 14px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
 /* Who is signed in to the docs, in the top bar. */
 .session {
   display: inline-flex;

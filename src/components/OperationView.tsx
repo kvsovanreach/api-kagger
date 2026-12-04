@@ -1,3 +1,5 @@
+import { PluginSlot } from './PluginSlot';
+import type { PluginOperation, PluginResponse } from '../lib/plugins';
 import { ChannelConsole } from './ChannelConsole';
 import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { HostContext } from '../lib/host';
@@ -170,6 +172,9 @@ function ValidationNotice({ validation }: { validation: Validation }) {
 }
 
 /** The edit link and the "Was this helpful?" prompt under an endpoint, when the page asked for them. */
+/** What a plugin is told about an endpoint: the stable facts, not Kagger's internal model. */
+const pluginOperation = (op: Operation): PluginOperation => ({ operationId: op.operationId, method: op.method, path: op.path, tags: op.tags, summary: op.summary, deprecated: Boolean(op.deprecated), extensions: op.extensions });
+
 function EndpointFooter({ op }: { op: Operation }) {
   const host = useContext(HostContext);
   const t = useT();
@@ -588,6 +593,11 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
             </div>
           </div>
         )}
+        {(host.plugins ?? [])
+          .filter((plugin) => plugin.operation)
+          .map((plugin) => (
+            <PluginSlot key={plugin.name} name={plugin.name} className="plugin-operation" quiet deps={[plugin, op]} fill={(element) => plugin.operation!(pluginOperation(op), element)} />
+          ))}
         <EndpointFooter op={op} />
 
         {op.callbacks.length > 0 && (
@@ -949,6 +959,15 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
         {live.kind === 'loading' && live.partial ? null : live.kind === 'done' ? (
           (() => {
             const { text, json } = prettyBody(live.res);
+            // A plugin may show this response its own way; the first one that claims it does.
+            const shown: PluginResponse = { status: live.res.status, contentType: live.res.contentType, body: live.res.kind === 'text' ? live.res.body : '', blobUrl: live.res.blobUrl, headers: live.res.headers, operation: pluginOperation(op) };
+            const viewer = (host.plugins ?? []).find((plugin) => {
+              try {
+                return plugin.response?.match(shown);
+              } catch {
+                return false;
+              }
+            });
             return (
               <CodeCard
                 header={
@@ -967,7 +986,9 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
                 notice={validation && <ValidationNotice validation={validation} />}
                 empty="The response has no body."
                 body={
-                  live.res.kind === 'text' ? undefined : (
+                  viewer ? (
+                    <PluginSlot name={viewer.name} className="plugin-response" deps={[viewer, live.res]} fill={(element) => viewer.response!.render(shown, element)} />
+                  ) : live.res.kind === 'text' ? undefined : (
                     <div className="live-binary">
                       {live.res.kind === 'image' ? (
                         <img src={live.res.blobUrl} alt="Response body" />

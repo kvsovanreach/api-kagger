@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { KaggerPlugin } from './plugins';
 
 /**
  * What the embedding page asked for that individual sections need: where
@@ -12,6 +13,8 @@ export interface Host {
   editLink?: (endpoint: { operationId?: string; method: string; path: string; tag: string }) => string;
   /** Reports an event to the `onEvent` option and as a `kagger:event` DOM event. */
   emit: (name: string, detail?: Record<string, unknown>) => void;
+  /** The host page's plugins; see lib/plugins. */
+  plugins?: KaggerPlugin[];
 }
 
 export interface Feedback {

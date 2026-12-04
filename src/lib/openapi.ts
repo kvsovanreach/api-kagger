@@ -101,6 +101,8 @@ export interface Operation {
   callbacks: Callback[];
   /** From `x-internal: true`: hidden unless the page is told to show internal endpoints. */
   internal: boolean;
+  /** The operation's vendor extensions (`x-…` fields), as written; for plugins. */
+  extensions: Record<string, unknown>;
   /** From `x-kagger-roles`: shown only to pages configured with one of these roles. Empty = everyone. */
   roles: string[];
   /** From `x-kagger-try-it: false`: documented, but not sendable from the console. */
@@ -408,6 +410,7 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
         responses: toResponses(op.responses),
         callbacks: toCallbacks(op.callbacks),
         internal: op['x-internal'] === true || item['x-internal'] === true,
+        extensions: Object.fromEntries(Object.entries(op).filter(([key]) => key.startsWith('x-'))),
         roles: (Array.isArray(op['x-kagger-roles']) ? op['x-kagger-roles'] : Array.isArray(item['x-kagger-roles']) ? item['x-kagger-roles'] : []).map(String),
         tryIt: op['x-kagger-try-it'] !== false,
         // Webhooks are sent by the API, so the caller's credentials do not apply.

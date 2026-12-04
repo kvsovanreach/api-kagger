@@ -1,3 +1,4 @@
+import type { KaggerPlugin } from './plugins';
 import type { LoginOptions } from './login';
 import type { LintConfig } from './lint';
 /** Options accepted by `Kagger.mount()`. */
@@ -165,6 +166,11 @@ export interface KaggerOptions {
     /** Scopes ticked by default. When omitted, every scope the flow offers is ticked. */
     scopes?: string[];
   };
+  /**
+   * Additions of your own: content under each endpoint, your own view of a response, or a last
+   * change to each request. See "Plugins" in the README.
+   */
+  plugins?: KaggerPlugin[];
   /**
    * Run inside another application instead of owning the page. Kagger then scrolls inside its
    * own box (give the mount element a height), never touches the address bar or the page title,

@@ -1,3 +1,4 @@
+import { usablePlugins } from './lib/plugins';
 import { scrollToSection } from './lib/scroll';
 import { useChangeLog } from './hooks/useChangeLog';
 import { useEmbedded } from './hooks/useEmbedded';
@@ -712,6 +713,12 @@ export default function App({ options }: { options: KaggerOptions }) {
         const changed = await hook({ method: next.method, url: next.url, headers: { ...next.headers }, body: next.body });
         if (changed) next = { ...next, method: changed.method, url: changed.url, headers: changed.headers, body: next.formFields || next.file ? next.body : changed.body };
       }
+      // Plugins get the same chance, in order, after the page's own hook.
+      for (const plugin of usablePlugins(optionsRef.current.plugins)) {
+        if (!plugin.request) continue;
+        const changed = await plugin.request({ method: next.method, url: next.url, headers: { ...next.headers }, body: next.body });
+        if (changed) next = { ...next, method: changed.method, url: changed.url, headers: changed.headers, body: next.formFields || next.file ? next.body : changed.body };
+      }
       return next;
     },
     [model],
@@ -764,6 +771,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     const { feedback, editUrl } = options;
     return {
       emit,
+      plugins: usablePlugins(options.plugins),
       sendFeedback: feedback
         ? async (answer) => {
             const payload = { ...answer, api: modelRef.current?.title ?? '', version: modelRef.current?.version ?? '', page: location.origin + location.pathname + location.hash };
@@ -780,7 +788,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         : undefined,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options.feedback, options.editUrl]);
+  }, [options.feedback, options.editUrl, options.plugins]);
   const modelRef = useRef(model);
   modelRef.current = model;
   hostRef.current = host;

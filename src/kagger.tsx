@@ -6,6 +6,7 @@ import type { KaggerOptions } from './lib/options';
 import './styles.css';
 
 export type { KaggerOptions };
+export type { KaggerPlugin, PluginOperation, PluginResponse } from './lib/plugins';
 
 export interface KaggerInstance {
   /** Re-render with new options (for example a different `url`). */

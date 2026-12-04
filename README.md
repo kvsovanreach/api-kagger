@@ -215,6 +215,7 @@ behind it, so the console works straight away.
 | `persist`       | `boolean`                     | `true`   | Remember console inputs and request history in the browser.      |
 | `oauth`         | `{ clientId?, scopes? }`      |          | Defaults for the OAuth 2 sign-in form.                           |
 | `login`         | `{ issuer, clientId, … }`     |          | Let visitors sign in to the docs; see [Signing in to the docs](#signing-in-to-the-docs). |
+| `plugins`       | `KaggerPlugin[]`              |          | Additions of your own; see [Plugins](#plugins).                  |
 | `embedded`      | `boolean`                     | `false`  | Run inside another application's page; see [Inside another application](#inside-another-application). |
 | `section`       | `string`                      |          | Embedded only: the section to show, such as `op-listpets`. |
 | `request`       | `{ credentials?, headers? }`  |          | Sent with the request for `url`: `credentials: 'include'` for a cookie session, or headers of your own. |
@@ -463,6 +464,51 @@ kagger build openapi.yaml --roles partner -o partner-docs   # a static site for 
 
 With an `audience`, the document is served with `Cache-Control: private, no-store`, so a shared
 cache cannot hand one visitor another's version.
+
+### Plugins
+
+Three places where you can add to Kagger without forking it. A plugin is a plain object, and each
+hook is handed a DOM element to fill, so it works with any framework or none.
+
+```js
+Kagger.mount('#docs', {
+  url: '/openapi.json',
+  plugins: [
+    {
+      name: 'rate-limits',
+      // Under each endpoint's description. `extensions` holds the operation's x-… fields.
+      operation: (op, el) => {
+        if (op.extensions['x-rate-limit']) el.textContent = `Rate limit: ${op.extensions['x-rate-limit']}`;
+      },
+    },
+    {
+      name: 'csv-table',
+      // Your own view of a response; the first plugin whose `match` accepts it replaces the default.
+      response: {
+        match: (res) => res.contentType.startsWith('text/csv'),
+        render: (res, el) => {
+          el.append(tableFrom(res.body));
+          return () => { /* optional: undo, when the element goes away */ };
+        },
+      },
+      // A last change to each request, after `onRequest`.
+      request: (req) => ({ ...req, headers: { ...req.headers, 'X-Trace': crypto.randomUUID() } }),
+    },
+  ],
+});
+```
+
+| Hook | Receives | For |
+| --- | --- | --- |
+| `operation(op, el)` | `operationId`, `method`, `path`, `tags`, `summary`, `deprecated`, `extensions` | badges, notes, links built from vendor extensions |
+| `response.match(res)` / `response.render(res, el)` | `status`, `contentType`, `body` (text), `blobUrl` (binary), `headers`, `operation` | tables for CSV, maps for GeoJSON, players for media |
+| `request(req)` | `method`, `url`, `headers`, `body` | signatures and headers of your own |
+
+Each filled element carries the class `plugin-<name>`. A plugin that throws is reported in the
+console and the page carries on. Plugins contain functions, so they cannot be passed through the
+`data-kagger` attribute or an adapter's options: mount from a script file of your own.
+
+This is deliberately small. There is no way to replace Kagger's own components or layout.
 
 ### Inside another application
 
