@@ -18,6 +18,7 @@ const suites = [
   },
   { name: 'Go', run: () => (has('go') ? ['go', ['test', './...'], `${root}adapters/go`] : docker ? inDocker('golang:1.22', 'adapters/go', 'go test ./...') : null) },
   { name: 'Laravel (page and assets)', run: () => (has('php') ? ['php', ['tests/page_test.php'], `${root}adapters/laravel`] : docker ? inDocker('php:8.3-cli', 'adapters/laravel', 'php tests/page_test.php') : null) },
+  { name: 'Ruby (Rack: Rails, Sinatra)', run: () => (has('ruby') ? ['ruby', ['test/kagger_test.rb'], `${root}adapters/ruby`] : docker ? inDocker('ruby:3.3-slim', 'adapters/ruby', 'ruby test/kagger_test.rb') : null) },
   { name: 'Spring Boot', run: () => (has('mvn') ? ['mvn', ['-q', 'test'], `${root}adapters/spring`] : docker ? inDocker('maven:3.9-eclipse-temurin-17', 'adapters/spring', 'mvn -q test') : null) },
   {
     name: 'ASP.NET Core',

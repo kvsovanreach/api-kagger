@@ -16,6 +16,7 @@ const files = [
   ['adapters/spring/pom.xml', /(<artifactId>kagger-spring-boot-starter<\/artifactId>\s*<version>)[^<]+(<)/],
   ['adapters/spring/README.md', /(<version>)[^<]+(<\/version>)/],
   ['adapters/aspnet/Kagger.AspNetCore/Kagger.AspNetCore.csproj', /(<Version>)[^<]+(<)/],
+  ['adapters/ruby/lib/kagger.rb', /(VERSION = ")[^"]+(")/],
   ['editors/vscode/package.json', /("version":\s*")[^"]+(")/],
   ['adapters/python/README.md', /(releases\/download\/v)\d+\.\d+\.\d+[\w.-]*?(\/api_kagger-)/],
   ['adapters/python/README.md', /(api_kagger-)\d+\.\d+\.\d+[\w.]*?(-py3-none-any\.whl)/],

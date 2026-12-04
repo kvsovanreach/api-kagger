@@ -1019,6 +1019,15 @@ mux.Handle("/docs/", http.StripPrefix("/docs", kagger.Handler(kagger.Options{
 A Laravel service provider ([adapters/laravel](adapters/laravel/README.md)) and an ASP.NET Core
 endpoint mapping, `app.MapKagger("/docs")` ([adapters/aspnet](adapters/aspnet/README.md)).
 
+### Rails, Sinatra and other Rack applications
+
+```ruby
+mount Kagger::App.new(url: "/openapi.json", title: "Acme API") => "/docs"   # config/routes.rb
+```
+
+A Rack application with no dependencies; `spec:` and `guard:` serve a document per visitor and
+decide who may see it. See [adapters/ruby](adapters/ruby/README.md).
+
 ### Spring Boot
 
 Add the starter and open `/docs`. It reads the document from `/v3/api-docs`, where springdoc-openapi
@@ -1149,7 +1158,7 @@ Set `BROWSER=firefox` or `BROWSER=webkit` to run `smoke` and `smoke:embed` in th
 
 The other adapters have their own tests under `adapters/`: `pytest` in `adapters/python`,
 `go test ./...` in `adapters/go`, `mvn test` in `adapters/spring`, and
-`php tests/page_test.php` in `adapters/laravel` and `dotnet test` in
+`php tests/page_test.php` in `adapters/laravel`, `ruby test/kagger_test.rb` in `adapters/ruby` and `dotnet test` in
 `adapters/aspnet/Kagger.AspNetCore.Tests`. `npm run test:all-adapters` runs all of them, using
 Docker for the languages that are not installed.
 `npm run version:set <version>` writes a version into every package at once, and
@@ -1162,7 +1171,7 @@ src/            the app: components, spec parsing, request building, code sample
 shared/         code used by both the browser bundle and the command line
 bin/            the kagger command line
 editors/        the VS Code extension
-adapters/       node (Express, Fastify, NestJS), python (FastAPI, Flask, Django), spring, go, laravel, aspnet
+adapters/       node (Express, Fastify, NestJS), python (FastAPI, Flask, Django), ruby (Rack), spring, go, laravel, aspnet
 public/         the sample spec and favicon used by the standalone app
 tests/          unit tests and fixtures
 scripts/        browser tests, the accessibility audit and build helpers

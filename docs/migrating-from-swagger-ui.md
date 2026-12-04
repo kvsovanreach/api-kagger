@@ -41,6 +41,7 @@ Kagger:
 | springdoc's `swagger-ui.html` | the Spring Boot starter; it reads springdoc's `/v3/api-docs` by default |
 | Swashbuckle's `app.UseSwaggerUI()` | `app.MapKagger("/docs")`; keep `app.UseSwagger()` for the document |
 | `http-swagger` (Go) | `kagger.Handler(kagger.Options{…})` |
+| `rswag-ui` (Rails) | `mount Kagger::App.new(url: "/api-docs/v1/swagger.yaml") => "/docs"`; keep `rswag-specs` for the document |
 | L5-Swagger (Laravel) | the Laravel service provider; point `kagger.spec_url` at the document |
 
 The generator that produces your document stays as it is. Only the viewer changes.

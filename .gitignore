@@ -23,3 +23,5 @@ adapters/aspnet/**/obj/
 editors/vscode/media/
 editors/vscode/LICENSE
 editors/vscode/*.vsix
+adapters/ruby/lib/kagger/assets/
+adapters/ruby/*.gem

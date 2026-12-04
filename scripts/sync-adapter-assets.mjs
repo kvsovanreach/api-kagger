@@ -8,6 +8,7 @@ const targets = [
   'adapters/spring/src/main/resources/META-INF/resources/webjars/kagger',
   'adapters/laravel/resources/dist',
   'adapters/aspnet/Kagger.AspNetCore/assets',
+  'adapters/ruby/lib/kagger/assets',
 ];
 
 for (const target of targets) {
