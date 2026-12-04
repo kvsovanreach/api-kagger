@@ -27,6 +27,27 @@ return [
 `options` are passed to `Kagger.mount()` as they are, so every option in the main README works by
 its JavaScript name. `KAGGER_ENABLED=false` switches the routes off.
 
+## Without Laravel
+
+The same package works in plain PHP, Slim, Symfony or anything that can send a URL prefix to a
+script. `Standalone::serve()` answers the page and the bundle:
+
+```php
+// docs/index.php, with the web server routing /docs and /docs/* to it
+require __DIR__.'/../vendor/autoload.php';
+
+Kagger\Laravel\Standalone::serve([
+    'base_path' => '/docs',
+    'spec_url' => '/openapi.json',
+    'page_title' => 'Acme API reference',
+    'options' => ['title' => 'Acme API', 'tryIt' => false],   // Kagger options, by their JavaScript names
+]);
+```
+
+Protect it the way you protect any other script: check the session before calling `serve()`.
+`Standalone::respond($path, $config, $headers)` returns `[status, body, headers]` instead of
+sending them, for frameworks that want a response object.
+
 ## Install
 
 The package is not on Packagist yet. From a checkout of the repository:
