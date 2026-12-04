@@ -1,4 +1,8 @@
-import { scrollerOf } from './lib/scroll';
+import { scrollToSection } from './lib/scroll';
+import { useChangeLog } from './hooks/useChangeLog';
+import { useEmbedded } from './hooks/useEmbedded';
+import { useGuidePages } from './hooks/useGuidePages';
+import { useSections } from './hooks/useSections';
 import { freshSession, loadSession, maySendTokenTo, saveSession, signIn, type Session } from './lib/login';
 import { ensureKhmerFont, hasKhmer } from './lib/khmerFont';
 import { safeImage, safeLink } from './lib/url';
@@ -15,7 +19,7 @@ import { LazyOperation } from './components/LazyOperation';
 import { SchemaSection } from './components/SchemaSection';
 import { SchemaLinks } from './components/SchemaView';
 import { Sidebar } from './components/Sidebar';
-import { CHANGE_HEADINGS, diffModels, summarizeDiff, type DiffReport } from './lib/diff';
+import { CHANGE_HEADINGS, summarizeDiff } from './lib/diff';
 import { INTROSPECTION_QUERY } from './lib/formats';
 import { lintSpec, summarize, type LintReport } from './lib/lint';
 import { HostContext, type Host } from './lib/host';
@@ -30,7 +34,7 @@ import { awsScope, parseAwsCredentials, signAwsV4 } from './lib/sigv4';
 import { runCollection, type RunReport, type StepResult } from './lib/runner';
 import { readVariables } from './lib/variables';
 import type { AuthValues, BuiltRequest, LiveResponse } from './lib/request';
-import { buildSearchIndex, type GuidePage } from './lib/search';
+import { buildSearchIndex } from './lib/search';
 import {
   addToHistory,
   loadEnvironments,
@@ -119,43 +123,6 @@ const LAZY_THRESHOLD = 40;
 /** Sections rendered straight away in lazy mode, so the first screen is never a placeholder. */
 const EAGER_SECTIONS = 4;
 
-/**
- * Scrolls to a section and keeps it pinned there for a moment: sections
- * around it may still be rendering and changing height. Any user input
- * releases the pin.
- */
-function scrollToSection(id: string) {
-  const target = () => document.getElementById(id);
-  // Embedded, only Kagger's own box moves; the page around it stays where it is.
-  const scroller = scrollerOf(target());
-  const top = (el: HTMLElement) => el.getBoundingClientRect().top - (scroller?.getBoundingClientRect().top ?? 0);
-  const jump = (el: HTMLElement | null | undefined) => {
-    if (!el) return;
-    // 80px is the room the sticky top bar needs (see scroll-margin-top in the stylesheet).
-    if (scroller) scroller.scrollTop += top(el) - (el.dataset.section === 'intro' ? 0 : 80);
-    else el.scrollIntoView();
-  };
-  jump(target());
-  const first = target();
-  const offset = first ? top(first) : undefined;
-  if (offset === undefined) return;
-
-  const deadline = performance.now() + 700;
-  let cancelled = false;
-  const cancel = () => (cancelled = true);
-  const inputs = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
-  inputs.forEach((type) => window.addEventListener(type, cancel, { once: true, passive: true }));
-  const pin = () => {
-    const el = target();
-    if (cancelled || !el || performance.now() > deadline) {
-      inputs.forEach((type) => window.removeEventListener(type, cancel));
-      return;
-    }
-    if (Math.abs(top(el) - offset) > 1) jump(el);
-    requestAnimationFrame(pin);
-  };
-  requestAnimationFrame(pin);
-}
 
 /** Credentials live in sessionStorage (this tab only), one set per environment. */
 type AuthByEnvironment = Record<string, AuthValues>;
@@ -212,25 +179,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         : options.accentColor
       : (options.accentColor?.[theme] ?? (theme === 'dark' && options.accentColor?.light ? `color-mix(in oklab, ${options.accentColor.light} 45%, white)` : undefined));
   const [state, setState] = useState<LoadState>({ status: 'loading' });
-  // Embedded in another application: scroll inside our own box and leave the address alone.
-  const embedded = Boolean(options.embedded);
-  const embeddedRef = useRef(embedded);
-  embeddedRef.current = embedded;
-  const rootRef = useRef<HTMLDivElement>(null);
-  const scrollTop = () => (scrollerOf(rootRef.current) ?? window).scrollTo(0, 0);
-  // The stylesheet sizes sticky panels from the height available, which embedded is the root's, not the window's.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!embedded || !root || typeof ResizeObserver === 'undefined') return;
-    const measure = () => root.style.setProperty('--kagger-h', `${root.clientHeight}px`);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty('--kagger-h');
-    };
-  }, [embedded]);
+  const { embedded, embeddedRef, rootRef, scrollTop } = useEmbedded(options.embedded);
   // Signing in to the docs themselves (the `login` option).
   const login = options.login;
   const [session, setSession] = useState<Session | null>(() => (login ? loadSession(login) : null));
@@ -245,7 +194,6 @@ export default function App({ options }: { options: KaggerOptions }) {
   const [customEnvs, setCustomEnvs] = useState<CustomEnvironment[]>([]);
   const [envId, setEnvId] = useState<string | null>(null);
   const [serverVars, setServerVars] = useState<Record<string, Record<string, string>>>({});
-  const [activeId, setActiveId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'auth' | 'open' | 'search' | 'history' | 'envs' | 'vars' | 'lint' | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   /** The section last navigated to; collapsed sections open when they are the target. */
@@ -275,35 +223,7 @@ export default function App({ options }: { options: KaggerOptions }) {
     scrollTop();
   };
 
-  // Guide pages: use the given text, or load it from a URL.
-  const [pages, setPages] = useState<GuidePage[]>([]);
-  const pagesKey = JSON.stringify(options.pages ?? []);
-  useEffect(() => {
-    let cancelled = false;
-    const wanted = optionsRef.current.pages ?? [];
-    const slugs = new Set<string>();
-    const slugFor = (title: string) => {
-      let slug = title.toLowerCase().replace(/[^a-z0-9\u1780-\u17ff]+/g, '-').replace(/^-|-$/g, '') || 'page';
-      while (slugs.has(slug)) slug += '-2';
-      slugs.add(slug);
-      return slug;
-    };
-    Promise.all(
-      wanted.map(async (page) => {
-        const slug = slugFor(page.title);
-        if (page.content !== undefined || !page.url) return { title: page.title, slug, markdown: page.content ?? '' };
-        try {
-          return { title: page.title, slug, markdown: await fetchSpec(page.url) };
-        } catch (err) {
-          return { title: page.title, slug, markdown: `This page could not be loaded: ${(err as Error).message}` };
-        }
-      }),
-    ).then((loaded) => !cancelled && setPages(loaded));
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pagesKey]);
+  const pages = useGuidePages(options.pages);
   useEffect(() => {
     if (options.theme === 'light' || options.theme === 'dark') setTheme(options.theme);
   }, [options.theme]);
@@ -397,39 +317,7 @@ export default function App({ options }: { options: KaggerOptions }) {
 
   const model = state.status === 'ready' ? state.model : null;
 
-  // Compare with the previous version, when one was given.
-  // One report per step back in time: current vs previous, previous vs the one before, …
-  const [changeLog, setChangeLog] = useState<DiffReport[]>([]);
-  const [changesError, setChangesError] = useState<string | null>(null);
-  const previousKey = options.previous === undefined ? '' : JSON.stringify(options.previous);
-  useEffect(() => {
-    setChangeLog([]);
-    setChangesError(null);
-    if (!model || !previousKey) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const given = optionsRef.current.previous!;
-        const list = Array.isArray(given) ? given : [given];
-        const reports: DiffReport[] = [];
-        let newer = model;
-        for (const previous of list) {
-          const isUrl = typeof previous === 'string' && !/^\s*[{\n]|^\s*(openapi|swagger)\s*:/.test(previous);
-          const text = isUrl ? await fetchSpec(previous) : typeof previous === 'string' ? previous : JSON.stringify(previous);
-          const base = isUrl ? new URL(previous, location.href).href : location.href;
-          const older = (await loadDocument(text, base)).model;
-          reports.push(diffModels(older, newer));
-          newer = older;
-        }
-        if (!cancelled) setChangeLog(reports);
-      } catch (err) {
-        if (!cancelled) setChangesError((err as Error).message);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [model, previousKey]);
+  const { changeLog, changesError } = useChangeLog(model, options.previous);
   const report = state.status === 'ready' ? state.report : null;
 
   const navigate = useCallback((id: string) => {
@@ -452,88 +340,8 @@ export default function App({ options }: { options: KaggerOptions }) {
     if (id === 'kagger-main') rootRef.current?.querySelector<HTMLElement>('#kagger-main')?.focus();
     else if (id) navigate(id);
   };
-  // The host can move Kagger to a section, for example from its own router.
-  const wantedSection = embedded ? options.section : undefined;
-  useEffect(() => {
-    if (!wantedSection || !model) return;
-    setFocusId(wantedSection);
-    scrollToSection(wantedSection);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedSection]);
 
-  // Jump to the section named in the URL once the spec is on screen.
-  useEffect(() => {
-    if (!model) return;
-    if (embeddedRef.current) {
-      // The hash is the host's. Start at the section it asked for, if any.
-      const wanted = optionsRef.current.section;
-      if (wanted) {
-        setFocusId(wanted);
-        requestAnimationFrame(() => scrollToSection(wanted));
-      } else scrollTop();
-      return;
-    }
-    const id = decodeURIComponent(location.hash.slice(1));
-    if (id) {
-      setFocusId(id);
-      requestAnimationFrame(() => scrollToSection(id));
-    } else window.scrollTo(0, 0);
-
-    // Also follow hash changes made outside the app (a pasted link, an in-page anchor).
-    const onHashChange = (event: HashChangeEvent) => {
-      // Read the hash from the event: by now the scroll spy may already have replaced
-      // location.hash with the section that scrolled into place (Firefox does this first).
-      const next = decodeURIComponent(new URL(event.newURL).hash.slice(1));
-      if (!next) return;
-      setFocusId(next);
-      scrollToSection(next);
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [model]);
-
-  // Scroll spy: the active section is the last one whose top has passed the header.
-  useEffect(() => {
-    if (!model) return;
-    let frame = 0;
-    const root = rootRef.current;
-    const scroller = scrollerOf(root);
-    const within: ParentNode = scroller ?? document;
-    const update = () => {
-      frame = 0;
-      let current: string | null = null;
-      const base = scroller?.getBoundingClientRect().top ?? 0;
-      for (const el of within.querySelectorAll<HTMLElement>('[data-section]')) {
-        // Just below where a jump lands a section (80px), so short sections are not skipped over.
-        if (el.getBoundingClientRect().top - base > 100) break;
-        current = el.dataset.section ?? null;
-      }
-      const atBottom = scroller
-        ? scroller.clientHeight + scroller.scrollTop >= scroller.scrollHeight - 2
-        : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      if (atBottom) {
-        const all = within.querySelectorAll<HTMLElement>('[data-section]');
-        current = all[all.length - 1]?.dataset.section ?? current;
-      }
-      setActiveId((prev) => {
-        const next = current ?? 'intro';
-        if (prev !== next) {
-          if (scroller) hostRef.current?.emit('section', { section: next });
-          else history.replaceState(null, '', `#${next}`);
-        }
-        return next;
-      });
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    const source: HTMLElement | Window = scroller ?? window;
-    source.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      source.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, [model]);
+  const { activeId, setActiveId } = useSections({ model, rootRef, embeddedRef, scrollTop, section: embedded ? options.section : undefined, setFocusId, hostRef });
 
   // Global shortcuts: Cmd/Ctrl+K or "/" opens search.
   useEffect(() => {
