@@ -39,8 +39,9 @@ jobs:
           python3 -m pip install --quiet build
           python3 -m build --outdir release adapters/python
           cp "kagger-${GITHUB_REF_NAME}.zip" dist/lib/kagger.js dist/lib/kagger.css dist/lib/kagger-khmer.css dist/lib/kagger.linked.css release/
-          # What the bundle is made of, for anyone who has to account for their dependencies.
-          npm sbom --sbom-format cyclonedx --omit dev > release/kagger-sbom.cdx.json
+          # Everything the bundle is built from, for anyone who has to account for their dependencies.
+          # Development dependencies are included on purpose: React and the build tools end up in, or shape, kagger.js.
+          npm sbom --sbom-format cyclonedx > release/kagger-sbom.cdx.json
           cd release && sha256sum * > SHA256SUMS
       # A signed record that these exact files were built by this workflow from this commit.
       # Verify with: gh attestation verify <file> --repo kvsovanreach/api-kagger

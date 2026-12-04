@@ -21,7 +21,7 @@ the release, with a `SHA256SUMS` file:
 - `kagger.js`, `kagger.css`, `kagger-khmer.css` and `kagger.linked.css` on their own;
 - `api-kagger-<version>.tgz`, installable with `npm install <url>`;
 - `api_kagger-<version>-py3-none-any.whl`, installable with `pip install <url>`.
-- `kagger-sbom.cdx.json`, a CycloneDX list of what the bundle is built from.
+- `kagger-sbom.cdx.json`, a CycloneDX list of everything the bundle is built from, build tools included.
 
 Where the repository's plan includes attestations, the files also get a signed build provenance
 statement (`gh attestation verify <file> --repo kvsovanreach/api-kagger`).

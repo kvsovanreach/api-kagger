@@ -33,7 +33,8 @@ of service from a spec the operator chose to load.
 
 ## How the project protects itself
 
-- Production code has one runtime dependency (`yaml`). `npm audit` runs in CI and must be clean.
+- The npm package has one runtime dependency (`yaml`); React is compiled into the bundle. `npm audit`
+  runs in CI over all of it, build tools included, and must be clean.
 - The security model is described in the README under "Security", with tests for each claim in
   `tests/security.test.ts`, `tests/auth.test.ts`, `tests/filter-spec.test.ts` and the adapter suites.
 - Release files come with SHA-256 checksums, a CycloneDX SBOM, and (where the repository's plan
