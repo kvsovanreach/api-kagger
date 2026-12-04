@@ -138,7 +138,8 @@ Boot, Go, Laravel and ASP.NET Core.
 - Light and dark themes, including the code panels, and a phone layout.
 - Print or save as PDF: a clean one-column document with every endpoint and schema, no console.
 - [Your branding](#branding): title, accent colour, and your logo in place of or beside Kagger's.
-- Lazy rendering: a 600-endpoint spec is usable in a fraction of a second.
+- Lazy rendering: a 600-endpoint spec is usable in a fraction of a second, and a 6,000-endpoint
+  one (4 MB) in about three.
 - Accessible: [keyboard operable](#keyboard) throughout, labelled for screen readers, WCAG AA
   contrast in both themes.
 - Set in [Khmer Digital](#credits), so Latin and Khmer text share one typeface, with a Khmer

@@ -50,3 +50,19 @@ describe('OpenAPI 3.1 features', () => {
     expect(exampleFromSchema(nullable)).toBe('https://example.com');
   });
 });
+
+describe('very large and very deep documents', () => {
+  it('follows a chain of a thousand references without running out of stack', () => {
+    const count = 3000;
+    const schemas = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`S${i}`, { type: 'object', properties: { id: { type: 'string' }, next: { type: 'array', items: { $ref: `#/components/schemas/S${(i + 1) % count}` } } } }]),
+    );
+    const doc = { openapi: '3.0.3', info: { title: 'Chain', version: '1' }, paths: { '/a': { get: { responses: { 200: { description: 'ok', content: { 'application/json': { schema: { $ref: '#/components/schemas/S0' } } } } } } } }, components: { schemas } };
+    const chained = buildModel(doc, 'https://x.example/');
+    expect(chained.schemas).toHaveLength(count);
+    // Each schema is resolved in full in its own right, however deep it sat in another.
+    for (const index of [0, 150, 2999]) expect(chained.schemas[index].schema.properties.next.items.properties.id.type, `S${index}`).toBe('string');
+    // An example can still be made from it, and stops where the chain is cut.
+    expect(typeof exampleFromSchema(chained.operations[0].responses[0].content[0].schema)).toBe('object');
+  });
+});

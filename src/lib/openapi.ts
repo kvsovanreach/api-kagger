@@ -221,6 +221,9 @@ export function parseSpec(text: string): any {
  * resolved once and shared, so output size stays linear; a reference back into
  * a target that is still being resolved becomes a small "circular" marker.
  */
+/** How many references deep a schema is expanded in place; see `dereference`. */
+const MAX_REF_DEPTH = 120;
+
 function dereference(doc: any): any {
   const cache = new Map<string, any>();
   const inProgress = new Set<string>();
@@ -253,6 +256,10 @@ function dereference(doc: any): any {
       if (!ref.startsWith('#/')) return { [REF_NAME]: name, description: `External reference: ${ref}` };
       if (cache.has(ref)) return withSiblings(cache.get(ref));
       if (inProgress.has(ref)) return { [REF_NAME]: name, [CIRCULAR]: true };
+      // A very long chain of references (A → B → C → …) would otherwise be followed one call
+      // inside another until the call stack runs out. Past this depth the reference is left as a
+      // pointer to the named schema, which still has its own section and is resolved in full there.
+      if (inProgress.size >= MAX_REF_DEPTH) return { [REF_NAME]: name, [CIRCULAR]: true };
 
       const target = lookup(ref);
       if (target === undefined) return { [REF_NAME]: name, description: `Unresolved reference: ${ref}` };
