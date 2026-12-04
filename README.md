@@ -441,6 +441,21 @@ const { filterSpec } = require('api-kagger/express');
 res.json(filterSpec(document, { roles: ['support'], showInternal: false }));
 ```
 
+```python
+# Python: the same filter, for use where your app serves the document
+from kagger.filter import filter_spec
+setup_kagger(app, spec=lambda request: filter_spec(document, roles=request.state.kagger["roles"]), guard=…)
+```
+
+```go
+// Go: per request, or call kagger.FilterSpec yourself
+kagger.Handler(kagger.Options{Spec: document, Assets: assets, Audience: func(r *http.Request) kagger.Audience {
+	return kagger.Audience{Roles: rolesOf(r)}
+}})
+```
+
+The three implementations are tested against one shared set of cases, so they agree.
+
 ```sh
 kagger filter openapi.yaml --roles partner > partner.json   # for any other backend
 kagger build openapi.yaml --roles partner -o partner-docs   # a static site for one audience

@@ -87,3 +87,16 @@ describe('filterSpec', () => {
     expect(filterSpec(plain)).toEqual(plain);
   });
 });
+
+describe('the cases every implementation shares', () => {
+  it('are current, and the copies beside the Python and Go tests match', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const cases = JSON.parse(read('./fixtures/filter-cases.json'));
+    expect(cases.length).toBeGreaterThanOrEqual(8);
+    // Regenerate with: node scripts/make-filter-cases.mjs && cp tests/fixtures/filter-cases.json adapters/{python/tests,go/testdata}/
+    for (const c of cases) expect(filterSpec(c.document, c.audience), c.name).toEqual(c.expected);
+    expect(read('../adapters/python/tests/filter-cases.json')).toBe(read('./fixtures/filter-cases.json'));
+    expect(read('../adapters/go/testdata/filter-cases.json')).toBe(read('./fixtures/filter-cases.json'));
+  });
+});

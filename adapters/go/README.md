@@ -36,5 +36,9 @@ by its JavaScript name, for example `Extra: map[string]any{"lint": true}`.
 The bundle is sent gzipped, with an `ETag`, so repeat visits cost a `304`, and every response carries
 `X-Content-Type-Options: nosniff`.
 
+Set `Audience` to a function of the request to serve each visitor a document without the
+operations they may not see (`x-internal`, `x-kagger-roles`), along with the schemas only those
+used. `kagger.FilterSpec(document, kagger.Audience{Roles: …})` does the same anywhere else.
+
 `Handler` panics at start-up when the options cannot work (no spec, no assets, or a `Spec` that is
 not JSON).

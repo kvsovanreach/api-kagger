@@ -30,6 +30,13 @@ func has(body, want string) bool {
 	return strings.Contains(body, want) || strings.Contains(html.UnescapeString(body), want)
 }
 
+func newRecorder(h http.Handler, req *http.Request) string {
+	rec := httptest.NewRecorder()
+	req.RequestURI = req.URL.RequestURI()
+	h.ServeHTTP(rec, req)
+	return rec.Body.String()
+}
+
 func mounted(prefix string, opts Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(prefix+"/", http.StripPrefix(prefix, Handler(opts)))

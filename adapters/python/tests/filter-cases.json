@@ -1,0 +1,2640 @@
+[
+ {
+  "name": "a visitor with no roles",
+  "audience": {},
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    },
+    {
+     "name": "Ops"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin",
+      "Ops"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "operationId": "refund",
+      "tags": [
+       "Orders",
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "support"
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Refund"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Order"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/users/{id}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/UserId"
+      }
+     ],
+     "delete": {
+      "operationId": "purge",
+      "tags": [
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "admin"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/AuditEntry"
+          }
+         }
+        }
+       },
+       "403": {
+        "$ref": "#/components/responses/Forbidden"
+       }
+      }
+     }
+    },
+    "/debug/cache": {
+     "get": {
+      "operationId": "debug",
+      "tags": [
+       "Ops"
+      ],
+      "x-internal": true,
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/CacheDump"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {
+    "orderShipped": {
+     "post": {
+      "operationId": "shipped",
+      "x-internal": true,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Shipment"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "UserId": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "responses": {
+     "Forbidden": {
+      "description": "no",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "Refund": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "$ref": "#/components/schemas/RefundReason"
+       }
+      }
+     },
+     "RefundReason": {
+      "type": "string",
+      "enum": [
+       "damaged",
+       "late"
+      ]
+     },
+     "AuditEntry": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "$ref": "#/components/schemas/Customer"
+       },
+       "parent": {
+        "$ref": "#/components/schemas/AuditEntry"
+       }
+      }
+     },
+     "Problem": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "CacheDump": {
+      "type": "object",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "redis": "#/components/schemas/RedisDump"
+       }
+      }
+     },
+     "RedisDump": {
+      "type": "object"
+     },
+     "Shipment": {
+      "type": "object"
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": []
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {},
+   "components": {
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "support",
+  "audience": {
+   "roles": [
+    "support"
+   ]
+  },
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    },
+    {
+     "name": "Ops"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin",
+      "Ops"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "operationId": "refund",
+      "tags": [
+       "Orders",
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "support"
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Refund"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Order"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/users/{id}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/UserId"
+      }
+     ],
+     "delete": {
+      "operationId": "purge",
+      "tags": [
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "admin"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/AuditEntry"
+          }
+         }
+        }
+       },
+       "403": {
+        "$ref": "#/components/responses/Forbidden"
+       }
+      }
+     }
+    },
+    "/debug/cache": {
+     "get": {
+      "operationId": "debug",
+      "tags": [
+       "Ops"
+      ],
+      "x-internal": true,
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/CacheDump"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {
+    "orderShipped": {
+     "post": {
+      "operationId": "shipped",
+      "x-internal": true,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Shipment"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "UserId": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "responses": {
+     "Forbidden": {
+      "description": "no",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "Refund": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "$ref": "#/components/schemas/RefundReason"
+       }
+      }
+     },
+     "RefundReason": {
+      "type": "string",
+      "enum": [
+       "damaged",
+       "late"
+      ]
+     },
+     "AuditEntry": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "$ref": "#/components/schemas/Customer"
+       },
+       "parent": {
+        "$ref": "#/components/schemas/AuditEntry"
+       }
+      }
+     },
+     "Problem": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "CacheDump": {
+      "type": "object",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "redis": "#/components/schemas/RedisDump"
+       }
+      }
+     },
+     "RedisDump": {
+      "type": "object"
+     },
+     "Shipment": {
+      "type": "object"
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "operationId": "refund",
+      "tags": [
+       "Orders",
+       "Admin"
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Refund"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Order"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {},
+   "components": {
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "Refund": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "$ref": "#/components/schemas/RefundReason"
+       }
+      }
+     },
+     "RefundReason": {
+      "type": "string",
+      "enum": [
+       "damaged",
+       "late"
+      ]
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "admin",
+  "audience": {
+   "roles": [
+    "admin"
+   ]
+  },
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    },
+    {
+     "name": "Ops"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin",
+      "Ops"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "operationId": "refund",
+      "tags": [
+       "Orders",
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "support"
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Refund"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Order"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/users/{id}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/UserId"
+      }
+     ],
+     "delete": {
+      "operationId": "purge",
+      "tags": [
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "admin"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/AuditEntry"
+          }
+         }
+        }
+       },
+       "403": {
+        "$ref": "#/components/responses/Forbidden"
+       }
+      }
+     }
+    },
+    "/debug/cache": {
+     "get": {
+      "operationId": "debug",
+      "tags": [
+       "Ops"
+      ],
+      "x-internal": true,
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/CacheDump"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {
+    "orderShipped": {
+     "post": {
+      "operationId": "shipped",
+      "x-internal": true,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Shipment"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "UserId": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "responses": {
+     "Forbidden": {
+      "description": "no",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "Refund": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "$ref": "#/components/schemas/RefundReason"
+       }
+      }
+     },
+     "RefundReason": {
+      "type": "string",
+      "enum": [
+       "damaged",
+       "late"
+      ]
+     },
+     "AuditEntry": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "$ref": "#/components/schemas/Customer"
+       },
+       "parent": {
+        "$ref": "#/components/schemas/AuditEntry"
+       }
+      }
+     },
+     "Problem": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "CacheDump": {
+      "type": "object",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "redis": "#/components/schemas/RedisDump"
+       }
+      }
+     },
+     "RedisDump": {
+      "type": "object"
+     },
+     "Shipment": {
+      "type": "object"
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/users/{id}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/UserId"
+      }
+     ],
+     "delete": {
+      "operationId": "purge",
+      "tags": [
+       "Admin"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/AuditEntry"
+          }
+         }
+        }
+       },
+       "403": {
+        "$ref": "#/components/responses/Forbidden"
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {},
+   "components": {
+    "parameters": {
+     "UserId": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "responses": {
+     "Forbidden": {
+      "description": "no",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "AuditEntry": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "$ref": "#/components/schemas/Customer"
+       },
+       "parent": {
+        "$ref": "#/components/schemas/AuditEntry"
+       }
+      }
+     },
+     "Problem": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "both roles, internal shown",
+  "audience": {
+   "roles": [
+    "support",
+    "admin"
+   ],
+   "showInternal": true
+  },
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    },
+    {
+     "name": "Ops"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin",
+      "Ops"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "operationId": "refund",
+      "tags": [
+       "Orders",
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "support"
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Refund"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Order"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/users/{id}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/UserId"
+      }
+     ],
+     "delete": {
+      "operationId": "purge",
+      "tags": [
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "admin"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/AuditEntry"
+          }
+         }
+        }
+       },
+       "403": {
+        "$ref": "#/components/responses/Forbidden"
+       }
+      }
+     }
+    },
+    "/debug/cache": {
+     "get": {
+      "operationId": "debug",
+      "tags": [
+       "Ops"
+      ],
+      "x-internal": true,
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/CacheDump"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {
+    "orderShipped": {
+     "post": {
+      "operationId": "shipped",
+      "x-internal": true,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Shipment"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "UserId": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "responses": {
+     "Forbidden": {
+      "description": "no",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "Refund": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "$ref": "#/components/schemas/RefundReason"
+       }
+      }
+     },
+     "RefundReason": {
+      "type": "string",
+      "enum": [
+       "damaged",
+       "late"
+      ]
+     },
+     "AuditEntry": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "$ref": "#/components/schemas/Customer"
+       },
+       "parent": {
+        "$ref": "#/components/schemas/AuditEntry"
+       }
+      }
+     },
+     "Problem": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "CacheDump": {
+      "type": "object",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "redis": "#/components/schemas/RedisDump"
+       }
+      }
+     },
+     "RedisDump": {
+      "type": "object"
+     },
+     "Shipment": {
+      "type": "object"
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    },
+    {
+     "name": "Ops"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin",
+      "Ops"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "operationId": "refund",
+      "tags": [
+       "Orders",
+       "Admin"
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Refund"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Order"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/users/{id}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/UserId"
+      }
+     ],
+     "delete": {
+      "operationId": "purge",
+      "tags": [
+       "Admin"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/AuditEntry"
+          }
+         }
+        }
+       },
+       "403": {
+        "$ref": "#/components/responses/Forbidden"
+       }
+      }
+     }
+    },
+    "/debug/cache": {
+     "get": {
+      "operationId": "debug",
+      "tags": [
+       "Ops"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/CacheDump"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {
+    "orderShipped": {
+     "post": {
+      "operationId": "shipped",
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Shipment"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "UserId": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "responses": {
+     "Forbidden": {
+      "description": "no",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "Refund": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "$ref": "#/components/schemas/RefundReason"
+       }
+      }
+     },
+     "RefundReason": {
+      "type": "string",
+      "enum": [
+       "damaged",
+       "late"
+      ]
+     },
+     "AuditEntry": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "$ref": "#/components/schemas/Customer"
+       },
+       "parent": {
+        "$ref": "#/components/schemas/AuditEntry"
+       }
+      }
+     },
+     "Problem": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "CacheDump": {
+      "type": "object",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "redis": "#/components/schemas/RedisDump"
+       }
+      }
+     },
+     "RedisDump": {
+      "type": "object"
+     },
+     "Shipment": {
+      "type": "object"
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "internal shown, no roles",
+  "audience": {
+   "showInternal": true
+  },
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Admin"
+    },
+    {
+     "name": "Ops"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Admin",
+      "Ops"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "operationId": "refund",
+      "tags": [
+       "Orders",
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "support"
+      ],
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Refund"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Order"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/users/{id}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/UserId"
+      }
+     ],
+     "delete": {
+      "operationId": "purge",
+      "tags": [
+       "Admin"
+      ],
+      "x-kagger-roles": [
+       "admin"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/AuditEntry"
+          }
+         }
+        }
+       },
+       "403": {
+        "$ref": "#/components/responses/Forbidden"
+       }
+      }
+     }
+    },
+    "/debug/cache": {
+     "get": {
+      "operationId": "debug",
+      "tags": [
+       "Ops"
+      ],
+      "x-internal": true,
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/CacheDump"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {
+    "orderShipped": {
+     "post": {
+      "operationId": "shipped",
+      "x-internal": true,
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Shipment"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "UserId": {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "responses": {
+     "Forbidden": {
+      "description": "no",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "Refund": {
+      "type": "object",
+      "properties": {
+       "reason": {
+        "$ref": "#/components/schemas/RefundReason"
+       }
+      }
+     },
+     "RefundReason": {
+      "type": "string",
+      "enum": [
+       "damaged",
+       "late"
+      ]
+     },
+     "AuditEntry": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "$ref": "#/components/schemas/Customer"
+       },
+       "parent": {
+        "$ref": "#/components/schemas/AuditEntry"
+       }
+      }
+     },
+     "Problem": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "CacheDump": {
+      "type": "object",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "redis": "#/components/schemas/RedisDump"
+       }
+      }
+     },
+     "RedisDump": {
+      "type": "object"
+     },
+     "Shipment": {
+      "type": "object"
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Shop",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Orders"
+    },
+    {
+     "name": "Ops"
+    }
+   ],
+   "x-tagGroups": [
+    {
+     "name": "Public",
+     "tags": [
+      "Orders"
+     ]
+    },
+    {
+     "name": "Staff",
+     "tags": [
+      "Ops"
+     ]
+    }
+   ],
+   "paths": {
+    "/orders": {
+     "get": {
+      "operationId": "list",
+      "tags": [
+       "Orders"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Order"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/debug/cache": {
+     "get": {
+      "operationId": "debug",
+      "tags": [
+       "Ops"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/CacheDump"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "/files/{name}": {
+     "get": {
+      "operationId": "file",
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/A~1B"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "webhooks": {
+    "orderShipped": {
+     "post": {
+      "operationId": "shipped",
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Shipment"
+         }
+        }
+       }
+      },
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "schemas": {
+     "Order": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "customer": {
+        "$ref": "#/components/schemas/Customer"
+       }
+      }
+     },
+     "Customer": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "CacheDump": {
+      "type": "object",
+      "discriminator": {
+       "propertyName": "kind",
+       "mapping": {
+        "redis": "#/components/schemas/RedisDump"
+       }
+      }
+     },
+     "RedisDump": {
+      "type": "object"
+     },
+     "Shipment": {
+      "type": "object"
+     },
+     "A/B": {
+      "type": "object"
+     },
+     "Unused": {
+      "type": "object"
+     }
+    },
+    "securitySchemes": {
+     "key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-Key"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "Swagger 2.0",
+  "audience": {},
+  "document": {
+   "swagger": "2.0",
+   "info": {
+    "title": "Old",
+    "version": "1"
+   },
+   "paths": {
+    "/a": {
+     "get": {
+      "responses": {
+       "200": {
+        "description": "ok",
+        "schema": {
+         "$ref": "#/definitions/A"
+        }
+       }
+      }
+     }
+    },
+    "/b": {
+     "get": {
+      "x-internal": true,
+      "parameters": [
+       {
+        "$ref": "#/parameters/Page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "schema": {
+         "$ref": "#/definitions/B"
+        }
+       },
+       "404": {
+        "$ref": "#/responses/Missing"
+       }
+      }
+     }
+    }
+   },
+   "definitions": {
+    "A": {
+     "type": "object"
+    },
+    "B": {
+     "type": "object",
+     "properties": {
+      "c": {
+       "$ref": "#/definitions/C"
+      }
+     }
+    },
+    "C": {
+     "type": "object"
+    }
+   },
+   "parameters": {
+    "Page": {
+     "name": "page",
+     "in": "query",
+     "type": "integer"
+    }
+   },
+   "responses": {
+    "Missing": {
+     "description": "missing"
+    }
+   }
+  },
+  "expected": {
+   "swagger": "2.0",
+   "info": {
+    "title": "Old",
+    "version": "1"
+   },
+   "paths": {
+    "/a": {
+     "get": {
+      "responses": {
+       "200": {
+        "description": "ok",
+        "schema": {
+         "$ref": "#/definitions/A"
+        }
+       }
+      }
+     }
+    }
+   },
+   "definitions": {
+    "A": {
+     "type": "object"
+    }
+   },
+   "parameters": {},
+   "responses": {}
+  }
+ },
+ {
+  "name": "Swagger 2.0, internal shown",
+  "audience": {
+   "showInternal": true
+  },
+  "document": {
+   "swagger": "2.0",
+   "info": {
+    "title": "Old",
+    "version": "1"
+   },
+   "paths": {
+    "/a": {
+     "get": {
+      "responses": {
+       "200": {
+        "description": "ok",
+        "schema": {
+         "$ref": "#/definitions/A"
+        }
+       }
+      }
+     }
+    },
+    "/b": {
+     "get": {
+      "x-internal": true,
+      "parameters": [
+       {
+        "$ref": "#/parameters/Page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "schema": {
+         "$ref": "#/definitions/B"
+        }
+       },
+       "404": {
+        "$ref": "#/responses/Missing"
+       }
+      }
+     }
+    }
+   },
+   "definitions": {
+    "A": {
+     "type": "object"
+    },
+    "B": {
+     "type": "object",
+     "properties": {
+      "c": {
+       "$ref": "#/definitions/C"
+      }
+     }
+    },
+    "C": {
+     "type": "object"
+    }
+   },
+   "parameters": {
+    "Page": {
+     "name": "page",
+     "in": "query",
+     "type": "integer"
+    }
+   },
+   "responses": {
+    "Missing": {
+     "description": "missing"
+    }
+   }
+  },
+  "expected": {
+   "swagger": "2.0",
+   "info": {
+    "title": "Old",
+    "version": "1"
+   },
+   "paths": {
+    "/a": {
+     "get": {
+      "responses": {
+       "200": {
+        "description": "ok",
+        "schema": {
+         "$ref": "#/definitions/A"
+        }
+       }
+      }
+     }
+    },
+    "/b": {
+     "get": {
+      "parameters": [
+       {
+        "$ref": "#/parameters/Page"
+       }
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "schema": {
+         "$ref": "#/definitions/B"
+        }
+       },
+       "404": {
+        "$ref": "#/responses/Missing"
+       }
+      }
+     }
+    }
+   },
+   "definitions": {
+    "A": {
+     "type": "object"
+    },
+    "B": {
+     "type": "object",
+     "properties": {
+      "c": {
+       "$ref": "#/definitions/C"
+      }
+     }
+    },
+    "C": {
+     "type": "object"
+    }
+   },
+   "parameters": {
+    "Page": {
+     "name": "page",
+     "in": "query",
+     "type": "integer"
+    }
+   },
+   "responses": {
+    "Missing": {
+     "description": "missing"
+    }
+   }
+  }
+ },
+ {
+  "name": "nothing to hide",
+  "audience": {},
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Plain",
+    "version": "1"
+   },
+   "paths": {
+    "/a": {
+     "get": {
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/empty": {}
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Plain",
+    "version": "1"
+   },
+   "paths": {
+    "/a": {
+     "get": {
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/empty": {}
+   }
+  }
+ }
+]

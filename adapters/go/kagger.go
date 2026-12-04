@@ -68,6 +68,10 @@ type Options struct {
 	// NoPersist stops Kagger remembering inputs and history in the browser.
 	NoPersist bool
 
+	// Audience says who is asking, per request. When set, the document in Spec is served
+	// without what that visitor may not see (see FilterSpec), and is never cached.
+	Audience func(*http.Request) Audience
+
 	// Extra holds any other Kagger option by its JavaScript name, for options
 	// this struct has no field for (for example "specs", "pages" or "oauth").
 	Extra map[string]any
@@ -108,7 +112,18 @@ func Handler(opts Options) http.Handler {
 			_, _ = w.Write([]byte(opts.page(mount)))
 		case path == "/openapi.json" && opts.Spec != nil:
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			_, _ = w.Write(opts.Spec)
+			document := opts.Spec
+			if opts.Audience != nil {
+				filtered, err := FilterSpec(opts.Spec, opts.Audience(r))
+				if err != nil {
+					http.Error(w, "Kagger: the document could not be filtered", http.StatusInternalServerError)
+					return
+				}
+				// Different visitors get different documents: no shared cache may mix them up.
+				w.Header().Set("Cache-Control", "private, no-store")
+				document = filtered
+			}
+			_, _ = w.Write(document)
 		case assetTypes[path] != "" && opts.AssetsURL == "":
 			asset, err := assetCache.get(opts.Assets, path[1:], acceptsGzip(r.Header.Get("Accept-Encoding")))
 			if err != nil && (path == "/kagger-khmer.css" || path == "/kagger.svg") {

@@ -99,8 +99,17 @@ Every option:
 The bundle is sent gzipped, with an `ETag`, so repeat visits cost a `304`.
 
 To withhold endpoints from some visitors, filter the document where your app serves it; the page
-option `roles` only hides them. `kagger filter openapi.json --roles partner` (from the main
-package) prints a filtered copy.
+option `roles` only hides them:
+
+```python
+from kagger.filter import filter_spec
+
+visible = filter_spec(document, roles=["support"], show_internal=False)
+```
+
+It removes the hidden operations together with the schemas, parameters, responses and tags only
+they used, and returns a copy. Combine it with `spec=` and `guard=` below to serve each visitor
+their own document.
 
 ## A document of your own, and who may see it
 
