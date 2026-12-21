@@ -18,8 +18,6 @@ const files = [
   ['adapters/aspnet/Kagger.AspNetCore/Kagger.AspNetCore.csproj', /(<Version>)[^<]+(<)/],
   ['adapters/ruby/lib/kagger.rb', /(VERSION = ")[^"]+(")/],
   ['editors/vscode/package.json', /("version":\s*")[^"]+(")/],
-  ['adapters/python/README.md', /(releases\/download\/v)\d+\.\d+\.\d+[\w.-]*?(\/api_kagger-)/],
-  ['adapters/python/README.md', /(api_kagger-)\d+\.\d+\.\d+[\w.]*?(-py3-none-any\.whl)/],
   ['README.md', /(kagger-vscode-)\d+\.\d+\.\d+[\w.-]*?(\.vsix)/],
 ];
 for (const [file, pattern] of files) {

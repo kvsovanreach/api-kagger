@@ -164,13 +164,14 @@ For a plain Starlette app, say where the OpenAPI document lives:
 
 ## Install
 
-The package is not on PyPI yet. Once the repository has a release, install the wheel attached to it:
-
 ```sh
-pip install https://github.com/kvsovanreach/api-kagger/releases/download/v0.1.1/api_kagger-0.1.1-py3-none-any.whl
+pip install api-kagger
 ```
 
-Until then, from a checkout of the repository:
+The package is `api-kagger`; it is imported as `kagger`. It has no dependencies of its own: each
+helper imports its framework when you use it.
+
+To work on it from a checkout of the repository instead:
 
 ```sh
 npm install && npm run build      # builds the bundle and copies it into this package

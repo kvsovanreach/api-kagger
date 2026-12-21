@@ -997,6 +997,8 @@ KaggerModule.setup('docs', app, document, { title: 'Acme API' });
 
 ### FastAPI and Starlette
 
+`pip install api-kagger`, then:
+
 `spec=` serves a document of your own (a dict, or a function of the request) and `guard=` decides
 who may see the page and the document; Flask and Django take the same two. See
 [the Python adapter's README](adapters/python/README.md).
@@ -1210,9 +1212,9 @@ tested against Keycloak 26. Issues and pull requests are welcome.
 
 Known limits:
 
-- **Only the npm package is published** (`npm install api-kagger`). The Python, Ruby, Java, .NET
-  and PHP packages and the VS Code extension are not on their registries yet, so those are built
-  from this repository; see [RELEASING.md](RELEASING.md).
+- **npm and PyPI are published** (`npm install api-kagger`, `pip install api-kagger`). The Ruby,
+  Java, .NET and PHP packages and the VS Code extension are not on their registries yet, so those
+  are built from this repository; see [RELEASING.md](RELEASING.md).
 - **Khmer** is a draft that a native speaker has not reviewed. The individual lint findings, the
   version comparison and field-level validation messages are English only.
 - **Mutual TLS** is left to the browser, and message brokers other than WebSocket have no console.
