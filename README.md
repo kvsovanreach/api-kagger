@@ -997,11 +997,9 @@ KaggerModule.setup('docs', app, document, { title: 'Acme API' });
 
 ### FastAPI and Starlette
 
-`pip install api-kagger`, then:
-
-`spec=` serves a document of your own (a dict, or a function of the request) and `guard=` decides
-who may see the page and the document; Flask and Django take the same two. See
-[the Python adapter's README](adapters/python/README.md).
+Install it with `pip install api-kagger`. `spec=` serves a document of your own (a dict, or a
+function of the request) and `guard=` decides who may see the page and the document; Flask and
+Django take the same two. See [the Python adapter's README](adapters/python/README.md).
 
 ```python
 from fastapi import FastAPI
