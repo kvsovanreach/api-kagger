@@ -6,7 +6,8 @@
 
 Operations marked ``x-internal: true`` (unless ``show_internal``) and
 operations whose ``x-kagger-roles`` share no role with ``roles`` are taken
-out, together with every component (schema, parameter, response…) and tag
+out (either marker may be written on the operation or on its whole path, and
+operations inside callbacks are treated the same), together with every component (schema, parameter, response…) and tag
 that only those operations used. The input is not modified.
 ``x-kagger-roles`` and ``x-internal`` are stripped from what remains, so role
 names do not leak and the page shows all of it.
@@ -27,12 +28,21 @@ _METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 _REF = re.compile(r"^#/(components/[^/]+|definitions|parameters|responses)/([^/]+)")
 
 
-def _visible(operation: Any, roles: List[str], show_internal: bool) -> bool:
+def _visible(operation: Any, item: Any, roles: List[str], show_internal: bool) -> bool:
+    """Whether an audience may see an operation.
+
+    The markers may be written on the operation or on the path item it belongs to, exactly as the
+    page reads them: ``x-internal`` on either hides it, and the operation's own
+    ``x-kagger-roles`` take precedence over the path item's.
+    """
     if not isinstance(operation, dict):
         return True
-    if operation.get("x-internal") is True and not show_internal:
+    on_item = item if isinstance(item, dict) else {}
+    if (operation.get("x-internal") is True or on_item.get("x-internal") is True) and not show_internal:
         return False
     wanted = operation.get("x-kagger-roles")
+    if not isinstance(wanted, list):
+        wanted = on_item.get("x-kagger-roles")
     if not isinstance(wanted, list) or not wanted:
         return True
     return any(role in roles for role in wanted)
@@ -73,10 +83,10 @@ def filter_spec(document: Any, roles: Optional[Iterable[str]] = None, show_inter
     kept_tags: Set[Any] = set()
     removed_tags: Set[Any] = set()
 
-    for group in ("paths", "webhooks"):
-        items = doc.get(group)
+    def prune(items: Any) -> None:
+        """Filter a map of path items in place: ``paths``, ``webhooks``, or the body of a callback."""
         if not isinstance(items, dict):
-            continue
+            return
         for path in list(items):
             item = items[path]
             if not isinstance(item, dict):
@@ -86,22 +96,40 @@ def filter_spec(document: Any, roles: Optional[Iterable[str]] = None, show_inter
                 operation = item.get(method)
                 if not operation:
                     continue
-                tags = operation.get("tags") or [] if isinstance(operation, dict) else []
-                if _visible(operation, allowed, show_internal):
+                tags = (operation.get("tags") or []) if isinstance(operation, dict) else []
+                if _visible(operation, item, allowed, show_internal):
                     kept_tags.update(tags)
                     if isinstance(operation, dict):
                         # The decision has been made here, so the page is not asked to make it again.
                         operation.pop("x-kagger-roles", None)
                         operation.pop("x-internal", None)
+                        # Callbacks describe requests the API makes; an internal one is withheld like any other.
+                        callbacks = operation.get("callbacks")
+                        if isinstance(callbacks, dict):
+                            for name in list(callbacks):
+                                callback = callbacks[name]
+                                if not isinstance(callback, dict) or callback.get("$ref"):
+                                    continue
+                                had = len(callback)
+                                prune(callback)
+                                if had and not callback:
+                                    del callbacks[name]
+                            if not callbacks:
+                                del operation["callbacks"]
                 else:
                     removed.append(operation)
                     removed_tags.update(tags)
                     del item[method]
+            item.pop("x-kagger-roles", None)
+            item.pop("x-internal", None)
             # A path with no operations left says nothing, and its name alone may say too much.
             if len(removed) > before and not any(item.get(method) for method in _METHODS) and not item.get("$ref"):
                 # What the path item itself referenced (shared parameters) goes with it.
                 removed.append(item)
                 del items[path]
+
+    for group in ("paths", "webhooks"):
+        prune(doc.get(group))
     if not removed:
         return doc
 

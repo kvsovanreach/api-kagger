@@ -60,6 +60,39 @@ const swagger2 = {
   parameters: { Page: { name: 'page', in: 'query', type: 'integer' } },
   responses: { Missing: { description: 'missing' } },
 };
+// The markers on a whole path instead of on each operation, and operations inside callbacks.
+const marked = {
+  openapi: '3.0.3',
+  info: { title: 'Marked', version: '1' },
+  tags: [{ name: 'Keys' }, { name: 'Staff' }, { name: 'Hooks' }],
+  paths: {
+    '/admin/keys': { 'x-internal': true, parameters: [{ $ref: '#/components/parameters/KeyId' }], get: { tags: ['Keys'], responses: { 200: { description: 'ok', ...json(ref('ApiKey')) } } }, delete: { tags: ['Keys'], responses: ok } },
+    '/staff': {
+      'x-kagger-roles': ['staff'],
+      get: { tags: ['Staff'], responses: { 200: { description: 'ok', ...json(ref('Rota')) } } },
+      // An operation's own roles take precedence over its path's; an empty list means everyone.
+      post: { tags: ['Staff'], 'x-kagger-roles': ['manager'], responses: ok },
+      head: { 'x-kagger-roles': [], responses: ok },
+    },
+    '/hooks': {
+      post: {
+        tags: ['Hooks'],
+        responses: ok,
+        callbacks: {
+          delivered: { '{$request.body#/url}': { post: { requestBody: json(ref('Delivery')), responses: ok } } },
+          audited: { '{$request.body#/auditUrl}': { 'x-internal': true, post: { requestBody: json(ref('AuditRecord')), responses: ok } } },
+          mixed: { '{$request.body#/a}': { post: { 'x-kagger-roles': ['staff'], requestBody: json(ref('Rota')), responses: ok }, put: { responses: ok } } },
+          shared: { $ref: '#/components/callbacks/Shared' },
+        },
+      },
+    },
+  },
+  components: {
+    parameters: { KeyId: { name: 'id', in: 'query', schema: { type: 'string' } } },
+    callbacks: { Shared: { '{$url}': { post: { responses: ok } } } },
+    schemas: { ApiKey: { type: 'object' }, Rota: { type: 'object' }, Delivery: { type: 'object' }, AuditRecord: { type: 'object' } },
+  },
+};
 const plain = { openapi: '3.0.3', info: { title: 'Plain', version: '1' }, paths: { '/a': { get: { responses: ok } }, '/empty': {} } };
 
 const inputs = [
@@ -70,6 +103,9 @@ const inputs = [
   ['internal shown, no roles', shop, { showInternal: true }],
   ['Swagger 2.0', swagger2, {}],
   ['Swagger 2.0, internal shown', swagger2, { showInternal: true }],
+  ['markers on whole paths and in callbacks, no roles', marked, {}],
+  ['markers on whole paths and in callbacks, staff', marked, { roles: ['staff'] }],
+  ['markers on whole paths and in callbacks, manager with internal', marked, { roles: ['manager'], showInternal: true }],
   ['nothing to hide', plain, {}],
 ];
 const cases = inputs.map(([name, document, audience]) => ({ name, audience, document, expected: filterSpec(document, audience) }));

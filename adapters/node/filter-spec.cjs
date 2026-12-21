@@ -5,6 +5,7 @@
  *
  * - operations marked `x-internal: true` (unless `showInternal`),
  * - operations whose `x-kagger-roles` share no role with `roles`,
+ *   either marker written on the operation or on its whole path, and also inside callbacks,
  * - then every component (schema, parameter, response…) and tag that only
  *   those operations used.
  *
@@ -15,11 +16,16 @@
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 const KEPT_COMPONENTS = ['securitySchemes'];
 
-function visible(operation, access) {
+/**
+ * Whether an audience may see an operation. The markers may be written on the operation or on
+ * the path item it belongs to, exactly as the page reads them: `x-internal` on either hides it,
+ * and the operation's own `x-kagger-roles` take precedence over the path item's.
+ */
+function visible(operation, item, access) {
   if (!operation || typeof operation !== 'object') return true;
-  if (operation['x-internal'] === true && !access.showInternal) return false;
-  const wanted = operation['x-kagger-roles'];
-  if (!Array.isArray(wanted) || !wanted.length) return true;
+  if ((operation['x-internal'] === true || item?.['x-internal'] === true) && !access.showInternal) return false;
+  const wanted = Array.isArray(operation['x-kagger-roles']) ? operation['x-kagger-roles'] : Array.isArray(item?.['x-kagger-roles']) ? item['x-kagger-roles'] : [];
+  if (!wanted.length) return true;
   return wanted.some((role) => (access.roles ?? []).includes(role));
 }
 
@@ -47,34 +53,48 @@ function filterSpec(document, access = {}) {
   const keptTags = new Set();
   const removedTags = new Set();
 
-  for (const group of ['paths', 'webhooks']) {
-    const items = doc[group];
-    if (!items || typeof items !== 'object') continue;
+  /** Filters a map of path items in place: `paths`, `webhooks`, or the body of a callback. */
+  const prune = (items) => {
+    if (!items || typeof items !== 'object') return;
     for (const [path, item] of Object.entries(items)) {
       if (!item || typeof item !== 'object') continue;
       const before = removed.length;
       for (const method of METHODS) {
         const operation = item[method];
         if (!operation) continue;
-        if (visible(operation, access)) {
+        if (visible(operation, item, access)) {
           for (const tag of operation.tags ?? []) keptTags.add(tag);
           // The decision has been made here, so the page is not asked to make it again.
           delete operation['x-kagger-roles'];
           delete operation['x-internal'];
+          // Callbacks describe requests the API makes; an internal one is withheld like any other.
+          const callbacks = operation.callbacks;
+          if (callbacks && typeof callbacks === 'object') {
+            for (const [name, callback] of Object.entries(callbacks)) {
+              if (!callback || typeof callback !== 'object' || callback.$ref) continue;
+              const had = Object.keys(callback).length;
+              prune(callback);
+              if (had && !Object.keys(callback).length) delete callbacks[name];
+            }
+            if (!Object.keys(callbacks).length) delete operation.callbacks;
+          }
         } else {
           removed.push(operation);
           for (const tag of operation.tags ?? []) removedTags.add(tag);
           delete item[method];
         }
       }
+      delete item['x-kagger-roles'];
+      delete item['x-internal'];
       // A path with no operations left says nothing, and its name alone may say too much.
       if (removed.length > before && !METHODS.some((method) => item[method]) && !item.$ref) {
         // What the path item itself referenced (shared parameters) goes with it.
-        if (removed.length > before) removed.push(item);
+        removed.push(item);
         delete items[path];
       }
     }
-  }
+  };
+  for (const group of ['paths', 'webhooks']) prune(doc[group]);
   if (!removed.length) return doc;
 
   // Tags that only the removed operations used.

@@ -2596,6 +2596,1096 @@
   }
  },
  {
+  "name": "markers on whole paths and in callbacks, no roles",
+  "audience": {},
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Marked",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Keys"
+    },
+    {
+     "name": "Staff"
+    },
+    {
+     "name": "Hooks"
+    }
+   ],
+   "paths": {
+    "/admin/keys": {
+     "x-internal": true,
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/KeyId"
+      }
+     ],
+     "get": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/ApiKey"
+          }
+         }
+        }
+       }
+      }
+     },
+     "delete": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/staff": {
+     "x-kagger-roles": [
+      "staff"
+     ],
+     "get": {
+      "tags": [
+       "Staff"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Rota"
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "tags": [
+       "Staff"
+      ],
+      "x-kagger-roles": [
+       "manager"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     },
+     "head": {
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/hooks": {
+     "post": {
+      "tags": [
+       "Hooks"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      },
+      "callbacks": {
+       "delivered": {
+        "{$request.body#/url}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Delivery"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "audited": {
+        "{$request.body#/auditUrl}": {
+         "x-internal": true,
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/AuditRecord"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "mixed": {
+        "{$request.body#/a}": {
+         "post": {
+          "x-kagger-roles": [
+           "staff"
+          ],
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Rota"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         },
+         "put": {
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "shared": {
+        "$ref": "#/components/callbacks/Shared"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "KeyId": {
+      "name": "id",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "callbacks": {
+     "Shared": {
+      "{$url}": {
+       "post": {
+        "responses": {
+         "200": {
+          "description": "ok"
+         }
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "ApiKey": {
+      "type": "object"
+     },
+     "Rota": {
+      "type": "object"
+     },
+     "Delivery": {
+      "type": "object"
+     },
+     "AuditRecord": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Marked",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Hooks"
+    }
+   ],
+   "paths": {
+    "/staff": {
+     "head": {
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/hooks": {
+     "post": {
+      "tags": [
+       "Hooks"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      },
+      "callbacks": {
+       "delivered": {
+        "{$request.body#/url}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Delivery"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "mixed": {
+        "{$request.body#/a}": {
+         "put": {
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "shared": {
+        "$ref": "#/components/callbacks/Shared"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "callbacks": {
+     "Shared": {
+      "{$url}": {
+       "post": {
+        "responses": {
+         "200": {
+          "description": "ok"
+         }
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Delivery": {
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "markers on whole paths and in callbacks, staff",
+  "audience": {
+   "roles": [
+    "staff"
+   ]
+  },
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Marked",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Keys"
+    },
+    {
+     "name": "Staff"
+    },
+    {
+     "name": "Hooks"
+    }
+   ],
+   "paths": {
+    "/admin/keys": {
+     "x-internal": true,
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/KeyId"
+      }
+     ],
+     "get": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/ApiKey"
+          }
+         }
+        }
+       }
+      }
+     },
+     "delete": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/staff": {
+     "x-kagger-roles": [
+      "staff"
+     ],
+     "get": {
+      "tags": [
+       "Staff"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Rota"
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "tags": [
+       "Staff"
+      ],
+      "x-kagger-roles": [
+       "manager"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     },
+     "head": {
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/hooks": {
+     "post": {
+      "tags": [
+       "Hooks"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      },
+      "callbacks": {
+       "delivered": {
+        "{$request.body#/url}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Delivery"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "audited": {
+        "{$request.body#/auditUrl}": {
+         "x-internal": true,
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/AuditRecord"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "mixed": {
+        "{$request.body#/a}": {
+         "post": {
+          "x-kagger-roles": [
+           "staff"
+          ],
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Rota"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         },
+         "put": {
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "shared": {
+        "$ref": "#/components/callbacks/Shared"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "KeyId": {
+      "name": "id",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "callbacks": {
+     "Shared": {
+      "{$url}": {
+       "post": {
+        "responses": {
+         "200": {
+          "description": "ok"
+         }
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "ApiKey": {
+      "type": "object"
+     },
+     "Rota": {
+      "type": "object"
+     },
+     "Delivery": {
+      "type": "object"
+     },
+     "AuditRecord": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Marked",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Staff"
+    },
+    {
+     "name": "Hooks"
+    }
+   ],
+   "paths": {
+    "/staff": {
+     "get": {
+      "tags": [
+       "Staff"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Rota"
+          }
+         }
+        }
+       }
+      }
+     },
+     "head": {
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/hooks": {
+     "post": {
+      "tags": [
+       "Hooks"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      },
+      "callbacks": {
+       "delivered": {
+        "{$request.body#/url}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Delivery"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "mixed": {
+        "{$request.body#/a}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Rota"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         },
+         "put": {
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "shared": {
+        "$ref": "#/components/callbacks/Shared"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "callbacks": {
+     "Shared": {
+      "{$url}": {
+       "post": {
+        "responses": {
+         "200": {
+          "description": "ok"
+         }
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "Rota": {
+      "type": "object"
+     },
+     "Delivery": {
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "markers on whole paths and in callbacks, manager with internal",
+  "audience": {
+   "roles": [
+    "manager"
+   ],
+   "showInternal": true
+  },
+  "document": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Marked",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Keys"
+    },
+    {
+     "name": "Staff"
+    },
+    {
+     "name": "Hooks"
+    }
+   ],
+   "paths": {
+    "/admin/keys": {
+     "x-internal": true,
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/KeyId"
+      }
+     ],
+     "get": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/ApiKey"
+          }
+         }
+        }
+       }
+      }
+     },
+     "delete": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/staff": {
+     "x-kagger-roles": [
+      "staff"
+     ],
+     "get": {
+      "tags": [
+       "Staff"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/Rota"
+          }
+         }
+        }
+       }
+      }
+     },
+     "post": {
+      "tags": [
+       "Staff"
+      ],
+      "x-kagger-roles": [
+       "manager"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     },
+     "head": {
+      "x-kagger-roles": [],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/hooks": {
+     "post": {
+      "tags": [
+       "Hooks"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      },
+      "callbacks": {
+       "delivered": {
+        "{$request.body#/url}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Delivery"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "audited": {
+        "{$request.body#/auditUrl}": {
+         "x-internal": true,
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/AuditRecord"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "mixed": {
+        "{$request.body#/a}": {
+         "post": {
+          "x-kagger-roles": [
+           "staff"
+          ],
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Rota"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         },
+         "put": {
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "shared": {
+        "$ref": "#/components/callbacks/Shared"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "KeyId": {
+      "name": "id",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "callbacks": {
+     "Shared": {
+      "{$url}": {
+       "post": {
+        "responses": {
+         "200": {
+          "description": "ok"
+         }
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "ApiKey": {
+      "type": "object"
+     },
+     "Rota": {
+      "type": "object"
+     },
+     "Delivery": {
+      "type": "object"
+     },
+     "AuditRecord": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  "expected": {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "Marked",
+    "version": "1"
+   },
+   "tags": [
+    {
+     "name": "Keys"
+    },
+    {
+     "name": "Staff"
+    },
+    {
+     "name": "Hooks"
+    }
+   ],
+   "paths": {
+    "/admin/keys": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/KeyId"
+      }
+     ],
+     "get": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok",
+        "content": {
+         "application/json": {
+          "schema": {
+           "$ref": "#/components/schemas/ApiKey"
+          }
+         }
+        }
+       }
+      }
+     },
+     "delete": {
+      "tags": [
+       "Keys"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/staff": {
+     "post": {
+      "tags": [
+       "Staff"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     },
+     "head": {
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      }
+     }
+    },
+    "/hooks": {
+     "post": {
+      "tags": [
+       "Hooks"
+      ],
+      "responses": {
+       "200": {
+        "description": "ok"
+       }
+      },
+      "callbacks": {
+       "delivered": {
+        "{$request.body#/url}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/Delivery"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "audited": {
+        "{$request.body#/auditUrl}": {
+         "post": {
+          "requestBody": {
+           "content": {
+            "application/json": {
+             "schema": {
+              "$ref": "#/components/schemas/AuditRecord"
+             }
+            }
+           }
+          },
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "mixed": {
+        "{$request.body#/a}": {
+         "put": {
+          "responses": {
+           "200": {
+            "description": "ok"
+           }
+          }
+         }
+        }
+       },
+       "shared": {
+        "$ref": "#/components/callbacks/Shared"
+       }
+      }
+     }
+    }
+   },
+   "components": {
+    "parameters": {
+     "KeyId": {
+      "name": "id",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    },
+    "callbacks": {
+     "Shared": {
+      "{$url}": {
+       "post": {
+        "responses": {
+         "200": {
+          "description": "ok"
+         }
+        }
+       }
+      }
+     }
+    },
+    "schemas": {
+     "ApiKey": {
+      "type": "object"
+     },
+     "Delivery": {
+      "type": "object"
+     },
+     "AuditRecord": {
+      "type": "object"
+     }
+    }
+   }
+  }
+ },
+ {
   "name": "nothing to hide",
   "audience": {},
   "document": {

@@ -38,11 +38,19 @@ func FilterSpec(spec []byte, audience Audience) ([]byte, error) {
 	return json.Marshal(doc)
 }
 
-func visibleTo(operation map[string]any, audience Audience) bool {
-	if internal, _ := operation["x-internal"].(bool); internal && !audience.ShowInternal {
+// visibleTo reports whether an audience may see an operation. The markers may be written on the
+// operation or on the path item it belongs to, exactly as the page reads them: x-internal on
+// either hides it, and the operation's own x-kagger-roles take precedence over the path item's.
+func visibleTo(operation, item map[string]any, audience Audience) bool {
+	onOperation, _ := operation["x-internal"].(bool)
+	onItem, _ := item["x-internal"].(bool)
+	if (onOperation || onItem) && !audience.ShowInternal {
 		return false
 	}
-	wanted, _ := operation["x-kagger-roles"].([]any)
+	wanted, isList := operation["x-kagger-roles"].([]any)
+	if !isList {
+		wanted, _ = item["x-kagger-roles"].([]any)
+	}
 	if len(wanted) == 0 {
 		return true
 	}
@@ -100,8 +108,9 @@ func filterDocument(doc map[string]any, audience Audience) {
 	var removed []any
 	keptTags, removedTags := map[string]bool{}, map[string]bool{}
 
-	for _, group := range []string{"paths", "webhooks"} {
-		items, _ := doc[group].(map[string]any)
+	// prune filters a map of path items in place: paths, webhooks, or the body of a callback.
+	var prune func(items map[string]any)
+	prune = func(items map[string]any) {
 		for path, raw := range items {
 			item, ok := raw.(map[string]any)
 			if !ok {
@@ -114,24 +123,48 @@ func filterDocument(doc map[string]any, audience Audience) {
 				if !ok {
 					continue
 				}
-				if visibleTo(operation, audience) {
+				if visibleTo(operation, item, audience) {
 					tagNames(operation, keptTags)
 					// The decision has been made here, so the page is not asked to make it again.
 					delete(operation, "x-kagger-roles")
 					delete(operation, "x-internal")
 					left = true
+					// Callbacks describe requests the API makes; an internal one is withheld like any other.
+					if callbacks, ok := operation["callbacks"].(map[string]any); ok {
+						for name, value := range callbacks {
+							callback, ok := value.(map[string]any)
+							if _, isRef := callback["$ref"]; !ok || isRef {
+								continue
+							}
+							had := len(callback)
+							prune(callback)
+							if had > 0 && len(callback) == 0 {
+								delete(callbacks, name)
+							}
+						}
+						if len(callbacks) == 0 {
+							delete(operation, "callbacks")
+						}
+					}
 				} else {
 					removed = append(removed, operation)
 					tagNames(operation, removedTags)
 					delete(item, method)
 				}
 			}
+			delete(item, "x-kagger-roles")
+			delete(item, "x-internal")
 			// A path with no operations left says nothing, and its name alone may say too much.
 			if _, isRef := item["$ref"]; len(removed) > before && !left && !isRef {
 				// What the path item itself referenced (shared parameters) goes with it.
 				removed = append(removed, item)
 				delete(items, path)
 			}
+		}
+	}
+	for _, group := range []string{"paths", "webhooks"} {
+		if items, ok := doc[group].(map[string]any); ok {
+			prune(items)
 		}
 	}
 	if len(removed) == 0 {
