@@ -14,7 +14,7 @@ schema view of drf-spectacular or Django Ninja.
 
 from typing import Any, List, Optional
 
-from . import _ASSETS, SECURITY_HEADERS, asset_response, render_html
+from . import _ASSETS, SECURITY_HEADERS, asset_response, page_headers, render_html
 
 __all__ = ["kagger_urls"]
 
@@ -27,6 +27,7 @@ def kagger_urls(
     assets_url: Optional[str] = None,
     spec: Any = None,
     guard: Any = None,
+    allow_framing: Any = False,
     **options: Any,
 ) -> List[Any]:
     """URL patterns that serve the API reference at ``route``.
@@ -76,7 +77,7 @@ def kagger_urls(
             page_title=page_title,
             **options,
         )
-        return HttpResponse(html, content_type="text/html; charset=utf-8", headers=SECURITY_HEADERS)
+        return HttpResponse(html, content_type="text/html; charset=utf-8", headers=page_headers(allow_framing))
 
     patterns = [path(prefix, kagger_page, name="kagger")]
     if route:

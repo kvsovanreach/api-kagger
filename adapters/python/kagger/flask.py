@@ -9,7 +9,7 @@
 
 from typing import Any, Optional
 
-from . import SECURITY_HEADERS, asset_response, render_html
+from . import SECURITY_HEADERS, asset_response, page_headers, render_html
 
 __all__ = ["init_kagger"]
 
@@ -23,6 +23,7 @@ def init_kagger(
     assets_url: Optional[str] = None,
     spec: Any = None,
     guard: Any = None,
+    allow_framing: Any = False,
     **options: Any,
 ) -> None:
     """Register the API reference on a Flask app (or blueprint) at ``path``.
@@ -72,7 +73,7 @@ def init_kagger(
             page_title=page_title or f"{app.name} reference",
             **options,
         )
-        return Response(html, mimetype="text/html", headers=SECURITY_HEADERS)
+        return Response(html, mimetype="text/html", headers=page_headers(allow_framing))
 
     if spec is not None:
         @blueprint.route(f"{prefix}/openapi.json")

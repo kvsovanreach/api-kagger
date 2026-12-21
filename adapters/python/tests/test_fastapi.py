@@ -156,3 +156,12 @@ def test_a_fixed_spec_needs_no_openapi_url():
     client = TestClient(app)
     assert options_of(client.get("/docs").text)["url"] == "/docs/openapi.json"
     assert client.get("/docs/openapi.json").json()["info"]["title"] == "Text"
+
+
+def test_only_the_same_origin_may_frame_the_docs_by_default():
+    default = make_app().get("/docs").headers
+    assert default["content-security-policy"] == "frame-ancestors 'self'" and default["x-frame-options"] == "SAMEORIGIN"
+    portal = make_app(allow_framing="https://portal.example.com").get("/docs").headers
+    assert portal["content-security-policy"] == "frame-ancestors 'self' https://portal.example.com" and "x-frame-options" not in portal
+    anyone = make_app(allow_framing=True).get("/docs").headers
+    assert "content-security-policy" not in anyone and "x-frame-options" not in anyone

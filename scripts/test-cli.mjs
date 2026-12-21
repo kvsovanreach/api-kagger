@@ -1,7 +1,7 @@
 // Tests the `kagger` command line. Usage: `npm run build:lib && npm run test:cli` (needs Chrome).
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -354,6 +354,9 @@ const url = await new Promise((resolve, reject) => {
 }).catch((e) => e);
 if (url instanceof Error) check('serve starts', false, url.message);
 else {
+  // Reached under another name (a page elsewhere pointing its own domain at 127.0.0.1), it refuses.
+  const viaOtherName = (host) => new Promise((done) => httpRequest(url, { headers: { Host: host } }, (response) => { response.resume(); done(response.statusCode); }).end());
+  check('serve answers only as localhost', (await viaOtherName('evil.example')) === 403 && (await viaOtherName(`localhost:${new URL(url).port}`)) === 200 && (await viaOtherName('127.0.0.1')) === 200, String(await viaOtherName('evil.example')));
   page = await renders(url);
   check('serve renders the docs', page.title === 'Trailhead API' && page.errors.length === 0);
   const html = await (await fetch(url)).text();

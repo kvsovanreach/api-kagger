@@ -175,3 +175,20 @@ func TestAssetCompressionAndCaching(t *testing.T) {
 		t.Error("gzip;q=0 was ignored")
 	}
 }
+
+func TestOnlyTheSameOriginMayFrameTheDocsByDefault(t *testing.T) {
+	header := func(opts Options) http.Header {
+		opts.SpecURL, opts.AssetsURL = "/openapi.json", "/static"
+		res, _ := get(t, mounted("/docs", opts), "GET", "/docs/")
+		return res.Header
+	}
+	if h := header(Options{}); h.Get("Content-Security-Policy") != "frame-ancestors 'self'" || h.Get("X-Frame-Options") != "SAMEORIGIN" {
+		t.Errorf("default: %v", h)
+	}
+	if h := header(Options{AllowFraming: "https://portal.example.com"}); h.Get("Content-Security-Policy") != "frame-ancestors 'self' https://portal.example.com" || h.Get("X-Frame-Options") != "" {
+		t.Errorf("named origin: %v", h)
+	}
+	if h := header(Options{AllowFraming: "*"}); h.Get("Content-Security-Policy") != "" || h.Get("X-Frame-Options") != "" {
+		t.Errorf("no restriction: %v", h)
+	}
+}

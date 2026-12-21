@@ -5,7 +5,7 @@
 
   <groupId>io.github.kvsovanreach</groupId>
   <artifactId>kagger-spring-boot-starter</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
   <name>Kagger Spring Boot Starter</name>
   <description>Serves the Kagger API reference (a Swagger UI alternative) from a Spring Boot application.</description>
   <url>https://github.com/kvsovanreach/api-kagger</url>

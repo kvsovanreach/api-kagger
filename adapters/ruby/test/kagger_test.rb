@@ -42,6 +42,11 @@ Dir.mktmpdir do |assets|
   check "a trailing slash and an empty path both reach the page", get(app, "")[0] == 200 && get(app, "//")[0] == 200
   check "mounted at the root, links start at /", get(app, "/", script_name: "")[2].include?('src="/kagger.js"')
 
+  check "only the same origin may frame the docs by default", headers["content-security-policy"] == "frame-ancestors 'self'" && headers["x-frame-options"] == "SAMEORIGIN"
+  portal = get(Kagger::App.new(url: "/x", allow_framing: "https://portal.example.com", assets_dir: assets), "/")[1]
+  open_to_all = get(Kagger::App.new(url: "/x", allow_framing: true, assets_dir: assets), "/")[1]
+  check "allow_framing names who else may, or lifts the restriction", portal["content-security-policy"] == "frame-ancestors 'self' https://portal.example.com" && portal["x-frame-options"].nil? && open_to_all["content-security-policy"].nil?
+
   status, headers, plain = get(app, "/kagger.js")
   check "serves the bundle", status == 200 && headers["content-type"].start_with?("text/javascript") && headers["content-encoding"].nil?
   status, gzip_headers, packed = get(app, "/kagger.js", accept_encoding: "br;q=0, gzip")

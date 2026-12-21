@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.1.2
+
+Security fixes. Upgrade if you use the spec filter, `verify`, or the standalone app with sign-in.
+
+- **The spec filter left some hidden endpoints in.** `x-internal` or `x-kagger-roles` written on a
+  whole path (rather than on each operation) hid its operations in the page but did not remove them
+  from the filtered document, and internal operations inside callbacks were kept as well. This
+  affected `filterSpec` and the `audience` option (Node), `filter_spec` (Python), `FilterSpec`
+  (Go) and `kagger filter`. If you rely on the filter to withhold endpoints, treat documents
+  served by 0.1.0 and 0.1.1 as having exposed them.
+- **`verify: true` accepted tokens issued for other applications.** With no audience given, any
+  token from the same identity provider passed. The audience now defaults to `login.clientId`;
+  `audience: null` restores the old behaviour. In Python, pass `audience=` to `token_guard`.
+- **The standalone app let a link choose the sign-in provider** (`?login=<issuer>`), so a crafted
+  link could send visitors to someone else's sign-in page under your site's name. A build now takes
+  the provider only from its own settings (`VITE_KAGGER_LOGIN_*`).
+- **Framing.** The Node, Python, Ruby and Go adapters send `frame-ancestors 'self'` with the page,
+  so another site cannot frame the docs and steer clicks onto the console. `allowFraming` names
+  other origins. An application's own Content-Security-Policy is never replaced.
+- **`kagger serve` and `kagger mock`** answer only when addressed as localhost, which closes a
+  DNS-rebinding route to a local spec. `--allow-host` adds a name.
+
+## 0.1.1
+
+- The package can be imported on a server (Next.js, Nuxt); 0.1.0 failed with "location is not defined".
+
+## 0.1.0
+
+- First release.

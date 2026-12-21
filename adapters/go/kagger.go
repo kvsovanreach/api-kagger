@@ -68,6 +68,12 @@ type Options struct {
 	// NoPersist stops Kagger remembering inputs and history in the browser.
 	NoPersist bool
 
+	// AllowFraming says who may show the docs in a frame. Empty (the default) means only pages on
+	// the same origin: the console sends requests with the visitor's credentials, so another site
+	// must not be able to frame it. Give the origins that may ("https://portal.example.com"), or
+	// "*" for no restriction.
+	AllowFraming string
+
 	// Audience says who is asking, per request. When set, the document in Spec is served
 	// without what that visitor may not see (see FilterSpec), and is never cached.
 	Audience func(*http.Request) Audience
@@ -108,6 +114,14 @@ func Handler(opts Options) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		switch {
 		case path == "/":
+			if opts.AllowFraming != "*" {
+				if w.Header().Get("Content-Security-Policy") == "" {
+					w.Header().Set("Content-Security-Policy", strings.TrimSpace("frame-ancestors 'self' "+opts.AllowFraming))
+				}
+				if opts.AllowFraming == "" {
+					w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+				}
+			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte(opts.page(mount)))
 		case path == "/openapi.json" && opts.Spec != nil:

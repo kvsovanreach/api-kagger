@@ -8,7 +8,7 @@
  *
  *   await app.register(kagger, { routePrefix: '/docs', spec: () => app.swagger() });
  */
-const { renderHtml, readAsset, assetVariant } = require('./index.cjs');
+const { renderHtml, readAsset, assetVariant, framingHeaders } = require('./index.cjs');
 
 const ASSETS = {
   'kagger.js': 'text/javascript; charset=utf-8',
@@ -19,7 +19,7 @@ const ASSETS = {
 };
 
 function kaggerFastify(fastify, config, done) {
-  const { routePrefix = '/docs', spec, assetsUrl, pageTitle, fonts, favicon, ...options } = config;
+  const { routePrefix = '/docs', spec, assetsUrl, pageTitle, fonts, favicon, allowFraming, ...options } = config;
   if (spec === undefined && !options.url && !(Array.isArray(options.specs) && options.specs.length)) {
     return done(new Error('Kagger: pass `url`, `spec` or `specs` to the plugin.'));
   }
@@ -28,7 +28,7 @@ function kaggerFastify(fastify, config, done) {
   const mount = `${fastify.prefix ?? ''}${base}`;
 
   const page = (_request, reply) =>
-    reply.header('X-Content-Type-Options', 'nosniff').type('text/html; charset=utf-8').send(
+    reply.headers(framingHeaders(allowFraming, (name) => reply.getHeader(name))).header('X-Content-Type-Options', 'nosniff').type('text/html; charset=utf-8').send(
       renderHtml({
         assetsUrl: assetsUrl ?? (mount || '/'),
         pageTitle,

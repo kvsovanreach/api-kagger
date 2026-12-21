@@ -15,8 +15,8 @@ from html import escape
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-__all__ = ["setup_kagger", "render_html", "__version__"]
-__version__ = "0.1.1"
+__all__ = ["setup_kagger", "render_html", "page_headers", "__version__"]
+__version__ = "0.1.2"
 
 _STATIC = Path(__file__).parent / "static"
 _ASSETS = {
@@ -92,6 +92,24 @@ _ACCEPTS_GZIP = re.compile(r"(^|,)\s*gzip\s*(;\s*q=(?!0(\.0+)?\s*(,|$))[^,]*)?\s
 SECURITY_HEADERS = {"X-Content-Type-Options": "nosniff"}
 
 
+def page_headers(allow_framing: Any = False) -> Dict[str, str]:
+    """Headers for the page itself.
+
+    By default only pages on the same origin may show the docs in a frame: the
+    console sends requests with the visitor's credentials, so another site must
+    not be able to frame it and steer clicks onto it. ``allow_framing`` may be
+    the origins that are allowed to (``"https://portal.example.com"``), or
+    ``True`` to send no restriction.
+    """
+    headers = dict(SECURITY_HEADERS)
+    if allow_framing is True:
+        return headers
+    headers["Content-Security-Policy"] = "frame-ancestors 'self'" + (f" {allow_framing}" if isinstance(allow_framing, str) else "")
+    if not allow_framing:
+        headers["X-Frame-Options"] = "SAMEORIGIN"
+    return headers
+
+
 def asset_response(name: str, accept_encoding: Optional[str] = "", if_none_match: Optional[str] = "") -> Tuple[int, bytes, Dict[str, str]]:
     """An asset ready to send: ``(status, body, headers)``.
 
@@ -160,6 +178,7 @@ def setup_kagger(
     assets_url: Optional[str] = None,
     spec: Any = None,
     guard: Any = None,
+    allow_framing: Any = False,
     **options: Any,
 ) -> None:
     """Serve the API reference at ``path``.
@@ -176,6 +195,9 @@ def setup_kagger(
     the request (and may be ``async``). Return nothing, or ``True``, to allow;
     ``False`` answers 403; a response object is sent as it is, for example a
     redirect to your sign-in page. Raising ``HTTPException`` works too.
+
+    Only pages on the same origin may show the docs in a frame, unless
+    ``allow_framing`` names other origins or is ``True``.
 
     Extra keyword arguments are Kagger options: ``theme``, ``title``, ``logo``, ``logo_layout``,
     ``accent_color``, ``default_server``, ``try_it``, ``allow_open_spec`` and
@@ -246,7 +268,7 @@ def setup_kagger(
                 page_title=title,
                 **options,
             ),
-            headers=SECURITY_HEADERS,
+            headers=page_headers(allow_framing),
         )
 
     app.add_route(path, kagger_page, methods=["GET"], include_in_schema=False)

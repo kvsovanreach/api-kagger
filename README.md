@@ -441,6 +441,8 @@ Details never contain credentials, request bodies, response bodies or feedback c
 - `x-internal: true` on an operation hides it unless `showInternal` is set.
 - `x-kagger-roles: [support, admin]` shows an operation only to pages whose `roles` option shares a
   role with it. An operation without the field is shown to everyone.
+- Either may be written on a whole path instead, to cover every operation under it; an
+  operation's own `x-kagger-roles` take precedence over its path's.
 - `x-kagger-try-it: false` keeps an operation documented but removes its console.
 
 Those options only decide what the page shows: anyone who can download the spec can still read
@@ -670,7 +672,7 @@ that for you:
 app.use('/docs', kagger({
   spec: document,
   login: { issuer: 'https://keycloak.example.com/realms/acme', clientId: 'api-docs', required: true },
-  verify: { audience: 'api-docs' },        // or `true` to check issuer, signature and expiry only
+  verify: true,                            // tokens must be for this client; or { audience: 'my-api' }
 }));
 ```
 
@@ -682,7 +684,10 @@ setup_kagger(app, spec=load_spec, login={"issuer": ISSUER, "clientId": "api-docs
 ```
 
 A token is accepted when its signature matches the keys the provider publishes, it comes from that
-issuer, it has not expired and, when `audience` is given, it was issued for it. Unsigned and
+issuer, it has not expired, and it was issued for the expected audience. In Node that audience is
+`login.clientId` unless you name another, so a token the same provider issued for a different
+application is refused (`audience: null` accepts any). In Python, pass `audience=` yourself:
+without it, any token from the issuer is accepted. Unsigned and
 HMAC-signed tokens are always refused. Without a valid token the document answers `401`; the page
 itself stays reachable, since that is where the visitor signs in. The verified token is passed on
 (`req.kagger` in Node; `request.state.kagger`, `flask.g.kagger` or `request.kagger` in Python) as
@@ -690,8 +695,10 @@ itself stays reachable, since that is where the visitor signs in. The verified t
 this; the Python one verifies RSA signatures (RS256/384/512), which is what Keycloak, Auth0, Entra
 ID and Okta issue by default. `createTokenVerifier()` is exported for use in your own routes.
 
-The standalone app takes the same settings from its address: `?login=<issuer>&client=<clientId>`,
-with `&loginRequired=1` and `&loginScheme=<scheme>`.
+A build of the standalone app takes the same settings from its environment
+(`VITE_KAGGER_LOGIN_ISSUER`, `VITE_KAGGER_LOGIN_CLIENT`, and optionally `_REQUIRED=1` and
+`_SCHEME=<scheme>`), never from its address: a link must not be able to choose where visitors
+sign in. On the dev server only, `?login=<issuer>&client=<clientId>` works for trying it out.
 
 ### WebSocket channels
 
@@ -967,6 +974,7 @@ It accepts every option above, plus:
 | `fonts`     | `'linked'` serves the typeface as font files instead of `data:` URLs, for a strict [Content-Security-Policy](#content-security-policy). |
 | `favicon`   | The page's icon: a URL, or `false` for none. Defaults to the Kagger mark, so browsers do not ask for `/favicon.ico`. |
 | `verify`    | Check the visitor's access token before serving the document: `true`, or `{ issuer, audience, … }`. See [Signing in to the docs](#signing-in-to-the-docs). |
+| `allowFraming` | Origins that may show the docs in a frame (only the same origin may by default), or `true` for no restriction. |
 | `audience`  | `{ roles, showInternal }`, or a function of the request returning it: [removes what that visitor may not see](#hiding-endpoints) from the served document. Needs `spec`. |
 | `basePath`  | Where the docs live when used as a plain `http` handler: `createServer(kagger({ spec, basePath: '/docs' }))`. |
 
@@ -1064,7 +1072,7 @@ are about. It reads the same `.kagger-lint.yaml` as the command line.
 ```sh
 npm run build && npm run build:vscode
 cd editors/vscode && npx @vscode/vsce package   # writes kagger-vscode-<version>.vsix
-code --install-extension kagger-vscode-0.1.1.vsix
+code --install-extension kagger-vscode-0.1.2.vsix
 ```
 
 Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The
@@ -1097,7 +1105,14 @@ provider answers, as untrusted:
   convenience; what withholds anything is the server checking the token
   ([`verify`](#signing-in-to-the-docs)) and filtering the spec ([`audience`](#hiding-endpoints)).
 - **WebSocket consoles** connect only when the visitor presses Connect, to the address shown.
-- **Servers.** `kagger serve` and `kagger mock` listen on `127.0.0.1` only. The adapters answer
+- **Framing.** The Node, Python, Ruby and Go adapters send `frame-ancestors 'self'` with the
+  page, so another site cannot put the docs in a frame and steer a visitor's clicks onto the
+  console. `allowFraming` (`allow_framing`, `AllowFraming`) names other origins that may. An
+  application that sets its own Content-Security-Policy keeps it; the Spring, Laravel and ASP.NET
+  adapters leave framing to your application.
+- **Servers.** `kagger serve` and `kagger mock` listen on `127.0.0.1` only, and answer only when
+  addressed as localhost (`--allow-host` adds a name), so a page elsewhere cannot reach them by
+  pointing a domain of its own at your machine. The adapters answer
   `GET` and `HEAD`, send `X-Content-Type-Options: nosniff`, escape every option written into
   the page, and emit no inline script, so they work under a strict
   [Content-Security-Policy](#content-security-policy).

@@ -84,6 +84,18 @@ const document = { openapi: '3.0.3', info: { title: 'Adapter test </script>', ve
   check('express: font paths cannot wander', (await fetch(`${strictServer.url}/docs/fonts/..%2Fkagger.js`)).status === 404 && (await fetch(`${strictServer.url}/docs/fonts/OFL.txt`)).status === 404);
   check('express: favicon can be yours, and the mark is served by default', strictHtml.includes('rel="icon" href="/static/icon.png"') && (await fetch(`${server.url}/docs/kagger.svg`)).headers.get('content-type') === 'image/svg+xml');
   strictServer.close();
+  // Framing: same origin only by default; an application's own policy is left alone.
+  const framed = express();
+  framed.use('/default', kagger({ url: '/openapi.json' }));
+  framed.use('/portal', kagger({ url: '/openapi.json', allowFraming: 'https://portal.example.com' }));
+  framed.use('/open', kagger({ url: '/openapi.json', allowFraming: true }));
+  framed.use('/own', (_req, res, next) => (res.setHeader('Content-Security-Policy', "default-src 'self'"), next()), kagger({ url: '/openapi.json' }));
+  const framedServer = await listen(framed);
+  const frameHeaders = async (path) => { const h = (await fetch(`${framedServer.url}${path}`)).headers; return [h.get('content-security-policy'), h.get('x-frame-options')]; };
+  check('express: only the same origin may frame the docs by default', JSON.stringify(await frameHeaders('/default')) === JSON.stringify(["frame-ancestors 'self'", 'SAMEORIGIN']));
+  check('express: allowFraming names who else may, or lifts the restriction', JSON.stringify(await frameHeaders('/portal')) === JSON.stringify(["frame-ancestors 'self' https://portal.example.com", null]) && JSON.stringify(await frameHeaders('/open')) === JSON.stringify([null, null]));
+  check('express: an application\'s own Content-Security-Policy is not replaced', (await frameHeaders('/own'))[0] === "default-src 'self'");
+  framedServer.close();
   const pageHeaders = (await raw('/docs', {})).headers;
   check('express: responses forbid content sniffing', pageHeaders['x-content-type-options'] === 'nosniff' && plain.headers['x-content-type-options'] === 'nosniff');
   res = await fetch(`${server.url}/health`);
@@ -204,6 +216,8 @@ check('CommonJS require works', typeof require('api-kagger/express').kagger === 
   };
   const app = express();
   app.use('/docs', kagger({ spec: guarded, login: { issuer, clientId: 'docs-page' }, verify: { audience: 'api-docs' } }));
+  app.use('/default-audience', kagger({ spec: guarded, login: { issuer, clientId: 'docs-page' }, verify: true }));
+  app.use('/any-audience', kagger({ spec: guarded, login: { issuer, clientId: 'docs-page' }, verify: { audience: null } }));
   app.use('/who', kagger({ spec: (req) => ({ ...guarded, info: { title: String(req.kagger.claims.sub), version: '1' } }), verify: { issuer }, audience: () => ({ roles: ['admin'] }) }));
   const server = await listen(app);
   const ask = (path, bearer) => fetch(`${server.url}${path}/openapi.json`, bearer === undefined ? {} : { headers: { authorization: `Bearer ${bearer}` } });
@@ -219,6 +233,12 @@ check('CommonJS require works', typeof require('api-kagger/express').kagger === 
   res = await ask('/who', token({ sub: 'u_42', aud: 'something-else' }));
   served = await res.json();
   check('verify: the verified token is available to spec and audience', served.info.title === 'u_42' && Object.keys(served.paths).join() === '/open,/purge');
+
+  // With `verify: true`, a token the same provider issued for another application is not enough.
+  const foreign = token({ aud: 'billing', azp: 'billing-page' });
+  check('verify: true accepts tokens issued for the page\'s own client', (await ask('/default-audience', token())).status === 200);
+  check('verify: true refuses a token issued for another application', (await ask('/default-audience', foreign)).status === 403);
+  check('verify: audience: null accepts any token from the issuer', (await ask('/any-audience', foreign)).status === 200);
 
   const refused = async (name, bearer, status, word) => {
     const response = await ask('/docs', bearer);
@@ -236,7 +256,7 @@ check('CommonJS require works', typeof require('api-kagger/express').kagger === 
   await refused('a token signed with the public key as an HMAC secret', token({}, { alg: 'HS256', key: rsa.publicKey.export({ type: 'spki', format: 'pem' }) }), 401, 'not accepted');
   await refused('a token naming an unknown key', token({}, { kid: 'rotated-away' }), 401, 'does not list');
   await refused('something that is not a token', 'not.a.jwt', 401, 'well-formed');
-  check('verify: each verifier fetches the provider\'s keys once and keeps them', keyRequests === 2, String(keyRequests));
+  check('verify: each verifier fetches the provider\'s keys once and keeps them', keyRequests === 4, String(keyRequests));
 
   let why = '';
   try {

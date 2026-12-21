@@ -102,6 +102,19 @@ function renderHtml({ assetsUrl = '.', pageTitle = 'API reference', options = {}
 `;
 }
 
+/**
+ * The headers that say who may show the page in a frame: by default, only pages on the same
+ * origin. An application that already sets its own Content-Security-Policy (with helmet, say) is
+ * left in charge: its header is never replaced.
+ */
+function framingHeaders(allowFraming, existing = () => undefined) {
+  if (allowFraming === true) return {};
+  const headers = {};
+  if (!existing('Content-Security-Policy')) headers['Content-Security-Policy'] = `frame-ancestors 'self'${typeof allowFraming === 'string' ? ` ${allowFraming}` : ''}`;
+  if (!allowFraming && !existing('X-Frame-Options')) headers['X-Frame-Options'] = 'SAMEORIGIN';
+  return headers;
+}
+
 function send(req, res, status, type, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', type);
@@ -118,7 +131,7 @@ function send(req, res, status, type, body) {
  *   app.use('/docs', kagger({ spec: openapiDocument }));
  */
 function kagger(config = {}) {
-  const { spec, basePath, assetsUrl, pageTitle, audience, fonts, favicon, verify, ...options } = config;
+  const { spec, basePath, assetsUrl, pageTitle, audience, fonts, favicon, verify, allowFraming, ...options } = config;
   // `verify` checks the visitor's token before the document is served. With `login` in the
   // options it needs nothing more: the page signs visitors in, and this checks what they got.
   let verifier = null;
@@ -127,7 +140,10 @@ function kagger(config = {}) {
     const settings = verify === true ? {} : verify;
     const issuer = settings.issuer ?? options.login?.issuer;
     if (!issuer) throw new Error('Kagger: `verify` needs an issuer: pass `verify: { issuer }`, or set `login`.');
-    verifier = createTokenVerifier({ clientId: options.login?.clientId, ...settings, issuer });
+    // Without an audience, any token the provider issued would pass, including one meant for
+    // another application. So the page's own client is the audience unless told otherwise.
+    const audience = 'audience' in settings ? (settings.audience ?? undefined) : options.login?.clientId;
+    verifier = createTokenVerifier({ clientId: options.login?.clientId, ...settings, audience, issuer });
   }
   if (audience !== undefined && spec === undefined) {
     throw new Error('Kagger: `audience` filters the document Kagger serves, so it needs `spec`. With `url`, filter the document where it is served (see filterSpec).');
@@ -169,6 +185,9 @@ function kagger(config = {}) {
           favicon,
           options: spec === undefined ? options : { ...options, url: `${base}/openapi.json` },
         });
+        // The console sends requests with the visitor's credentials, so another site must not be
+        // able to put this page in a frame and steer clicks onto it.
+        for (const [name, value] of Object.entries(framingHeaders(allowFraming, (header) => res.getHeader(header)))) res.setHeader(name, value);
         return send(req, res, 200, 'text/html; charset=utf-8', html);
       }
       const font = assetsUrl === undefined ? FONT_FILE.exec(pathname) : null;
@@ -231,4 +250,4 @@ function kagger(config = {}) {
   };
 }
 
-module.exports = { kagger, renderHtml, readAsset, assetVariant, filterSpec, createTokenVerifier, TokenError };
+module.exports = { kagger, renderHtml, readAsset, assetVariant, filterSpec, createTokenVerifier, TokenError, framingHeaders };

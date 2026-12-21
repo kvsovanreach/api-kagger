@@ -15,7 +15,7 @@ require "stringio"
 #
 # It needs nothing but Ruby's standard library, not even the rack gem.
 module Kagger
-  VERSION = "0.1.1"
+  VERSION = "0.1.2"
 
   ASSETS = {
     "kagger.js" => "text/javascript; charset=utf-8",
@@ -73,15 +73,18 @@ module Kagger
   #   page_title:  the page's <title>
   #   assets_url:  load the bundle from this URL instead of the copies in the gem
   #   assets_dir:  where the bundle is on disk (defaults to the gem's own copy)
+  #   allow_framing: origins that may show the docs in a frame ("https://portal.example.com"), or true
+  #                for no restriction. By default only pages on the same origin may.
   #
   # Every other option is passed to Kagger: title:, theme:, accent_color:, try_it:, login:, …
   class App
-    def initialize(url: nil, spec: nil, guard: nil, page_title: "API reference", assets_url: nil, assets_dir: nil, **options)
+    def initialize(url: nil, spec: nil, guard: nil, page_title: "API reference", assets_url: nil, assets_dir: nil, allow_framing: false, **options)
       raise ArgumentError, "Kagger: pass url: (where your OpenAPI document is served) or spec: (the document itself)." if url.nil? && spec.nil? && options[:specs].nil?
 
       @url = url
       @spec = spec
       @guard = guard
+      @allow_framing = allow_framing
       @page_title = page_title
       @assets_url = assets_url
       @assets_dir = assets_dir || File.expand_path("kagger/assets", __dir__)
@@ -121,7 +124,17 @@ module Kagger
     def page(mount)
       url = @spec.nil? ? @url : "#{mount}/openapi.json"
       options = @options.merge(url: url)
-      respond(200, "text/html; charset=utf-8", Kagger.render_html(options, assets_url: @assets_url || (mount.empty? ? "/" : mount), page_title: @page_title))
+      respond(200, "text/html; charset=utf-8", Kagger.render_html(options, assets_url: @assets_url || (mount.empty? ? "/" : mount), page_title: @page_title), framing_headers)
+    end
+
+    # Only pages on the same origin may show the docs in a frame, unless told otherwise: the
+    # console sends requests with the visitor's credentials, so another site must not frame it.
+    def framing_headers
+      return {} if @allow_framing == true
+
+      headers = { "content-security-policy" => "frame-ancestors 'self'#{" #{@allow_framing}" if @allow_framing.is_a?(String)}" }
+      headers["x-frame-options"] = "SAMEORIGIN" unless @allow_framing
+      headers
     end
 
     def document(env)

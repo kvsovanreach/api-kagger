@@ -41,6 +41,8 @@ Serve options
 
 Mock options
   -p, --port <number>    Port to listen on (default: 4010)
+      --allow-host <name>  Also answer requests addressed to this host name (serve and mock
+                         answer only as localhost otherwise; repeatable)
       --delay <ms>       Wait this long before each response
 
 Lint options
@@ -124,6 +126,7 @@ function parse(argv) {
         var: { type: 'string', multiple: true },
         bail: { type: 'boolean', default: false },
         param: { type: 'string', multiple: true },
+        'allow-host': { type: 'string', multiple: true },
         roles: { type: 'string', multiple: true },
         'show-internal': { type: 'boolean', default: false },
         oauth: { type: 'string' },
@@ -324,11 +327,26 @@ async function serve(specLocation, values) {
   listen(handler, port, (actual) => {
     console.log(`Serving docs for "${title}" (${basename(specLocation)}) at http://localhost:${actual}/`);
     if (mockHandler) console.log(`Mock API at http://localhost:${actual}/_mock (selected in the console)`);
-  });
+  }, values['allow-host']);
 }
 
-function listen(handler, port, onReady) {
-  const server = createServer(handler);
+/**
+ * serve and mock listen on this machine only, but a web page elsewhere can still reach them by
+ * pointing a domain of its own at 127.0.0.1 (DNS rebinding). Requests that arrive under any
+ * other name than localhost are refused, unless that name was allowed with --allow-host.
+ */
+function localOnly(handler, allowed = []) {
+  const names = new Set(['localhost', '127.0.0.1', '[::1]', ...allowed.map((name) => name.toLowerCase())]);
+  return (req, res) => {
+    const host = String(req.headers.host ?? '').toLowerCase().replace(/:\d+$/, '');
+    if (names.has(host)) return handler(req, res);
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(`This server only answers as localhost. To reach it as "${host.replace(/[^a-z0-9.\-[\]:]/g, '')}", start it with --allow-host.\n`);
+  };
+}
+
+function listen(handler, port, onReady, allowedHosts) {
+  const server = createServer(localOnly(handler, allowedHosts));
   server.on('error', (err) => {
     console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use. Pick another with --port.` : err.message);
     process.exit(1);
@@ -386,7 +404,7 @@ async function mock(specLocation, values) {
   listen(handler, port, (actual) => {
     console.log(`Mocking "${title}" (${basename(specLocation)}) at http://localhost:${actual}/`);
     console.log('Send "Prefer: code=404" to get a documented status, or "Prefer: example=<name>" for a named example.');
-  });
+  }, values['allow-host']);
 }
 
 /** The browser-free core (parsing, linting, examples), built by `npm run build`. */

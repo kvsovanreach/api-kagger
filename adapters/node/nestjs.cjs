@@ -8,7 +8,7 @@
  * It goes through Nest's HTTP adapter, so it works on both the Express and
  * the Fastify platform.
  */
-const { renderHtml, readAsset } = require('./index.cjs');
+const { renderHtml, readAsset, framingHeaders } = require('./index.cjs');
 
 const ASSETS = {
   'kagger.js': 'text/javascript; charset=utf-8',
@@ -24,7 +24,7 @@ function setup(path, app, document, config = {}) {
   if (document === undefined || document === null) {
     throw new Error('Kagger: pass the OpenAPI document, e.g. the result of SwaggerModule.createDocument().');
   }
-  const { assetsUrl, pageTitle, ...options } = config;
+  const { assetsUrl, pageTitle, allowFraming, ...options } = config;
   const http = app.getHttpAdapter();
   const base = `/${String(path).replace(/^\/+|\/+$/g, '')}`.replace(/\/$/, '');
   const reply = (res, type, body) => {
@@ -33,8 +33,11 @@ function setup(path, app, document, config = {}) {
     http.reply(res, body, 200);
   };
 
-  const page = (_req, res) =>
-    reply(
+  const page = (_req, res) => {
+    // Only pages on the same origin may frame the docs, unless told otherwise.
+    const existing = (name) => (typeof res.getHeader === 'function' ? res.getHeader(name) : undefined);
+    for (const [name, value] of Object.entries(framingHeaders(allowFraming, existing))) http.setHeader(res, name, value);
+    return reply(
       res,
       'text/html; charset=utf-8',
       renderHtml({
@@ -43,6 +46,7 @@ function setup(path, app, document, config = {}) {
         options: { ...options, url: `${base}/openapi.json` },
       }),
     );
+  };
   http.get(base || '/', page);
   if (base) http.get(`${base}/`, page);
 

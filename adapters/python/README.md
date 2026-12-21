@@ -152,6 +152,12 @@ setup_kagger(app, "/docs", spec=spec, guard=token_guard("https://id.example.com/
 The page stays reachable so that visitors can sign in on it; the document answers `401` without a
 valid token. RSA-signed tokens (RS256, RS384, RS512) are supported.
 
+Always pass `audience=`. Without it, any token your identity provider issued is accepted,
+including one meant for a different application in the same realm or tenant.
+
+Only pages on the same origin may show the docs in a frame. `allow_framing="https://portal.example.com"`
+names another origin that may; `allow_framing=True` sends no restriction.
+
 The script and stylesheets are not behind the guard: they are the same public files for everyone.
 Flask (`init_kagger(app, spec=…, guard=…)`, both called without arguments; read `flask.request`)
 and Django (`kagger_urls("docs/", spec=…, guard=…)`, both called with the request) work the same way.

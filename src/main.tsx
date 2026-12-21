@@ -12,6 +12,23 @@ const theme = params.get('theme');
 const logo = params.get('logo') || import.meta.env.VITE_KAGGER_LOGO || undefined;
 const layout = params.get('logoLayout') || import.meta.env.VITE_KAGGER_LOGO_LAYOUT;
 
+/**
+ * Signing in to the docs. In a build, the identity provider comes from the build's own settings
+ * (VITE_KAGGER_LOGIN_ISSUER and VITE_KAGGER_LOGIN_CLIENT, with _REQUIRED=1 and _SCHEME=<key>):
+ * a link must not be able to choose it, or anyone could send visitors to a sign-in page of
+ * their own under this site's name. The ?login=…&client=… form only works on the dev server.
+ */
+function loginFrom() {
+  const env = import.meta.env;
+  if (env.VITE_KAGGER_LOGIN_ISSUER && env.VITE_KAGGER_LOGIN_CLIENT) {
+    return { issuer: env.VITE_KAGGER_LOGIN_ISSUER as string, clientId: env.VITE_KAGGER_LOGIN_CLIENT as string, required: env.VITE_KAGGER_LOGIN_REQUIRED === '1', scheme: (env.VITE_KAGGER_LOGIN_SCHEME as string) || undefined };
+  }
+  if (env.DEV && params.get('login') && params.get('client')) {
+    return { issuer: params.get('login')!, clientId: params.get('client')!, required: params.get('loginRequired') === '1', scheme: params.get('loginScheme') || undefined };
+  }
+  return undefined;
+}
+
 mount('#root', {
   logo,
   logoLayout: layout === 'cobrand' ? 'cobrand' : undefined,
@@ -27,10 +44,6 @@ mount('#root', {
   previous: params.get('previous') || undefined,
   lint: true,
   sampleUrl,
-  // ?login=<issuer>&client=<clientId> lets visitors sign in through an OpenID Connect provider;
-  // &loginRequired=1 asks for it before anything is shown, &loginScheme=<key> reuses the token in the console.
-  login: params.get('login') && params.get('client')
-    ? { issuer: params.get('login')!, clientId: params.get('client')!, required: params.get('loginRequired') === '1', scheme: params.get('loginScheme') || undefined }
-    : undefined,
+  login: loginFrom(),
   khmerFontUrl,
 });

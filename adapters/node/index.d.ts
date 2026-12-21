@@ -22,6 +22,12 @@ export interface KaggerMiddlewareOptions extends Omit<KaggerOptions, 'spec'> {
   /** The page's icon: a URL, or `false` for none. Defaults to the Kagger mark. */
   favicon?: string | false;
   /**
+   * By default only pages on the same origin may show the docs in a frame, which keeps another
+   * site from steering a visitor's clicks onto the console. Pass the origins that may
+   * (`'https://portal.example.com'`), or `true` to send no restriction.
+   */
+  allowFraming?: boolean | string;
+  /**
    * Check the visitor's access token before the document is served: its signature against the
    * identity provider's keys, its issuer, its expiry and, when given, its audience. Without a
    * valid token the document answers 401. `true` uses `login.issuer`. The verified token is on
@@ -42,8 +48,12 @@ export interface VerifyOptions {
   issuer?: string;
   /** Where the provider's keys are, when it has no discovery document. */
   jwksUri?: string;
-  /** Accept only tokens whose `aud` (or `azp`) is this, or one of these. */
-  audience?: string | string[];
+  /**
+   * Accept only tokens whose `aud` (or `azp`) is this, or one of these. In the `verify` option it
+   * defaults to `login.clientId`, so a token issued for another application is refused; pass
+   * `null` to accept any token from the issuer.
+   */
+  audience?: string | string[] | null;
   /** Used to find client roles. Defaults to `login.clientId`. */
   clientId?: string;
   /** Dot path(s) to the roles in the token, instead of the usual places. */
