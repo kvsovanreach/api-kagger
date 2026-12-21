@@ -1199,7 +1199,7 @@ src/fonts/      the bundled Khmer Digital font, split into Latin and Khmer files
 
 ## Status
 
-Kagger is young (version 0.1.0). The browser tests run in Chrome, Firefox and WebKit (the engine
+Kagger is young (a 0.x release). The browser tests run in Chrome, Firefox and WebKit (the engine
 behind Safari), and the generated code samples are executed in all eight languages. Sign-in is
 tested against Keycloak 26. Issues and pull requests are welcome.
 
