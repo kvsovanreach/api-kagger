@@ -1,7 +1,11 @@
 # Releasing
 
-Nothing is published yet. Releases are automated by `.github/workflows/release.yml`, which runs
-when a version tag is pushed and publishes to each registry whose secret is set.
+`api-kagger` is on npm and PyPI, published by hand (`npm publish --access public`; for Python,
+`python -m build adapters/python` then `twine upload`).
+
+`.github/workflows/release.yml` can do the same for every registry whose secret is set, but it is
+**switched off**: it no longer runs when a tag is pushed, only when started by hand from the
+Actions tab. The file says how to turn the tag trigger back on.
 
 ## One-time setup
 

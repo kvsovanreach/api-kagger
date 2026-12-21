@@ -1175,7 +1175,8 @@ npm run build          # dist/app (standalone), dist/lib (embeddable), dist/type
 
 The browser tests need Chrome installed, and `smoke` and `a11y` expect `npm run dev` to be running.
 Set `BROWSER=firefox` or `BROWSER=webkit` to run `smoke` and `smoke:embed` in those instead (after
-`npx playwright-core install firefox webkit`). CI runs all of this on every push.
+`npx playwright-core install firefox webkit`). The CI workflow that runs all of this is switched
+off for now: it starts only by hand, from the repository's Actions tab.
 
 The other adapters have their own tests under `adapters/`: `pytest` in `adapters/python`,
 `go test ./...` in `adapters/go`, `mvn test` in `adapters/spring`, and

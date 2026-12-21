@@ -3,9 +3,14 @@ name: Release
 # Publishes a version when a tag like v0.2.0 is pushed. Each registry is published
 # only if its secret is set (Settings → Secrets and variables → Actions), so you can
 # start with one registry and add the others later. See RELEASING.md.
+#
+# Disabled: pushing a tag no longer starts this. It only runs when started by hand
+# (Actions tab → Release → Run workflow, choosing the tag). To turn it back on, restore:
+#   on:
+#     push:
+#       tags: ['v*']
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
