@@ -47,7 +47,8 @@ import {
   type HistoryEntry,
 } from './lib/storage';
 
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+// Guarded: the module is also imported where there is no browser (server rendering in Next.js or Nuxt).
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 type LoadState =
   | { status: 'loading' }
@@ -115,7 +116,7 @@ const OPEN_SCHEMAS_LIMIT = 30;
 const MANAGE = '__manage';
 /** The environment that answers from the spec inside the browser. Its URL only appears in code samples. */
 const MOCK_ENV = 'mock';
-const MOCK_URL = `${location.origin}/kagger-mock`;
+const MOCK_URL = `${typeof location === 'undefined' ? '' : location.origin}/kagger-mock`;
 const STATUS_TEXT: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 409: 'Conflict', 422: 'Unprocessable Entity', 500: 'Internal Server Error' };
 const VARIABLES = '__variables';
 

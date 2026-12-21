@@ -167,7 +167,7 @@ For a plain Starlette app, say where the OpenAPI document lives:
 The package is not on PyPI yet. Once the repository has a release, install the wheel attached to it:
 
 ```sh
-pip install https://github.com/kvsovanreach/api-kagger/releases/download/v0.1.0/api_kagger-0.1.0-py3-none-any.whl
+pip install https://github.com/kvsovanreach/api-kagger/releases/download/v0.1.1/api_kagger-0.1.1-py3-none-any.whl
 ```
 
 Until then, from a checkout of the repository:

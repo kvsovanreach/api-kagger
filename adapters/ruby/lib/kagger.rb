@@ -15,7 +15,7 @@ require "stringio"
 #
 # It needs nothing but Ruby's standard library, not even the rack gem.
 module Kagger
-  VERSION = "0.1.0"
+  VERSION = "0.1.1"
 
   ASSETS = {
     "kagger.js" => "text/javascript; charset=utf-8",

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 __all__ = ["setup_kagger", "render_html", "__version__"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 _STATIC = Path(__file__).parent / "static"
 _ASSETS = {
