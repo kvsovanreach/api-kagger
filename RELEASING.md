@@ -30,8 +30,8 @@ the release, with a `SHA256SUMS` file:
 Where the repository's plan includes attestations, the files also get a signed build provenance
 statement (`gh attestation verify <file> --repo kvsovanreach/api-kagger`).
 
-So a first release needs no registry account: `npm run version:set 0.1.0`, commit, and push the tag
-`v0.1.0`.
+To make such a release: `npm run version:set <version>`, commit, push the tag, then start the
+Release workflow by hand for that tag (it no longer starts on its own).
 
 Not automated yet, because each needs more than a token:
 
