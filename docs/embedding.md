@@ -6,8 +6,8 @@ headers, and you want its API reference inside it. Everything here is covered at
 
 ## 1. Get the files
 
-Kagger is not on a package registry yet. Either build it (`npm install && npm run build`, then take
-`dist/lib/`) or download the bundle attached to a GitHub release. You need:
+`npm install api-kagger` puts them in `node_modules/api-kagger/dist/lib/`; you can also build them
+(`npm install && npm run build`, then take `dist/lib/`). You need:
 
 | File | For |
 | --- | --- |

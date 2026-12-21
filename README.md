@@ -156,16 +156,21 @@ Boot, Go, Laravel and ASP.NET Core.
 
 ## Quick start
 
-Kagger is not on npm, PyPI or Maven Central yet, so for now you build it from this repository:
-
 ```sh
-git clone https://github.com/kvsovanreach/api-kagger.git
-cd api-kagger
-npm install
-npm run build
+npm install api-kagger
 ```
 
-That produces `dist/lib/kagger.js`, `dist/lib/kagger.css` and `dist/lib/kagger-khmer.css`. Serve them
+On a Node backend that is all it takes: mount it where you want the docs, and it serves the page
+and its files itself (see [Framework adapters](#framework-adapters) for the other stacks).
+
+```js
+const { kagger } = require('api-kagger/express');
+app.use('/docs', kagger({ url: '/openapi.json' }));
+```
+
+To place the files yourself instead, they are in `node_modules/api-kagger/dist/lib/` (or build them
+from this repository with `npm install && npm run build`): `kagger.js`, `kagger.css` and
+`kagger-khmer.css`. Serve them
 from one folder (the third holds the Khmer glyphs and is only fetched by pages that show Khmer
 text; without it, Khmer falls back to a system font). Each file starts with the version it is, and
 `Kagger.version` reports it at run time; `dist/lib/SHA256SUMS` lists checksums. Then mount Kagger
@@ -1205,9 +1210,9 @@ tested against Keycloak 26. Issues and pull requests are welcome.
 
 Known limits:
 
-- **Not published yet.** Nothing is on npm, PyPI, Maven Central, NuGet, Packagist or the VS Code
-  Marketplace, so for now everything is built from this repository. Publishing is set up but has
-  not been run; see [RELEASING.md](RELEASING.md).
+- **Only the npm package is published** (`npm install api-kagger`). The Python, Ruby, Java, .NET
+  and PHP packages and the VS Code extension are not on their registries yet, so those are built
+  from this repository; see [RELEASING.md](RELEASING.md).
 - **Khmer** is a draft that a native speaker has not reviewed. The individual lint findings, the
   version comparison and field-level validation messages are English only.
 - **Mutual TLS** is left to the browser, and message brokers other than WebSocket have no console.
