@@ -1,6 +1,6 @@
 // Checks the embeddable bundle (dist/lib) through examples/embed.html.
 // Usage: `npm run build:lib`, then `npm run smoke:embed`.
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, verify as cryptoVerify } from 'node:crypto';
 import { createServer as createHttpServer } from 'node:http';
 import { engine, isChrome, launch } from './browser.mjs';
 import { fileURLToPath } from 'node:url';
@@ -326,6 +326,128 @@ check('plugins: other responses keep the default view', (await page.locator('#op
 await page.evaluate(() => window.instance.update({ persist: false, spec: { openapi: '3.0.3', info: { title: 'Unplugged', version: '1' }, paths: {} } }));
 await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Unplugged');
 check('plugins: what a hook returned is called when its element goes away', (await page.evaluate(() => window.pluginLog.cleaned)) >= 1);
+
+// Key-pair credentials: every request signed (RFC 9421), or a key-bound token with a proof (DPoP).
+{
+  const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const seen = [];
+  const nonces = new Set();
+  const verifyJwt = (token) => {
+    const [head, body, signature] = token.split('.');
+    return cryptoVerify('sha256', Buffer.from(`${head}.${body}`), { key: pair.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')) ? JSON.parse(Buffer.from(body, 'base64url').toString()) : null;
+  };
+  // A stand-in for an API that accepts only key-pair clients, checking what a real one checks.
+  const api = createHttpServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks);
+      const cors = { 'Access-Control-Allow-Origin': req.headers.origin ?? '*', 'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] ?? '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE', 'Access-Control-Expose-Headers': 'WWW-Authenticate' };
+      const answer = (status, value) => res.writeHead(status, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(value));
+      if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
+      const url = `http://127.0.0.1:${api.address().port}${req.url}`;
+      if (req.url === '/v1/oauth/token') {
+        const form = new URLSearchParams(body.toString());
+        const claims = verifyJwt(form.get('client_assertion') ?? '..');
+        seen.push({ kind: 'token', ok: Boolean(claims), claims });
+        return claims && claims.iss === 'occ_kagger' && claims.aud === url ? answer(200, { access_token: 'oca_bound', token_type: 'DPoP', expires_in: 600 }) : answer(401, { error: 'invalid_client' });
+      }
+      const input = req.headers['signature-input'];
+      if (input) {
+        const params = input.slice(input.indexOf('=') + 1);
+        const covered = [...params.slice(1, params.indexOf(')')).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+        const lines = covered.map((name) => `"${name}": ${name === '@method' ? req.method : name === '@target-uri' ? url : req.headers[name]}`);
+        lines.push(`"@signature-params": ${params}`);
+        const signature = Buffer.from(/=:(.*):$/.exec(req.headers.signature)[1], 'base64');
+        const nonce = /nonce="([^"]+)"/.exec(params)[1];
+        const digestOk = !body.length || req.headers['content-digest'] === `sha-256=:${createHash('sha256').update(body).digest('base64')}:`;
+        const ok = cryptoVerify('sha256', Buffer.from(lines.join('\n')), { key: pair.publicKey, dsaEncoding: 'ieee-p1363' }, signature) && digestOk && !nonces.has(nonce) && /keyid="occ_kagger"/.test(params) && (!body.length || covered.includes('content-digest'));
+        nonces.add(nonce);
+        seen.push({ kind: 'signature', method: req.method, path: req.url, ok, covered, type: req.headers['content-type'], bytes: body.length, hasFile: body.includes('PNGDATA') });
+        return ok ? answer(200, { signed: true }) : answer(401, { error: 'bad signature' });
+      }
+      if ((req.headers.authorization ?? '').startsWith('DPoP ')) {
+        const proof = verifyJwt(req.headers.dpop ?? '..');
+        const ok = Boolean(proof) && req.headers.authorization === 'DPoP oca_bound' && proof.htm === req.method && proof.htu === url.split('?')[0] && proof.ath === createHash('sha256').update('oca_bound').digest('base64url') && (!body.length || proof.bsh === createHash('sha256').update(body).digest('base64url'));
+        seen.push({ kind: 'dpop', method: req.method, path: req.url, ok });
+        return ok ? answer(200, { proved: true }) : answer(401, { error: 'bad proof' });
+      }
+      seen.push({ kind: 'none', path: req.url, authorization: req.headers.authorization ?? null, signatureHeader: req.headers.signature ?? null });
+      answer(401, { error: 'no credential' });
+    });
+  });
+  await new Promise((done) => api.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${api.address().port}`;
+  await page.evaluate((server) => {
+    const ok = { 200: { description: 'ok' }, 401: { description: 'no' } };
+    window.instance.update({
+    persist: false,
+    spec: { openapi: '3.0.3', info: { title: 'Signed API', version: '1' }, servers: [{ url: server }], security: [{ Signature: [] }, { Token: [] }], paths: {
+      '/v1/jobs': {
+        get: { operationId: 'listJobs', summary: 'List', parameters: [{ name: 'status', in: 'query', schema: { type: 'string' }, example: 'done' }], responses: ok },
+        post: { operationId: 'createJob', summary: 'Create', requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string', example: 'ឯកសារ' } } } } } }, responses: ok },
+      },
+      '/v1/ocr': { post: { operationId: 'ocr', summary: 'Read a page', requestBody: { content: { 'multipart/form-data': { schema: { type: 'object', properties: { single_line: { type: 'string', example: 'true' }, file: { type: 'string', format: 'binary' } } } } } }, responses: ok } },
+      '/v1/oauth/token': { post: { operationId: 'token', summary: 'Token', security: [], responses: ok } },
+    }, components: { securitySchemes: {
+      Signature: { type: 'apiKey', in: 'header', name: 'Signature', description: 'HTTP Message Signatures.' },
+      Token: { type: 'http', scheme: 'DPoP' },
+    } } },
+    });
+  }, origin);
+  await page.waitForFunction(() => document.querySelector('.intro h1')?.textContent === 'Signed API');
+  const send = async (id) => {
+    if (!(await page.locator(`[data-testid="send-${id}"]`).count())) await page.click(`[data-testid="try-${id}"]`);
+    const before = seen.length;
+    await page.click(`[data-testid="send-${id}"]`);
+    // Wait for the API itself to have answered this request (a token request may come first).
+    for (let i = 0; i < 100 && !(seen.length > before && seen.at(-1).kind !== 'token'); i++) await page.waitForTimeout(50);
+    await page.waitForTimeout(250);
+    return (await page.textContent(`[data-testid="live-${id}"] .status`)).trim();
+  };
+
+  // Way 1: sign each request.
+  await page.click('[data-testid="authorize"]');
+  check('key pair: both schemes are recognised from the spec', (await page.locator('[data-testid="key-Signature"]').count()) === 1 && (await page.locator('[data-testid="key-Token"]').count()) === 1 && (await page.getAttribute('#auth-Signature', 'type')) === 'text');
+  await page.fill('[data-testid="key-Signature"]', pair.publicKey.export({ type: 'spki', format: 'pem' }));
+  await page.click('[data-testid="key-use-Signature"]');
+  await page.waitForSelector('.key-field .form-error');
+  check('key pair: a public key is refused with a reason', (await page.textContent('.key-field .form-error')).includes('public key'));
+  await page.fill('#auth-Signature', 'occ_kagger');
+  await page.fill('[data-testid="key-Signature"]', pem);
+  await page.click('[data-testid="key-use-Signature"]');
+  await page.waitForSelector('[data-testid="key-loaded-Signature"]');
+  check('key pair: a private key is read and named', (await page.textContent('[data-testid="key-loaded-Signature"]')).includes('EC P-256') && (await page.locator('[data-testid="key-Signature"]').count()) === 0);
+  await page.locator('[role="dialog"] button[type="submit"]').last().click();
+  await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+  const stored = await page.evaluate(() => JSON.stringify(Object.entries(sessionStorage)) + JSON.stringify(Object.entries(localStorage)));
+  check('key pair: the private key is not written to storage', !stored.includes('PRIVATE KEY') && !stored.includes(pem.split('\n')[1]));
+
+  check('key pair: a signed GET is accepted, query included', (await send('listjobs')).startsWith('200') && seen.at(-1).ok && seen.at(-1).path === '/v1/jobs?status=done' && seen.at(-1).covered.join() === '@method,@target-uri', JSON.stringify(seen.at(-1)));
+  check('key pair: a signed JSON body is accepted with its digest', (await send('createjob')).startsWith('200') && seen.at(-1).ok && seen.at(-1).covered.join() === '@method,@target-uri,content-type,content-digest', JSON.stringify(seen.at(-1)));
+  check('key pair: sending again signs again, with a new nonce', (await send('createjob')).startsWith('200') && seen.at(-1).ok);
+  await page.click('[data-testid="try-ocr"]');
+  await page.locator('#op-ocr input[type="file"]').setInputFiles({ name: 'page.png', mimeType: 'image/png', buffer: Buffer.from('PNGDATA\u0000\u00ff binary') });
+  check('key pair: a signed multipart upload is accepted, file included', (await send('ocr')).startsWith('200') && seen.at(-1).ok && seen.at(-1).type.startsWith('multipart/form-data; boundary=----kagger') && seen.at(-1).hasFile, JSON.stringify(seen.at(-1)));
+  const sample = await page.textContent('#op-listjobs .code-card pre');
+  check('key pair: code samples show the shape of the headers, not the client id as a key', sample.includes('Signature-Input') && !sample.includes('occ_kagger'), sample.slice(0, 300));
+
+  // Way 2: a token bound to the key, with a proof on every request.
+  await page.click('[data-testid="authorize"]');
+  await page.fill('#auth-Signature', '');
+  await page.fill('#auth-Token', 'occ_kagger');
+  await page.waitForSelector('[data-testid="key-loaded-Token"]');
+  check('key pair: the key follows its client id to the other scheme', true);
+  await page.locator('[role="dialog"] button[type="submit"]').last().click();
+  await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+  const tokensBefore = seen.filter((r) => r.kind === 'token').length;
+  check('key pair: a token is asked for with a signed statement, then sent with a proof', (await send('listjobs')).startsWith('200') && seen.at(-1).kind === 'dpop' && seen.at(-1).ok && seen.filter((r) => r.kind === 'token').length === tokensBefore + 1 && seen.find((r) => r.kind === 'token').ok, JSON.stringify(seen.slice(-2)));
+  check('key pair: the token is kept, and each request gets a new proof covering its body', (await send('createjob')).startsWith('200') && seen.at(-1).ok && seen.filter((r) => r.kind === 'token').length === tokensBefore + 1, JSON.stringify(seen.at(-1)));
+
+  check('key pair: nothing was ever sent without a proof', seen.filter((r) => r.kind === 'none').length === 0, JSON.stringify(seen.filter((r) => r.kind === 'none')));
+  api.close();
+}
 
 // Script URLs in options never become links or images.
 await page.evaluate(() => window.instance.update({

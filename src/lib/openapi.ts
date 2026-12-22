@@ -76,6 +76,24 @@ export interface SecurityScheme {
    * they are read from the server's host name.
    */
   aws?: { region?: string; service?: string };
+  /**
+   * Set for schemes where a system proves itself with a private key instead of a secret:
+   * `signature` signs every request (HTTP Message Signatures, RFC 9421); `dpop` uses a
+   * short-lived token asked for with the key and sent with a proof per request (RFC 9449).
+   * Recognised from `x-kagger-key-pair`, from an `apiKey` in the `Signature` header, or from
+   * `http` with the scheme `DPoP`.
+   */
+  keyPair?: {
+    kind: 'signature' | 'dpop';
+    /** `dpop`: where the token is asked for; a path is taken on the selected server. */
+    tokenUrl?: string;
+    /** `dpop`: scopes to ask for. */
+    scope?: string;
+    /** `signature`: seconds a signature is valid for. */
+    validFor?: number;
+    /** `signature`: more headers to sign, besides the method, the address and the body. */
+    alsoSign?: string[];
+  };
 }
 
 export interface Operation {
@@ -223,6 +241,30 @@ export function parseSpec(text: string): any {
  */
 /** How many references deep a schema is expanded in place; see `dereference`. */
 const MAX_REF_DEPTH = 120;
+
+/** How a scheme uses a key pair, if it does; see `SecurityScheme.keyPair`. */
+function keyPairOf(scheme: any, doc: any): SecurityScheme['keyPair'] {
+  const said = scheme?.['x-kagger-key-pair'];
+  const settings = said && typeof said === 'object' ? said : {};
+  const named = typeof said === 'string' ? said : settings.kind;
+  const type = String(scheme?.type ?? '').toLowerCase();
+  const kind =
+    named === 'signature' || named === 'dpop'
+      ? named
+      : type === 'apikey' && String(scheme?.in).toLowerCase() === 'header' && /^signature(-input)?$/i.test(String(scheme?.name))
+        ? 'signature'
+        : type === 'http' && String(scheme?.scheme).toLowerCase() === 'dpop'
+          ? 'dpop'
+          : null;
+  if (!kind) return undefined;
+  if (kind === 'signature') {
+    return { kind, validFor: typeof settings.validFor === 'number' ? settings.validFor : undefined, alsoSign: Array.isArray(settings.alsoSign) ? settings.alsoSign.map(String) : undefined };
+  }
+  // The token endpoint: as the spec says, or the path of the spec that looks like one.
+  const paths = Object.keys(doc?.paths ?? {});
+  const guessed = paths.find((path) => /\/oauth2?\/token$/i.test(path)) ?? paths.find((path) => /\/token$/i.test(path));
+  return { kind, tokenUrl: typeof settings.tokenUrl === 'string' ? settings.tokenUrl : guessed, scope: typeof settings.scope === 'string' ? settings.scope : undefined };
+}
 
 function dereference(doc: any): any {
   const cache = new Map<string, any>();
@@ -484,6 +526,7 @@ export function buildModel(rawDoc: any, baseUrl: string): ApiModel {
           ? { region: s?.['x-kagger-sigv4']?.region, service: s?.['x-kagger-sigv4']?.service }
           : undefined,
       openIdConnectUrl: s?.type === 'openIdConnect' && typeof s.openIdConnectUrl === 'string' ? absoluteUrl(s.openIdConnectUrl, baseUrl) : undefined,
+      keyPair: keyPairOf(s, doc),
     })),
   };
 }

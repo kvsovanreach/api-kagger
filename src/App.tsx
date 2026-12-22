@@ -1,3 +1,5 @@
+import { keyFor } from './lib/keypair';
+import { keyPairSchemeFor, proveWithKeyPair } from './lib/keypairRequest';
 import { usablePlugins } from './lib/plugins';
 import { scrollToSection } from './lib/scroll';
 import { useChangeLog } from './hooks/useChangeLog';
@@ -560,7 +562,7 @@ export default function App({ options }: { options: KaggerOptions }) {
       auth: await freshAuth(),
       send: async (request) => {
         const op = model.operations.find((o) => request.url.startsWith(env.url) && o.method === request.method.toLowerCase()) ?? model.operations[0];
-        const prepared = await prepare(request, op);
+        const prepared = await prepare(request, op, env.url);
         return env.id === MOCK_ENV ? mockSend(prepared) : sendRequest(prepared);
       },
       onStep,
@@ -695,7 +697,7 @@ export default function App({ options }: { options: KaggerOptions }) {
 
   /** Last-moment changes to a request: AWS signing for schemes that use it, then the integrator's hook. */
   const prepare = useCallback(
-    async (request: BuiltRequest, op: Operation): Promise<BuiltRequest> => {
+    async (request: BuiltRequest, op: Operation, serverUrl = ''): Promise<BuiltRequest> => {
       let next = request;
       const awsScheme = model?.securitySchemes.find((s) => s.aws && op.security.some((keys) => keys.includes(s.key)) && authRef.current[s.key]?.trim());
       if (awsScheme) {
@@ -720,8 +722,16 @@ export default function App({ options }: { options: KaggerOptions }) {
         const changed = await plugin.request({ method: next.method, url: next.url, headers: { ...next.headers }, body: next.body });
         if (changed) next = { ...next, method: changed.method, url: changed.url, headers: changed.headers, body: next.formFields || next.file ? next.body : changed.body };
       }
+      // A key-pair scheme signs last: its signature covers the address and the body as they go out.
+      const proving = model && !next.url.startsWith(MOCK_URL) ? keyPairSchemeFor(op.security, model.securitySchemes, authRef.current) : null;
+      if (proving) {
+        const key = keyFor(proving.clientId);
+        if (!key) throw new Error(t('The private key for "{id}" is no longer in this tab: it is kept in memory only and was dropped when the page reloaded. Add it again under Authorize.', { id: proving.clientId }));
+        next = await proveWithKeyPair(next, proving.scheme, proving.clientId, key, serverUrl);
+      }
       return next;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [model],
   );
 

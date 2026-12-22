@@ -36,6 +36,11 @@ export interface BuiltRequest {
   cookies?: [string, string][];
   /** Credentials for HTTP Digest. The server's challenge is answered when the request is sent. */
   digest?: { username: string; password: string };
+  /**
+   * The body as the exact bytes to send, when they had to be fixed beforehand: a signed request's
+   * signature covers a digest of them. Takes precedence over `body`, `formFields` and `file`.
+   */
+  rawBody?: Uint8Array;
 }
 
 export interface LiveResponse {
@@ -209,7 +214,19 @@ export function buildRequest(
     const scheme = schemes.find((s) => s.key === key);
     const value = auth[key]?.trim() ?? '';
     if (!scheme) continue;
-    if (scheme.aws) {
+    if (scheme.keyPair) {
+      // Signed with the client's private key just before sending (see lib/keypairRequest); a code
+      // sample can only show the shape. Nothing is added here for a real request.
+      if (placeholders) {
+        if (scheme.keyPair.kind === 'signature') {
+          headers['Signature-Input'] = 'sig1=("@method" "@target-uri");created=<now>;expires=<now + 120>;nonce="<unique>";keyid="<client-id>";alg="<algorithm>"';
+          headers.Signature = 'sig1=:<base64 signature>:';
+        } else {
+          headers.Authorization = 'DPoP <token>';
+          headers.DPoP = '<proof signed with the same key>';
+        }
+      }
+    } else if (scheme.aws) {
       // Signed just before sending (see lib/sigv4); a code sample can only show the shape.
       if (placeholders) headers.Authorization = 'AWS4-HMAC-SHA256 Credential=<access-key>/<date>/<region>/<service>/aws4_request, SignedHeaders=host;x-amz-date, Signature=<signature>';
     } else if (scheme.type === 'apiKey' && scheme.name) {
@@ -318,11 +335,51 @@ export interface SendHooks {
   onStream?: (partial: LiveResponse) => void;
 }
 
+/**
+ * The body as the bytes that will be sent, with the content type that goes with them. A request
+ * that is signed needs this before it is sent: the signature covers a digest of the body, so the
+ * body cannot be left to the browser to assemble (a multipart boundary, for one, would be its choice).
+ */
+export async function bodyBytes(req: BuiltRequest): Promise<{ body?: Uint8Array; contentType?: string }> {
+  const encoder = new TextEncoder();
+  if (req.rawBody) return { body: req.rawBody };
+  if (req.formFields) {
+    if (req.form === 'urlencoded') {
+      return { body: encoder.encode(new URLSearchParams(req.formFields.map(([k, v]) => [k, typeof v === 'string' ? v : ''])).toString()), contentType: 'application/x-www-form-urlencoded' };
+    }
+    const boundary = `----kagger${Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+    const quoted = (text: string) => text.replace(/"/g, '%22').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    const parts: Uint8Array[] = [];
+    for (const [name, value] of req.formFields) {
+      if (typeof value === 'string') {
+        parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${quoted(name)}"\r\n\r\n${value}\r\n`));
+      } else if (value instanceof File) {
+        parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${quoted(name)}"; filename="${quoted(value.name)}"\r\nContent-Type: ${value.type || 'application/octet-stream'}\r\n\r\n`));
+        parts.push(new Uint8Array(await value.arrayBuffer()), encoder.encode('\r\n'));
+      }
+    }
+    parts.push(encoder.encode(`--${boundary}--\r\n`));
+    const body = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      body.set(part, at);
+      at += part.length;
+    }
+    return { body, contentType: `multipart/form-data; boundary=${boundary}` };
+  }
+  if (req.file instanceof File) return { body: new Uint8Array(await req.file.arrayBuffer()) };
+  if (req.body !== undefined && req.body !== '') return { body: encoder.encode(req.body) };
+  return {};
+}
+
 export async function sendRequest(req: BuiltRequest, hooks: SendHooks = {}): Promise<LiveResponse> {
   const headers = { ...req.headers };
   let body: BodyInit | undefined = req.body;
 
-  if (req.formFields) {
+  if (req.rawBody) {
+    // Signed bytes go out exactly as they were digested.
+    body = req.rawBody as BodyInit;
+  } else if (req.formFields) {
     if (req.form === 'urlencoded') {
       body = new URLSearchParams(req.formFields.map(([k, v]) => [k, typeof v === 'string' ? v : '']));
     } else {

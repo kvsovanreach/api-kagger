@@ -257,7 +257,7 @@ interface Props {
   /** The credentials to use right now; renews an expired OAuth token first. */
   freshAuth: () => Promise<AuthValues>;
   /** Signs or adjusts a request just before it is sent (AWS Signature V4, the `onRequest` hook). */
-  prepare: (request: BuiltRequest, op: Operation) => Promise<BuiltRequest>;
+  prepare: (request: BuiltRequest, op: Operation, serverUrl?: string) => Promise<BuiltRequest>;
   /** Set when the mock environment is selected: answers a request without the network. */
   mockSend: ((request: BuiltRequest) => Promise<LiveResponse>) | null;
   /** Which set of saved variables applies: one per spec and environment. */
@@ -420,7 +420,7 @@ export const OperationView = memo(function OperationView({ op, serverUrl, scheme
     let request: BuiltRequest;
     try {
       const current = applyVariables(values, await freshAuth(), vars);
-      request = await prepare(buildRequest(op, serverUrl, current.values, schemes, current.auth, false), op);
+      request = await prepare(buildRequest(op, serverUrl, current.values, schemes, current.auth, false), op, serverUrl);
     } catch (err) {
       setLive({ kind: 'error', message: (err as Error).message });
       return;

@@ -1,3 +1,4 @@
+import { forgetKey, forgetTokens, importSigningKey, keyFor, rememberKey, type SigningKey } from '../lib/keypair';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { onTabListKeyDown, useModalFocus } from '../lib/a11y';
 import { translate, useT } from '../lib/i18n';
@@ -51,6 +52,11 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 }
 
 function describeScheme(s: SecurityScheme): { label: string; hint: string; placeholder: string } {
+  if (s.keyPair) {
+    return s.keyPair.kind === 'signature'
+      ? { label: 'Signed requests (key pair)', hint: 'Every request is signed with your private key (HTTP Message Signatures, RFC 9421). No token is sent.', placeholder: 'Client id (the key id)' }
+      : { label: 'Key-bound token (DPoP)', hint: 'A short-lived token is asked for with your private key and sent with a proof made for each request.', placeholder: 'Client id' };
+  }
   if (s.aws) {
     return { label: 'AWS Signature V4', hint: 'Each request is signed with these keys just before it is sent.', placeholder: 'accessKeyId:secretAccessKey[:sessionToken]' };
   }
@@ -292,6 +298,104 @@ function OAuthSignIn({
   );
 }
 
+/**
+ * Where the private key of a key-pair scheme is given. The key is read into a form the page
+ * cannot read back and is kept in memory only: it is never stored, so it has to be added again
+ * after the page is reloaded.
+ */
+function PrivateKeyField({ scheme, clientId }: { scheme: SecurityScheme; clientId: string }) {
+  const id = clientId.trim();
+  const [key, setKey] = useState<SigningKey | null>(() => keyFor(id) ?? null);
+  const [text, setText] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // The key belongs to the client id: follow the id as it is typed.
+  useEffect(() => {
+    if (key && id) rememberKey(id, key);
+  }, [id, key]);
+  useEffect(() => {
+    if (!key && id && keyFor(id)) setKey(keyFor(id)!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const use = async (source: string) => {
+    setProblem(null);
+    try {
+      const imported = await importSigningKey(source);
+      setKey(imported);
+      setText('');
+      forgetTokens();
+    } catch (err) {
+      setProblem((err as Error).message);
+    }
+  };
+  const remove = () => {
+    if (id) forgetKey(id);
+    forgetTokens();
+    setKey(null);
+  };
+  const field = `auth-${scheme.key}-key`;
+
+  return (
+    <div className="key-field">
+      <label htmlFor={field}>{translate('Private key')}</label>
+      {key ? (
+        <p className="key-loaded" role="status" data-testid={`key-loaded-${scheme.key}`}>
+          <span>
+            {translate('A {kind} key is loaded for this tab.', { kind: KEY_NAMES[key.algorithm] })} {!id && translate('Enter the client id it belongs to.')}
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={remove}>
+            {translate('Remove')}
+          </button>
+        </p>
+      ) : (
+        <>
+          <textarea
+            id={field}
+            rows={4}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={'-----BEGIN PRIVATE KEY-----\n…'}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => text.trim() && void use(text)}
+            data-testid={`key-${scheme.key}`}
+          />
+          <div className="key-actions">
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => fileRef.current?.click()}>
+              {translate('Choose a key file')}
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" disabled={!text.trim()} onClick={() => void use(text)} data-testid={`key-use-${scheme.key}`}>
+              {translate('Use this key')}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              hidden
+              accept=".pem,.key,.json,.jwk,.pk8,text/plain,application/json"
+              aria-label={translate('Private key file')}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) await use(await file.text());
+              }}
+            />
+          </div>
+        </>
+      )}
+      {problem && (
+        <p className="form-error" role="alert">
+          {problem}
+        </p>
+      )}
+      <p className="auth-hint">{translate('The key stays in this browser tab, in memory only. It is never stored or sent: it is used to sign, and has to be added again after a reload.')}</p>
+    </div>
+  );
+}
+
+const KEY_NAMES = { 'ecdsa-p256-sha256': 'EC P-256', 'ecdsa-p384-sha384': 'EC P-384', ed25519: 'Ed25519', 'rsa-pss-sha512': 'RSA' } as const;
+
 export function AuthDialog({
   schemes,
   auth,
@@ -337,7 +441,7 @@ export function AuthDialog({
               </label>
               <input
                 id={`auth-${s.key}`}
-                type="password"
+                type={s.keyPair ? 'text' : 'password'}
                 autoFocus={i === 0}
                 autoComplete="off"
                 spellCheck={false}
@@ -348,6 +452,7 @@ export function AuthDialog({
               <p className="auth-hint">
                 {d.hint} {s.description}
               </p>
+              {s.keyPair && <PrivateKeyField scheme={s} clientId={draft[s.key] ?? ''} />}
               {(s.flows.length > 0 || s.openIdConnectUrl) && (
                 <OAuthSignIn
                   scheme={s}

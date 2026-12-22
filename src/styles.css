@@ -3163,6 +3163,40 @@ html.kagger-page body {
   display: none;
 }
 
+/* The private key of a key-pair scheme, in the Authorize dialog. */
+.key-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.key-field > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.key-field textarea {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 12px;
+  resize: vertical;
+}
+.key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.key-loaded {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: 13px;
+}
+
 /* Elements handed to the host page's plugins. Empty ones take no room. */
 .plugin-slot:empty {
   display: none;
