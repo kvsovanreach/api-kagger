@@ -76,7 +76,10 @@ export function CommandPalette({ index, onSelect, onClose }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <kbd>Esc</kbd>
+          <button type="button" className="palette-close" onClick={onClose}>
+            <kbd>Esc</kbd>
+            <span>{t('Cancel')}</span>
+          </button>
         </div>
         <div className="palette-list" id="kagger-search-results" ref={listRef} role="listbox" aria-label="Results">
           {results.map(({ item, context }, i) => (

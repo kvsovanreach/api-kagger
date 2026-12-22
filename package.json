@@ -1,6 +1,6 @@
 {
   "name": "api-kagger",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A well-designed OpenAPI reference and API console. A drop-in alternative to Swagger UI.",
   "license": "MIT",
   "repository": {
@@ -71,6 +71,7 @@
     "test:vscode": "node scripts/test-vscode.mjs",
     "test": "vitest run",
     "a11y": "node scripts/a11y.mjs",
+    "test:mobile": "node scripts/mobile-audit.mjs",
     "build:core": "vite build --config vite.core.config.ts",
     "version:set": "node scripts/set-version.mjs",
     "prepublishOnly": "npm run build"

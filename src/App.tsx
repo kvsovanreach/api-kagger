@@ -17,7 +17,7 @@ import { Select } from './components/Controls';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthDialog, EnvironmentsDialog, LintDialog, OpenSpecDialog, RequestsDialog, VariablesDialog, type SpecSource } from './components/Dialogs';
 import { asRestore, exportCollection, importFromText, loadCollection, newRequest, saveCollection, type SavedRequest } from './lib/collection';
-import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, SearchIcon, SunIcon } from './components/Icons';
+import { ClockIcon, FileIcon, LockIcon, Logo, MenuIcon, MoonIcon, MoreIcon, SearchIcon, SunIcon } from './components/Icons';
 import { Markdown } from './components/Markdown';
 import { LazyOperation } from './components/LazyOperation';
 import { SchemaSection } from './components/SchemaSection';
@@ -184,6 +184,23 @@ export default function App({ options }: { options: KaggerOptions }) {
         : options.accentColor
       : (options.accentColor?.[theme] ?? (theme === 'dark' && options.accentColor?.light ? `color-mix(in oklab, ${options.accentColor.light} 45%, white)` : undefined));
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  // The "More" menu that holds the secondary controls on narrow screens.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointer = (e: MouseEvent) => {
+      const target = e.target as Element;
+      if (!moreRef.current?.contains(target) && !target.closest('.more-toggle, .select-menu')) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMoreOpen(false);
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen]);
   const { embedded, embeddedRef, rootRef, scrollTop } = useEmbedded(options.embedded);
   // Signing in to the docs themselves (the `login` option).
   const login = options.login;
@@ -921,101 +938,125 @@ export default function App({ options }: { options: KaggerOptions }) {
         </button>
 
         <div className="topbar-actions">
-          {model && env && (
-            <div className="server-picker" title="Base URL and credentials used for requests and code samples">
-              <span id="kagger-env-label">{tryIt ? t('Environment') : t('Server')}</span>
-              {tryIt || environments.length > 1 ? (
-                <Select
-                  variant="bare"
-                  label={tryIt ? 'Environment' : 'Server'}
-                  testId="environment"
-                  value={env.id}
-                  options={[
-                    ...environments.map((e) => ({ value: e.id, label: e.name, hint: e.name === e.url ? undefined : e.url })),
-                    ...(tryIt
-                      ? [
-                          { value: MANAGE, label: t('Manage environments…'), separated: true },
-                          { value: VARIABLES, label: t('Variables…') },
-                        ]
-                      : []),
-                  ]}
-                  onChange={(id) => (id === MANAGE ? setDialog('envs') : id === VARIABLES ? setDialog('vars') : selectEnv(id))}
-                />
-              ) : (
-                <code>{env.url}</code>
-              )}
-            </div>
-          )}
           {tryIt && model && model.securitySchemes.length > 0 && (
             <button type="button" className={`btn ${authCount ? 'btn-soft' : 'btn-outline'}`} onClick={openAuth} data-testid="authorize">
               <LockIcon />
               <span className="btn-label">{authCount ? t('Authorized') : t('Authorize')}</span>
             </button>
           )}
-          {tryIt && storageKey && (
+          {/* On a wide screen these sit in the bar. On a narrow one they move into a menu under "More". */}
+          <button
+            type="button"
+            className="icon-btn more-toggle"
+            onClick={() => setMoreOpen((open) => !open)}
+            aria-label={t('More')}
+            aria-expanded={moreOpen}
+            aria-controls="kagger-more"
+            data-testid="more"
+          >
+            <MoreIcon />
+          </button>
+          <div
+            className={`topbar-more ${moreOpen ? 'is-open' : ''}`}
+            id="kagger-more"
+            ref={moreRef}
+            onClick={(e) => {
+              // Choosing something closes the menu; opening one of its own lists does not.
+              if ((e.target as Element).closest('button:not(.select), a, [role="option"]')) setMoreOpen(false);
+            }}
+          >
+            {model && env && (
+              <div className="server-picker" title="Base URL and credentials used for requests and code samples">
+                <span id="kagger-env-label">{tryIt ? t('Environment') : t('Server')}</span>
+                {tryIt || environments.length > 1 ? (
+                  <Select
+                    variant="bare"
+                    label={tryIt ? 'Environment' : 'Server'}
+                    testId="environment"
+                    value={env.id}
+                    options={[
+                      ...environments.map((e) => ({ value: e.id, label: e.name, hint: e.name === e.url ? undefined : e.url })),
+                      ...(tryIt
+                        ? [
+                            { value: MANAGE, label: t('Manage environments…'), separated: true },
+                            { value: VARIABLES, label: t('Variables…') },
+                          ]
+                        : []),
+                    ]}
+                    onChange={(id) => (id === MANAGE ? setDialog('envs') : id === VARIABLES ? setDialog('vars') : selectEnv(id))}
+                  />
+                ) : (
+                  <code>{env.url}</code>
+                )}
+              </div>
+            )}
+            {tryIt && storageKey && (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setDialog('history')}
+                aria-label={`Saved requests and history (${collection.length} saved, ${sent.length} sent)`}
+                title="Saved requests and history"
+                data-testid="history"
+              >
+                <ClockIcon />
+              <span className="more-label">{t('Requests')}</span>
+              </button>
+            )}
+            {options.allowOpenSpec && (
+              <button type="button" className="btn btn-outline" onClick={() => setDialog('open')}>
+                <FileIcon />
+                <span className="btn-label">{t('Open spec')}</span>
+              </button>
+            )}
+            {(options.links ?? []).map((link) => {
+              const href = safeLink(link.href);
+              return href ? (
+                <a key={link.href} className="topbar-link" href={href} target="_blank" rel="noopener noreferrer">
+                  {link.label}
+                </a>
+              ) : null;
+            })}
+            {login &&
+              (session ? (
+                <span className="session" data-testid="session">
+                  <span className="session-name">{session.name || t('Signed in')}</span>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={signOut} data-testid="sign-out">
+                    {t('Sign out')}
+                  </button>
+                </span>
+              ) : (
+                !gated && (
+                  <button type="button" className="btn btn-outline" onClick={startSignIn} disabled={signInState.busy} data-testid="sign-in">
+                    {signInState.busy ? t('Waiting…') : t('Sign in')}
+                  </button>
+                )
+              ))}
+            {options.languageSwitcher && (
+              <Select
+                variant="bare"
+                className="language-switch"
+                label="Language"
+                testId="language"
+                value={activeLocale}
+                options={LOCALES.map((l) => ({ value: l.id, label: l.label }))}
+                onChange={(next) => {
+                  saveLocale(next);
+                  setChosenLocale(next);
+                  hostRef.current?.emit('locale', { locale: next });
+                }}
+              />
+            )}
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setDialog('history')}
-              aria-label={`Saved requests and history (${collection.length} saved, ${sent.length} sent)`}
-              title="Saved requests and history"
-              data-testid="history"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             >
-              <ClockIcon />
+              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              <span className="more-label">{theme === 'dark' ? t('Light theme') : t('Dark theme')}</span>
             </button>
-          )}
-          {options.allowOpenSpec && (
-            <button type="button" className="btn btn-outline" onClick={() => setDialog('open')}>
-              <FileIcon />
-              <span className="btn-label">{t('Open spec')}</span>
-            </button>
-          )}
-          {(options.links ?? []).map((link) => {
-            const href = safeLink(link.href);
-            return href ? (
-              <a key={link.href} className="topbar-link" href={href} target="_blank" rel="noopener noreferrer">
-                {link.label}
-              </a>
-            ) : null;
-          })}
-          {login &&
-            (session ? (
-              <span className="session" data-testid="session">
-                <span className="session-name">{session.name || t('Signed in')}</span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={signOut} data-testid="sign-out">
-                  {t('Sign out')}
-                </button>
-              </span>
-            ) : (
-              !gated && (
-                <button type="button" className="btn btn-outline" onClick={startSignIn} disabled={signInState.busy} data-testid="sign-in">
-                  {signInState.busy ? t('Waiting…') : t('Sign in')}
-                </button>
-              )
-            ))}
-          {options.languageSwitcher && (
-            <Select
-              variant="bare"
-              className="language-switch"
-              label="Language"
-              testId="language"
-              value={activeLocale}
-              options={LOCALES.map((l) => ({ value: l.id, label: l.label }))}
-              onChange={(next) => {
-                saveLocale(next);
-                setChosenLocale(next);
-                hostRef.current?.emit('locale', { locale: next });
-              }}
-            />
-          )}
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          >
-            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-          </button>
+          </div>
         </div>
       </header>
 

@@ -145,7 +145,9 @@ Boot, Go, Laravel and ASP.NET Core.
 
 **Everything else**
 
-- Light and dark themes, including the code panels, and a phone layout.
+- Light and dark themes, including the code panels.
+- Works on phones and tablets: the sidebar becomes a drawer, the top bar's secondary controls move
+  into a menu, dialogs become sheets, and controls are sized for a finger.
 - Print or save as PDF: a clean one-column document with every endpoint and schema, no console.
 - [Your branding](#branding): title, accent colour, and your logo in place of or beside Kagger's.
 - Lazy rendering: a 600-endpoint spec is usable in a fraction of a second, and a 6,000-endpoint
@@ -1124,7 +1126,7 @@ are about. It reads the same `.kagger-lint.yaml` as the command line.
 ```sh
 npm run build && npm run build:vscode
 cd editors/vscode && npx @vscode/vsce package   # writes kagger-vscode-<version>.vsix
-code --install-extension kagger-vscode-0.2.1.vsix
+code --install-extension kagger-vscode-0.2.2.vsix
 ```
 
 Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The
@@ -1238,6 +1240,7 @@ npm run build          # dist/app (standalone), dist/lib (embeddable), dist/type
 | `npm test`              | Unit tests. Also runs the generated code samples in every language installed on the machine; `KAGGER_DOCKER=1 npm test` runs the PHP and C# ones in containers. |
 | `npm run smoke`         | The app end to end in Chrome, against the dev server.                                      |
 | `npm run smoke:embed`   | The embeddable bundle in Chrome.                                                           |
+| `npm run test:mobile`   | Phone and tablet widths, against the dev server: nothing wider than the screen, tap targets, text size, and that no control is lost. |
 | `npm run a11y`          | An axe-core audit in both themes and on a phone viewport, plus keyboard checks.            |
 | `npm run test:adapters` | The Node adapters against real servers.                                                    |
 | `npm run test:cli`      | The command line, including opening its output from disk.                                  |

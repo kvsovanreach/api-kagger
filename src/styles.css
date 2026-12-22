@@ -689,6 +689,35 @@ html.kagger-page body {
 .nav-toggle {
   display: none;
 }
+/* The secondary controls. On a wide screen the wrapper does not exist as a box, so they sit in
+   the bar; the server picker goes before Authorize, where it has always been. */
+.topbar-more {
+  display: contents;
+}
+.topbar-more .server-picker {
+  order: -1;
+}
+.more-toggle,
+.more-label {
+  display: none;
+}
+.palette-close {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+/* On a wide screen the button shows the key; its word is there for screen readers only. */
+.palette-close span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* ───────── Sidebar ───────── */
 .sidebar {
@@ -778,7 +807,7 @@ html.kagger-page body {
   font-size: 12.5px;
 }
 .nav-link .method {
-  font-size: 10px;
+  font-size: 11px;
 }
 .nav-intro {
   font-weight: 550;
@@ -1610,7 +1639,7 @@ html.kagger-page body {
   border-radius: 50%;
   background: color-mix(in srgb, var(--v) 22%, transparent);
   color: var(--v);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
 }
 .validation ul {
@@ -2918,12 +2947,6 @@ html.kagger-page body {
 }
 
 /* ───────── Responsive ───────── */
-@media (max-width: 1240px) {
-  .server-picker {
-    display: none;
-  }
-}
-
 @media (max-width: 1120px) {
   .op {
     grid-template-columns: minmax(0, 1fr);
@@ -3240,12 +3263,6 @@ html.kagger-page body {
   text-overflow: ellipsis;
   font-weight: 600;
 }
-@media (max-width: 900px) {
-  .session-name {
-    display: none;
-  }
-}
-
 /* Compact density: the same layout with less air, for long references. */
 .kagger.density-compact {
   font-size: 14px;
@@ -3278,9 +3295,384 @@ html.kagger-page body {
   font-size: 19px;
 }
 
+/* ───────── Touch ─────────
+   Wherever the pointer is a finger, on a phone or a tablet of any width, the small controls grow
+   to a size that can be hit: 24px is the least WCAG allows, and these go beyond it. */
+@media (pointer: coarse) {
+  .badge-button,
+  .expander,
+  .variant-tab,
+  .tabs [role='tab'],
+  .kagger .link,
+  .palette-close {
+    min-height: 32px;
+  }
+  .kagger .link,
+  .palette-close {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 4px;
+  }
+  .intro-eyebrow .badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+  .copy-link,
+  .code-copy {
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
+
+/* ───────── Narrow screens ─────────
+   Three steps. Below 1240px the secondary controls of the top bar move into a "More" menu, so
+   nothing is simply hidden. Below 860px (set further up) the sidebar becomes a drawer. Below
+   640px, a phone: dialogs become sheets, controls grow to a size a thumb can hit, and form text
+   is 16px so that iOS does not zoom the page when a field is focused. */
 @media (max-width: 1240px) {
-  .topbar-link {
+  .more-toggle {
+    display: inline-grid;
+    flex: none;
+  }
+  .topbar-more {
     display: none;
+  }
+  .topbar-more.is-open {
+    position: absolute;
+    top: calc(var(--topbar-h) + 6px);
+    right: 8px;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: min(330px, calc(100% - 16px));
+    max-height: calc(var(--kagger-h, 100dvh) - var(--topbar-h) - 20px);
+    padding: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg);
+    box-shadow: var(--shadow-lg);
+  }
+  /* Inside the menu every control is a full-width row with its label written out. */
+  .topbar-more .btn,
+  .topbar-more .icon-btn,
+  .topbar-more .topbar-link,
+  .topbar-actions .topbar-more .btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 0 12px;
+    border-color: transparent;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .topbar-more .btn:hover,
+  .topbar-more .icon-btn:hover,
+  .topbar-more .topbar-link:hover {
+    background: var(--bg-inset);
+    text-decoration: none;
+  }
+  .topbar-more .more-label,
+  .topbar-actions .topbar-more .btn-label {
+    display: inline;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .topbar-more .server-picker {
+    order: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    height: auto;
+    min-height: 44px;
+    margin-bottom: 4px;
+    padding: 8px 12px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    font-size: 14px;
+  }
+  .topbar-more .server-picker > span {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .topbar-more .server-picker .select,
+  .topbar-more .language-switch {
+    width: 100%;
+    min-height: 40px;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+  .topbar-more .server-picker .select {
+    padding: 0;
+  }
+  .topbar-more .server-picker code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .topbar-more .session {
+    justify-content: space-between;
+    min-height: 44px;
+    padding-left: 12px;
+  }
+  .topbar-more .session .btn {
+    width: auto;
+  }
+}
+
+@media (max-width: 860px) {
+  .kagger {
+    --topbar-h: 56px;
+    min-height: 100dvh;
+  }
+  .topbar {
+    gap: 4px;
+    /* Clear of a notch or a rounded corner when the page reaches the edge of the screen. */
+    padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  }
+  /* The bar's controls keep their size; the brand is what gives way. */
+  .icon-btn,
+  .search-trigger,
+  .topbar-actions > .btn {
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
+  .brand {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: auto;
+    overflow: hidden;
+  }
+  .brand-logo {
+    max-width: 96px;
+  }
+  .topbar-actions {
+    margin-left: 0;
+    gap: 4px;
+  }
+  .api-switch {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .sidebar {
+    width: min(86%, 340px);
+    padding-bottom: calc(40px + env(safe-area-inset-bottom));
+  }
+  .nav-link {
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 15px;
+  }
+  .nav-group-title {
+    min-height: 36px;
+    display: flex;
+    align-items: flex-end;
+  }
+  .nav-link .method,
+  .validation-mark {
+    font-size: 11px;
+  }
+  .sidebar-filter input {
+    height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Typing: 16px or more, or iOS zooms the whole page in when a field takes the focus. */
+  .kagger input,
+  .kagger select,
+  .kagger textarea,
+  .json-editor-highlight,
+  .kagger .json-editor-input {
+    font-size: 16px;
+  }
+  .main {
+    padding: 0 max(16px, env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .intro {
+    padding-top: 32px;
+  }
+  .intro h1 {
+    font-size: 28px;
+    overflow-wrap: anywhere;
+  }
+  .op-title,
+  .op-path,
+  .console-url,
+  .field-name,
+  .md {
+    overflow-wrap: anywhere;
+  }
+  .op {
+    padding: 28px 0 32px;
+  }
+
+  /* Buttons a thumb can hit. */
+  .btn {
+    height: 40px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  .btn-sm {
+    height: 36px;
+    font-size: 14px;
+  }
+  .intro-eyebrow .badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .badge-button,
+  .expander,
+  .tabs [role='tab'],
+  .variant-tab,
+  .kagger .link {
+    min-height: 36px;
+  }
+  .kagger .link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .copy-link,
+  .code-copy {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  /* The console: a label above its field instead of beside it, and actions that fill the row. */
+  .input-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .console-bar {
+    flex-wrap: wrap;
+  }
+  .console-url {
+    flex-basis: 100%;
+    order: 3;
+    white-space: normal;
+  }
+  /* The method on the left, Try it / Close on the right, the address on a line of its own. */
+  .console-bar > .btn {
+    margin-left: auto;
+  }
+  .topbar-more .select {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .console-actions,
+  .dialog-actions,
+  .confirm-foot,
+  .feedback-actions,
+  .key-actions {
+    flex-wrap: wrap;
+  }
+  .console-actions .btn-primary,
+  .dialog-actions .btn-primary {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .endpoint-footer,
+  .feedback {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Dialogs become sheets that rise from the bottom and may fill the screen. */
+  .overlay {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .dialog,
+  .confirm {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100% - 20px);
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+    animation: sheet-up 0.18s ease-out;
+  }
+  .dialog-head {
+    padding-top: 14px;
+  }
+  .dialog-body {
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+  /* What the dialog is for stays within reach however long its content is. */
+  .dialog-actions {
+    position: sticky;
+    bottom: calc(-16px - env(safe-area-inset-bottom));
+    margin: 0 -16px calc(-16px - env(safe-area-inset-bottom));
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .confirm-foot {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  /* Search takes the whole screen, with a way out that does not need an Esc key. */
+  .overlay-top {
+    place-items: stretch;
+    padding: 0;
+  }
+  .palette {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .palette-input {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .palette-close kbd {
+    display: none;
+  }
+  .palette-close span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .palette-close {
+    min-height: 40px;
+    padding: 0 6px;
+  }
+  .palette-item {
+    min-height: 52px;
+  }
+  .palette-tag {
+    display: none;
+  }
+  .select-menu [role='option'] {
+    min-height: 44px;
+  }
+  .nav-version {
+    font-size: 12.5px;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
   }
 }
 

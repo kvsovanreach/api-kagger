@@ -1,0 +1,120 @@
+// Looks for layout problems at phone widths: anything wider than the screen, tap targets that are
+// too small, and text too small to read. Usage: node scripts/mobile-audit.mjs [base URL] [--shots dir]
+// Expects `npm run dev` to be running.
+import { mkdirSync } from 'node:fs';
+import { launch } from './browser.mjs';
+
+const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173/';
+const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
+if (shots) mkdirSync(shots, { recursive: true });
+// Three phones, then a tablet upright and on its side: the top bar's menu has to work on all of them.
+const WIDTHS = [320, 375, 414, 768, 1024];
+let failed = 0;
+const browser = await launch();
+
+/** What is wrong with the page as it stands, measured in the page. */
+const measure = () => {
+  const width = document.documentElement.clientWidth;
+  const visible = (el) => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;
+  };
+  const name = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`;
+  // Inside something that scrolls sideways on purpose (a code block, a table), being wide is fine.
+  const scrollsSideways = (el) => {
+    for (let at = el.parentElement; at && at !== document.body; at = at.parentElement) {
+      const overflow = getComputedStyle(at).overflowX;
+      if ((overflow === 'auto' || overflow === 'scroll' || overflow === 'hidden') && at.getBoundingClientRect().right <= width + 1) return true;
+    }
+    return false;
+  };
+  const wide = [];
+  const small = [];
+  const tiny = [];
+  for (const el of document.querySelectorAll('.kagger *')) {
+    if (!visible(el)) continue;
+    const rect = el.getBoundingClientRect();
+    if ((rect.right > width + 1 || rect.left < -1) && !scrollsSideways(el) && getComputedStyle(el).position !== 'fixed') wide.push(`${name(el)} (${Math.round(rect.left)}…${Math.round(rect.right)})`);
+    if (el.matches('button, a[href], input:not([type="hidden"]), select, textarea, [role="tab"], [role="option"]') && rect.top >= 0 && rect.bottom <= innerHeight) {
+      // WCAG 2.2 target size (minimum): 24 by 24 CSS pixels, unless it is a link inside a sentence.
+      const inline = el.matches('a') && getComputedStyle(el).display === 'inline';
+      if (!inline && (rect.width < 24 || rect.height < 24)) small.push(`${name(el)} ${Math.round(rect.width)}×${Math.round(rect.height)}`);
+    }
+    if (el.children.length === 0 && el.textContent.trim() && parseFloat(getComputedStyle(el).fontSize) < 11) tiny.push(`${name(el)} ${getComputedStyle(el).fontSize}`);
+  }
+  return {
+    pageWider: document.documentElement.scrollWidth > width + 1 ? `page is ${document.documentElement.scrollWidth}px wide on a ${width}px screen` : null,
+    wide: [...new Set(wide)].slice(0, 8),
+    small: [...new Set(small)].slice(0, 8),
+    tiny: [...new Set(tiny)].slice(0, 6),
+  };
+};
+
+const report = async (page, width, state) => {
+  const found = await page.evaluate(measure);
+  const problems = [found.pageWider, ...found.wide.map((w) => `wider than the screen: ${w}`), ...found.small.map((s) => `small tap target: ${s}`), ...found.tiny.map((t) => `tiny text: ${t}`)].filter(Boolean);
+  if (problems.length) failed++;
+  console.log(`${problems.length ? 'FAIL' : 'PASS'}  ${width}px  ${state}${problems.length ? `\n        ${problems.join('\n        ')}` : ''}`);
+  if (shots) await page.screenshot({ path: `${shots}/${width}-${state.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png` });
+};
+
+for (const width of WIDTHS) {
+  const page = await browser.newPage({ viewport: { width, height: 740 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await page.goto(base);
+  await page.waitForSelector('.intro h1');
+  await report(page, width, 'introduction');
+
+  // Nothing may simply disappear on a small screen: what leaves the bar must be in the menu.
+  await page.click('[data-testid="more"]');
+  await page.waitForTimeout(250);
+  const inMenu = await page.evaluate(() => ({ environment: Boolean(document.querySelector('#kagger-more.is-open [data-testid="environment"]')?.offsetParent), history: Boolean(document.querySelector('#kagger-more.is-open [data-testid="history"]')?.offsetParent), theme: Boolean(document.querySelector('#kagger-more.is-open [aria-label^="Switch to"]')?.offsetParent) }));
+  if (!inMenu.environment || !inMenu.history || !inMenu.theme) {
+    failed++;
+    console.log(`FAIL  ${width}px  more menu\n        missing from the menu: ${Object.entries(inMenu).filter(([, there]) => !there).map(([name]) => name).join(', ')}`);
+  } else await report(page, width, 'more menu');
+  await page.keyboard.press('Escape');
+
+  if (width <= 860) {
+    await page.click('[aria-controls="kagger-nav"]');
+    await page.waitForTimeout(300);
+    await report(page, width, 'navigation open');
+  }
+  await page.click(width <= 860 ? '.sidebar [data-nav="op-createreservation"]' : '.sidebar [data-nav="op-createreservation"]');
+  await page.waitForTimeout(900);
+  await report(page, width, 'an endpoint');
+
+  await page.click('[data-testid="try-createreservation"]');
+  await page.waitForSelector('[data-testid="send-createreservation"]');
+  await page.locator('[data-testid="send-createreservation"]').scrollIntoViewIfNeeded();
+  await report(page, width, 'console open');
+  await page.click('[data-testid="send-createreservation"]');
+  await page.waitForTimeout(1200);
+  if (await page.locator('.overlay-confirm').count()) await page.keyboard.press('Escape');
+  await report(page, width, 'console after sending');
+
+  for (const [state, open] of [
+    ['authorize dialog', '[data-testid="authorize"]'],
+    ['search', '.search-trigger'],
+  ]) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    if (!(await page.locator(open).first().isVisible())) {
+      console.log(`FAIL  ${width}px  ${state}\n        its button is not reachable on this screen: ${open}`);
+      failed++;
+      continue;
+    }
+    await page.locator(open).first().click();
+    await page.waitForTimeout(350);
+    await report(page, width, state);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+  }
+
+  await page.evaluate(() => document.querySelector('#schemas')?.scrollIntoView());
+  await page.waitForTimeout(400);
+  await report(page, width, 'schemas');
+  await page.close();
+}
+await browser.close();
+console.log(failed ? `\n${failed} screens have problems` : '\nNo layout problems at phone widths');
+process.exit(failed ? 1 : 0);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+
+- **Phones and tablets.** Below 1240px the secondary controls of the top bar (environment, saved
+  requests, open spec, links, language, theme, sign-in) move into a "More" menu; before, the
+  environment selector and the links were simply hidden. On a phone, dialogs open as sheets with
+  their actions always in reach, search fills the screen with a Cancel button, console fields
+  stack, tap targets are at least 32 to 44px, and form text is 16px so iOS does not zoom on focus.
+
 ## 0.2.1
 
 - The page shows which version of Kagger is running, at the foot of the sidebar. It is written in
