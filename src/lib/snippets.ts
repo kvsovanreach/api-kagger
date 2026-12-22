@@ -356,6 +356,29 @@ function csharp(req: BuiltRequest): string {
 
 const GENERATORS: Record<Lang, (req: BuiltRequest) => string> = { curl, js, python, go, java, php, ruby, csharp };
 
+/** Why a sample whose credentials are made per request cannot be run as it stands. */
+const UNSIGNED: Record<NonNullable<BuiltRequest['unsigned']>, string[]> = {
+  signature: [
+    'Not runnable as shown: the Signature-Input and Signature headers are placeholders.',
+    'Every request is signed with your private key (HTTP Message Signatures, RFC 9421).',
+  ],
+  dpop: [
+    'Not runnable as shown: the token and the DPoP proof are placeholders.',
+    'The token is bound to your key, and each request needs a fresh proof signed with it (RFC 9449).',
+  ],
+  aws: [
+    'Not runnable as shown: the Authorization header is a placeholder.',
+    'Every request is signed with your secret key (AWS Signature Version 4).',
+  ],
+};
+
+const HASH_COMMENTS = new Set<Lang>(['curl', 'python', 'ruby']);
+
 export function renderSnippet(lang: Lang, req: BuiltRequest): string {
-  return (GENERATORS[lang] ?? curl)(req);
+  const code = (GENERATORS[lang] ?? curl)(req);
+  if (!req.unsigned) return code;
+  const mark = HASH_COMMENTS.has(lang) ? '#' : '//';
+  const note = UNSIGNED[req.unsigned].map((line) => `${mark} ${line}`).join('\n');
+  // PHP only reads comments after its opening tag.
+  return code.startsWith('<?php') ? code.replace(/^<\?php\n+/, `<?php\n\n${note}\n\n`) : `${note}\n${code}`;
 }

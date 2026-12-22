@@ -67,6 +67,18 @@ describe('reading a private key', () => {
   });
 });
 
+describe('a page the browser does not trust with keys', () => {
+  it('says that signing needs https or localhost, rather than blaming the key', async () => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'crypto')!;
+    Object.defineProperty(globalThis, 'crypto', { value: { getRandomValues: real.get ? real.get.call(globalThis).getRandomValues : real.value.getRandomValues }, configurable: true });
+    try {
+      await expect(importSigningKey(JSON.stringify({ kty: 'EC', crv: 'P-256', d: 'x', x: 'x', y: 'x' }))).rejects.toThrow(/secure page \(HTTPS or localhost\)/);
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', real);
+    }
+  });
+});
+
 describe('signing a request (RFC 9421)', () => {
   it.each(Object.keys(PAIRS) as SignatureAlgorithm[])('signs with %s in a way a server can verify', async (algorithm) => {
     const key = await importSigningKey(pem(PAIRS[algorithm].privateKey));

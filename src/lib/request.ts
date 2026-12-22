@@ -22,6 +22,11 @@ export type AuthValues = Record<string, string>;
 export type FormValue = string | File | { placeholder: string };
 
 export interface BuiltRequest {
+  /**
+   * Set on a request built for a code sample when its credentials are computed per request, so
+   * the headers shown are a shape and not something that can be sent as it stands.
+   */
+  unsigned?: 'signature' | 'dpop' | 'aws';
   method: string;
   url: string;
   headers: Record<string, string>;
@@ -189,6 +194,7 @@ export function buildRequest(
   const query: [string, string][] = [];
   const cookies: [string, string][] = [];
   let digest: BuiltRequest['digest'];
+  let unsigned: BuiltRequest['unsigned'];
 
   let path = op.requestPath ?? op.path;
   for (const p of op.parameters) {
@@ -218,6 +224,7 @@ export function buildRequest(
       // Signed with the client's private key just before sending (see lib/keypairRequest); a code
       // sample can only show the shape. Nothing is added here for a real request.
       if (placeholders) {
+        unsigned = scheme.keyPair.kind === 'signature' ? 'signature' : 'dpop';
         if (scheme.keyPair.kind === 'signature') {
           headers['Signature-Input'] = 'sig1=("@method" "@target-uri");created=<now>;expires=<now + 120>;nonce="<unique>";keyid="<client-id>";alg="<algorithm>"';
           headers.Signature = 'sig1=:<base64 signature>:';
@@ -228,6 +235,7 @@ export function buildRequest(
       }
     } else if (scheme.aws) {
       // Signed just before sending (see lib/sigv4); a code sample can only show the shape.
+      if (placeholders) unsigned = 'aws';
       if (placeholders) headers.Authorization = 'AWS4-HMAC-SHA256 Credential=<access-key>/<date>/<region>/<service>/aws4_request, SignedHeaders=host;x-amz-date, Signature=<signature>';
     } else if (scheme.type === 'apiKey' && scheme.name) {
       if (scheme.in === 'header') headers[scheme.name] = value || '<api-key>';
@@ -255,6 +263,7 @@ export function buildRequest(
     url: `${serverUrl}${path}${search ? `?${search}` : ''}`,
     headers,
   };
+  if (unsigned) request.unsigned = unsigned;
   if (cookies.length && !placeholders) request.cookies = cookies;
   if (digest) request.digest = digest;
 

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { digestAuthorization, md5, parseChallenge } from '../src/lib/digest';
 import { buildModel } from '../src/lib/openapi';
 import { buildRequest, initialValues, sendRequest } from '../src/lib/request';
+import { LANGS, renderSnippet } from '../src/lib/snippets';
 
 describe('md5', () => {
   it('matches the reference values', () => {
@@ -99,5 +100,46 @@ describe('sending credentials', () => {
   it('shows cookies and Digest in code samples', () => {
     expect(buildRequest(op('cookie'), base, initialValues(op('cookie')), model.securitySchemes, {}, true).headers.Cookie).toBe('tenant=acme; sid=<api-key>');
     expect(buildRequest(op('digest'), base, initialValues(op('digest')), model.securitySchemes, {}, true).headers.Authorization).toMatch(/^Digest username="<username>"/);
+  });
+});
+
+describe('code samples for credentials made per request', () => {
+  const model = buildModel(
+    {
+      openapi: '3.0.3',
+      info: { title: 'Signed', version: '1' },
+      paths: {
+        '/signed': { get: { operationId: 'signed', security: [{ sig: [] }], responses: { 200: { description: 'ok' } } } },
+        '/bound': { get: { operationId: 'bound', security: [{ dpop: [] }], responses: { 200: { description: 'ok' } } } },
+        '/plain': { get: { operationId: 'plain', security: [{ bearer: [] }], responses: { 200: { description: 'ok' } } } },
+      },
+      components: {
+        securitySchemes: {
+          sig: { type: 'apiKey', in: 'header', name: 'Signature' },
+          dpop: { type: 'http', scheme: 'DPoP' },
+          bearer: { type: 'http', scheme: 'bearer' },
+        },
+      },
+    },
+    'https://api.test/openapi.json',
+  );
+  const sample = (id: string, placeholders = true) => {
+    const op = model.operations.find((o) => o.operationId === id)!;
+    return buildRequest(op, 'https://api.test', initialValues(op), model.securitySchemes, {}, placeholders);
+  };
+
+  it('says in every language that a signed sample cannot be run as shown', () => {
+    for (const { id } of LANGS) {
+      const code = renderSnippet(id, sample('signed'));
+      expect(code, id).toMatch(/^(<\?php\n\n)?(#|\/\/) Not runnable as shown: the Signature-Input and Signature headers are placeholders\./);
+      expect(code, id).toContain('RFC 9421');
+      expect(renderSnippet(id, sample('bound')), id).toContain('the token and the DPoP proof are placeholders');
+    }
+  });
+
+  it('leaves other samples, and the request that is really sent, alone', () => {
+    expect(renderSnippet('curl', sample('plain'))).toMatch(/^curl /);
+    expect(sample('signed', false).unsigned).toBeUndefined();
+    expect(renderSnippet('curl', sample('signed', false))).toMatch(/^curl /);
   });
 });
