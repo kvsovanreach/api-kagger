@@ -1,14 +1,15 @@
 // Looks for layout problems at phone widths: anything wider than the screen, tap targets that are
-// too small, and text too small to read. Usage: node scripts/mobile-audit.mjs [base URL] [--shots dir]
-// Expects `npm run dev` to be running.
-import { mkdirSync } from 'node:fs';
+// too small, and text too small to read. Usage: node scripts/mobile-audit.mjs [base URL] [--shots dir] [--lib dir]
+// Expects `npm run dev` to be running, and the built files (`npm run build:lib`) for the embedded runs.
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { launch } from './browser.mjs';
 
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173/';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 if (shots) mkdirSync(shots, { recursive: true });
-// Three phones, then a tablet upright and on its side: the top bar's menu has to work on all of them.
-const WIDTHS = [320, 375, 414, 768, 1024];
+// Four phones, then a tablet upright and on its side: the top bar's menu has to work on all of them.
+const WIDTHS = [320, 375, 390, 414, 768, 1024];
 let failed = 0;
 const browser = await launch();
 
@@ -164,6 +165,58 @@ for (const width of [320, 390]) {
   await page.waitForTimeout(300);
   await report(page, width, 'generated names: schemas, opened');
   await page.close();
+}
+
+// Inside someone else's page: the built script and stylesheet loaded with tags and mounted by hand,
+// as an application does it, under its own header and padding and a policy that allows nothing
+// inline. Once filling the page (Kagger scrolls the window) and once embedded (in a box of the host's).
+// --lib <dir> audits another build of the files, for example a published version unpacked somewhere.
+const lib = process.argv.includes('--lib') ? `${process.argv[process.argv.indexOf('--lib') + 1].replace(/\/+$/, '')}/` : fileURLToPath(new URL('../dist/lib/', import.meta.url));
+if (!existsSync(`${lib}kagger.js`)) {
+  failed++;
+  console.log('FAIL  embedded runs\n        dist/lib/kagger.js is missing: run "npm run build:lib" first');
+} else {
+  const HOST = (embedded) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host</title>
+<link rel="stylesheet" href="/__host/host.css"><link rel="stylesheet" href="/__host/kagger/kagger.css"></head>
+<body class="${embedded ? 'boxed' : 'flow'}"><header class="host-bar"><a href="/">Organisation console</a><nav><a href="#a">Dashboard</a><a href="#b">Keys</a><a href="#c">API reference</a></nav></header>
+<main class="host-main"><div id="docs"></div></main><script src="/__host/kagger/kagger.js"></script><script src="/__host/mount.js"></script></body></html>`;
+  const HOST_CSS = `body{margin:0;font:15px/1.5 system-ui}.host-bar{display:flex;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid #ccc}.host-bar nav{display:flex;gap:12px}
+.host-main{padding:0 12px}.boxed .host-main{padding:12px}.boxed #docs{height:560px;border:1px solid #ccc}`;
+  for (const embedded of [false, true]) {
+    for (const width of [320, 390]) {
+      const where = embedded ? 'embedded in a box' : 'in a host page';
+      const page = await browser.newPage({ viewport: { width, height: 740 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+      await page.route((url) => url.pathname.startsWith('/__host/'), (route) => {
+        const path = new URL(route.request().url()).pathname.slice('/__host/'.length);
+        if (path === 'page.html') return route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "default-src 'self'; font-src 'self' data:; img-src 'self' data:" }, body: HOST(embedded) });
+        if (path === 'host.css') return route.fulfill({ contentType: 'text/css', body: HOST_CSS });
+        if (path === 'mount.js') return route.fulfill({ contentType: 'text/javascript', body: `window.Kagger.mount('#docs', ${JSON.stringify({ spec: GENERATED, title: 'Host API', tryIt: false, persist: false, languageSwitcher: true, navLabels: 'both', radius: 2, embedded })});` });
+        if (/^kagger\/kagger(-khmer)?\.(js|css)$/.test(path)) return route.fulfill({ contentType: path.endsWith('.js') ? 'text/javascript' : 'text/css', body: readFileSync(lib + path.slice('kagger/'.length)) });
+        return route.fulfill({ status: 404, body: 'not found' });
+      });
+      await page.goto(new URL('/__host/page.html', base).href);
+      await page.waitForSelector('.kagger .intro h1');
+      await report(page, width, `${where}: introduction`);
+      await page.evaluate(() => document.querySelector('.kagger .op')?.scrollIntoView());
+      await page.waitForTimeout(500);
+      // The code-sample tabs may scroll inside their own box, and must not widen the page doing it.
+      await page.evaluate(() => document.querySelectorAll('.kagger .tabs').forEach((tabs) => (tabs.scrollLeft = tabs.scrollWidth)));
+      await report(page, width, `${where}: an endpoint, code tabs scrolled to the end`);
+      await page.evaluate(() => document.querySelector('.kagger #schemas')?.scrollIntoView());
+      await page.waitForTimeout(400);
+      for (const toggle of await page.locator('.kagger .schema-toggle[aria-expanded="false"]').all()) await toggle.click().catch(() => {});
+      await page.waitForTimeout(300);
+      await report(page, width, `${where}: schemas, opened`);
+      if (errors.length) {
+        failed++;
+        console.log(`FAIL  ${width}px  ${where}: errors on the page\n        ${errors.slice(0, 4).join('\n        ')}`);
+      }
+      await page.close();
+    }
+  }
 }
 
 await browser.close();
