@@ -44,11 +44,48 @@ Not automated yet, because each needs more than a token:
 
 ## Cutting a release
 
+A tag says "this version exists". It is pushed only after the registry serves that version, so
+that a tag never names something nobody can install.
+
 ```sh
-npm run version:set 0.2.0     # updates every package file
-git commit -am "chore: release 0.2.0"
-git tag v0.2.0
-git push && git push --tags
+npm run version:set 0.2.4          # updates every package file
+# CHANGELOG.md: add the entry; correct the "On npm" line at the top
+npm run build && npm test          # and the browser suites: smoke, smoke:embed, a11y, test:mobile, test:cli
+git commit -am "chore: release 0.2.4" && git push
+
+npm publish --access public
+npm view api-kagger@0.2.4 version  # must print 0.2.4; if it does not, stop here
+
+git tag v0.2.4 && git push origin v0.2.4
 ```
 
+If a version is tagged and then not published after all, mark its changelog heading
+`(tag only, not published)` and say in the next published entry that it carries those changes.
+When telling anyone a version "is out", check `npm view api-kagger version` first.
+
 The workflow refuses to run if the tag does not match `package.json`.
+
+## A security release
+
+After the fixed version is on the registry (the steps above), tell the people still on the old
+ones. The changelog alone does not reach them; the registry and `npm audit` do.
+
+1. **Deprecate the affected published versions**, naming the first fixed version that is actually
+   on npm. Check which exist with `npm view api-kagger versions`; a range does not match
+   prereleases, so name those separately.
+
+   ```sh
+   npm deprecate "api-kagger@<0.2.0" "Security: <what is wrong, in one sentence>. Fixed in 0.2.0; upgrade to 0.2.0 or later. See CHANGELOG.md."
+   npm view api-kagger@0.1.1 deprecated    # prints the message when it took
+   ```
+
+2. **Publish an advisory**, so `npm audit` and Dependabot flag the versions. Write it in
+   `docs/advisories/` first (what is affected, the range, the fixed version, what to do if you
+   were exposed). Then, on GitHub: the repository's Security tab → Advisories → New draft, with
+   ecosystem npm, package `api-kagger`, the affected range and the patched version; publish it
+   when the text is right. Repository advisories need a public repository; while this one is
+   private, send the same text through <https://github.com/advisories/new> or as a pull request
+   to `github/advisory-database`.
+3. Do the same on PyPI when the Python package is affected (yank the release on pypi.org with the
+   reason; the advisory can list both ecosystems).
+4. Add a line to `SECURITY.md` if the supported versions changed.
