@@ -171,13 +171,28 @@ const { kagger } = require('api-kagger/express');
 app.use('/docs', kagger({ url: '/openapi.json' }));
 ```
 
-To place the files yourself instead, they are in `node_modules/api-kagger/dist/lib/` (or build them
-from this repository with `npm install && npm run build`): `kagger.js`, `kagger.css` and
-`kagger-khmer.css`. Serve them
-from one folder (the third holds the Khmer glyphs and is only fetched by pages that show Khmer
-text; without it, Khmer falls back to a system font). Each file starts with the version it is,
-`Kagger.version` reports it at run time, and the page shows it at the foot of the sidebar; `dist/lib/SHA256SUMS` lists checksums. Then mount Kagger
-on a page:
+To serve the files yourself instead, copy them out of the package into a folder your application
+serves:
+
+```sh
+npx kagger assets public/kagger     # kagger.js, kagger.css, kagger-khmer.css, kagger.svg
+```
+
+Run it again after upgrading `api-kagger` (a `postinstall` or build script is a good place). The
+same files are exported by name, for a bundler or a copy step of your own: `api-kagger/kagger.js`,
+`api-kagger/kagger.css`, `api-kagger/kagger-khmer.css`, `api-kagger/kagger.linked.css`,
+`api-kagger/kagger.svg` and `api-kagger/fonts/*` (for example
+`require.resolve('api-kagger/kagger.js')`). From a checkout, `npm install && npm run build` writes
+them to `dist/lib/`.
+
+**The three files belong in one folder.** A page links `kagger.js` and `kagger.css` itself, and
+`kagger.js` adds `kagger-khmer.css` on its own, from the folder `kagger.css` (or `kagger.js`) was
+loaded from, the first time Khmer text is on the page: in the interface language, your options or
+the spec. A page that never shows Khmer never asks for it. If the file is missing, the request
+fails quietly and Khmer falls back to a system font; `khmerFontUrl` points somewhere else, and
+`khmerFontUrl: false` turns the request off. Each file starts with the version it is,
+`Kagger.version` reports it at run time, and the page shows it at the foot of the sidebar;
+`dist/lib/SHA256SUMS` lists checksums. Then mount Kagger on a page:
 
 ```html
 <link rel="stylesheet" href="/kagger.css" />
@@ -334,6 +349,10 @@ recognised, and the algorithm follows the key (`ecdsa-p256-sha256`, `ecdsa-p384-
   the bytes that were digested. Each signature has a new nonce and is valid for two minutes.
 - **Where the key lives.** It is imported as a key the page cannot read back and kept in memory
   only. It is never written to storage, so it has to be added again after a reload.
+- **Code samples show the shape only.** A signature cannot be written down ahead of time, so the
+  generated samples carry placeholder headers and open with a comment saying they will not run as
+  shown. For runnable client code, add your own with `x-codeSamples`; they are shown first.
+- **Where it works.** On `https://` or `localhost`: browsers offer Web Crypto nowhere else.
 - **Which address is signed.** The server selected in the page, as the spec lists it. If the API
   is reached under another name than the one it publishes, signatures will not verify.
 
@@ -796,6 +815,7 @@ kagger diff v1.yaml v2.yaml              # list what changed, breaking changes f
 kagger run openapi.yaml requests.json    # run saved requests and check the responses
 kagger verify openapi.yaml --server URL  # call a running server and report where it departs from the spec
 kagger filter openapi.yaml --roles partner  # print the spec without what an audience may not see
+kagger assets public/kagger              # copy kagger.js, kagger.css and kagger-khmer.css into a folder you serve
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
@@ -803,6 +823,11 @@ when opened straight from disk. `--title`, `--page-title`, `--logo`, `--cobrand`
 `--server` and `--no-try-it` customise it, and `--roles` / `--show-internal` build it for one
 [audience](#hiding-endpoints). `serve` and `mock` take `--port`; `kagger --help` lists everything and
 `kagger --version` prints the version. From a checkout, run it as `node bin/kagger.mjs`.
+
+`kagger assets [dir]` (default `./kagger`) is for applications that serve the browser files
+themselves rather than through an adapter. With `--linked` it copies `kagger.linked.css` and the
+`fonts/` folder in place of `kagger.css` and `kagger-khmer.css`, for a
+[policy without `font-src data:`](#content-security-policy).
 
 ### Running a collection
 
@@ -1126,7 +1151,7 @@ are about. It reads the same `.kagger-lint.yaml` as the command line.
 ```sh
 npm run build && npm run build:vscode
 cd editors/vscode && npx @vscode/vsce package   # writes kagger-vscode-<version>.vsix
-code --install-extension kagger-vscode-0.2.2.vsix
+code --install-extension kagger-vscode-0.2.3.vsix
 ```
 
 Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The
@@ -1190,11 +1215,25 @@ inline styles. What the policy must allow:
 | Directive | Needs | Why |
 | --- | --- | --- |
 | `script-src` | wherever `kagger.js` is served from | |
-| `style-src` | wherever the stylesheet is served from | No `'unsafe-inline'`. |
+| `style-src` | wherever the stylesheets are served from | No `'unsafe-inline'`. `kagger-khmer.css` is a second stylesheet from the same folder as `kagger.css`. |
 | `font-src` | `data:` with `kagger.css`, or just the stylesheet's origin with `kagger.linked.css` | See below. |
 | `connect-src` | the spec, the API servers the console calls, and your identity provider's token endpoint | |
 | `img-src` | the origin of your logo; `blob:` to preview image responses | |
 | `frame-src` | nothing | Sign-in opens a window, not a frame. |
+| `worker-src`, `'unsafe-eval'`, `'wasm-unsafe-eval'` | nothing | No workers, no `eval`, no WebAssembly. |
+
+For a page served with its files and its API from one origin, this is a complete policy:
+
+```
+default-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://api.example.com
+```
+
+**Signing and key pairs.** [Key-pair credentials](#key-pair-credentials), AWS signatures and
+Digest use the browser's Web Crypto, which no directive governs: nothing to add. What it does need
+is a secure context, so the page must be on `https://` or `localhost`; on plain `http://` under
+another host name the browser withholds `crypto.subtle`, and adding a private key is refused with a
+message saying so. Signed requests go to the API like any other (`connect-src`), and a key-bound token is
+asked for at the scheme's token endpoint, which `connect-src` must also allow.
 
 **Fonts.** `kagger.css` carries the typeface as `data:` URLs so that it is one file, which needs
 `font-src data:`. For a policy without it, serve `kagger.linked.css` and the `fonts/` folder

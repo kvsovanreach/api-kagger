@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Kagger command line: build static docs from a spec, or preview them locally.
 import { createServer } from 'node:http';
-import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, copyFile, cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -22,6 +22,7 @@ Usage
   kagger run <spec> <collection> [options]  Run saved requests and check the responses
   kagger verify <spec> [options]   Call a running server and report where it departs from the spec
   kagger filter <spec> [options]   Print the spec without the endpoints an audience may not see
+  kagger assets [dir] [options]    Copy the browser files (kagger.js, kagger.css, …) into a folder
 
 <spec> is a path or URL to an OpenAPI document (JSON or YAML). Give build several
 specs to put them in one site with a switcher between them.
@@ -29,6 +30,10 @@ specs to put them in one site with a switcher between them.
 Build options
   -o, --out <dir>        Output directory (default: kagger-docs)
       --single-file      Put everything in one index.html
+
+Assets options (the folder defaults to ./kagger)
+      --linked           Copy kagger.linked.css and the fonts/ folder instead of kagger.css and
+                         kagger-khmer.css, for a Content-Security-Policy without font-src data:
 
 Audience options (build, serve and filter)
       --roles <a,b>      Keep endpoints restricted with x-kagger-roles to these roles (repeatable)
@@ -112,6 +117,7 @@ function parse(argv) {
       options: {
         out: { type: 'string', short: 'o', default: 'kagger-docs' },
         'single-file': { type: 'boolean', default: false },
+        linked: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p' },
         title: { type: 'string' },
         'page-title': { type: 'string' },
@@ -652,6 +658,28 @@ async function verify(specLocation, values) {
   if (report.counts.drift || report.counts.error) process.exitCode = 1;
 }
 
+/**
+ * Copies the files a page loads into a folder of the caller's, so a project that serves them
+ * itself need not reach into node_modules. They belong together in one folder: kagger.js finds
+ * kagger-khmer.css beside itself.
+ */
+async function assets(dir, values) {
+  const from = fileURLToPath(new URL('../dist/lib/', import.meta.url));
+  const out = resolve(dir);
+  const files = ['kagger.js', ...(values.linked ? ['kagger.linked.css'] : ['kagger.css', 'kagger-khmer.css']), 'kagger.svg'];
+  try {
+    await access(join(from, 'kagger.js'));
+  } catch {
+    throw new UsageError('The browser files have not been built. From a checkout, run "npm run build:lib" first.');
+  }
+  await mkdir(out, { recursive: true });
+  for (const file of files) await copyFile(join(from, file), join(out, file));
+  if (values.linked) await cp(join(from, 'fonts'), join(out, 'fonts'), { recursive: true });
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  console.log(`Copied Kagger ${pkg.version} to ${out}: ${[...files, ...(values.linked ? ['fonts/'] : [])].join(', ')}`);
+  console.log('Serve them from one folder, and copy again after upgrading api-kagger.');
+}
+
 const COMMANDS = { build, serve, lint, mock, diff, run: runSaved, verify, filter };
 
 async function main() {
@@ -662,6 +690,10 @@ async function main() {
   }
   const [command, spec, ...extra] = positionals;
   if (values.help || !command) return console.log(HELP);
+  if (command === 'assets') {
+    if (extra.length) throw new UsageError(`Unexpected argument "${extra[0]}".`);
+    return assets(spec ?? 'kagger', values);
+  }
   if (!COMMANDS[command]) throw new UsageError(`Unknown command "${command}".`);
   if (!spec) throw new UsageError(`Tell me which spec to ${command}: kagger ${command} openapi.yaml`);
   if (command === 'run') {

@@ -1,6 +1,30 @@
 # Changelog
 
+Versions on npm: 0.1.1 and 0.2.0, then 0.2.3 onwards. 0.1.0, 0.1.2, 0.2.1 and 0.2.2 exist as tags
+in the repository only; each entry below says so, and where its changes first reached a registry.
+
+## 0.2.3
+
+The first release on a registry since 0.2.0; it carries everything in 0.2.1 and 0.2.2 as well.
+
+- **Long generated names no longer make the page scroll sideways.** A schema named like
+  `Body_create_jobs_batch_v1_jobs_batch_post` (as FastAPI writes them), or a long default or enum
+  value, pushed the page wider than a phone screen. Names, types and values now wrap.
+- **`kagger assets [dir]`** copies the browser files (`kagger.js`, `kagger.css`,
+  `kagger-khmer.css`, `kagger.svg`) into a folder you serve; `--linked` copies `kagger.linked.css`
+  and `fonts/` instead. The package also exports them by name: `api-kagger/kagger.js`,
+  `api-kagger/kagger.linked.css`, `api-kagger/kagger.svg`, `api-kagger/fonts/*`
+  (`api-kagger/kagger.css` and `api-kagger/kagger-khmer.css` were exported already).
+- **Code samples for signed requests say they are not runnable.** Where the credentials are made
+  per request (signed requests, DPoP, AWS Signature V4), the sample's headers are placeholders; it
+  now opens with a comment saying so, in every language.
+- Documentation: the three files and how `kagger-khmer.css` is found; a complete
+  Content-Security-Policy, and what key-pair signing needs from it (nothing).
+- The changelog ships in the package.
+
 ## 0.2.2
+
+Not published to a registry; first released in 0.2.3.
 
 - **Phones and tablets.** Below 1240px the secondary controls of the top bar (environment, saved
   requests, open spec, links, language, theme, sign-in) move into a "More" menu; before, the
@@ -9,6 +33,8 @@
   stack, tap targets are at least 32 to 44px, and form text is 16px so iOS does not zoom on focus.
 
 ## 0.2.1
+
+Not published to a registry; first released in 0.2.3.
 
 - The page shows which version of Kagger is running, at the foot of the sidebar. It is written in
   at build time from the package, so it is always the version that was installed. Also on the
@@ -24,6 +50,10 @@
 - Includes the security fixes of 0.1.2, which was not published to a registry.
 
 ## 0.1.2
+
+**Not published to a registry: these fixes first reached npm in 0.2.0.** On npm, upgrade from
+0.1.1 straight to 0.2.0 or later. (On PyPI the latest release is still 0.1.1 and does not have
+them yet.)
 
 Security fixes. Upgrade if you use the spec filter, `verify`, or the standalone app with sign-in.
 

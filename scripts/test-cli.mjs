@@ -192,6 +192,19 @@ check('--help prints usage', res.code === 0 && res.stdout.includes('kagger build
 res = await run('--version');
 check('--version prints the version', /^\d+\.\d+\.\d+/.test(res.stdout));
 
+// assets → the files a page loads, in a folder of your own
+res = await run('assets', 'public/kagger');
+check('assets copies the three files a page needs, and says which version', res.code === 0 && ['kagger.js', 'kagger.css', 'kagger-khmer.css', 'kagger.svg'].every((f) => existsSync(join(tmp, 'public/kagger', f))) && !existsSync(join(tmp, 'public/kagger/fonts')) && /Copied Kagger \d+\.\d+\.\d+/.test(res.stdout), res.stdout + res.stderr);
+check('the copied script is the built one', readFileSync(join(tmp, 'public/kagger/kagger.js'), 'utf8') === readFileSync(join(root, 'dist/lib/kagger.js'), 'utf8'));
+res = await run('assets', '--linked');
+check('assets --linked copies the stylesheet with fonts as files, into ./kagger by default', res.code === 0 && existsSync(join(tmp, 'kagger/kagger.linked.css')) && existsSync(join(tmp, 'kagger/fonts/KhmerDigital-Regular.latin.woff2')) && !existsSync(join(tmp, 'kagger/kagger.css')), res.stdout + res.stderr);
+{
+  // What the package promises to resolve: the browser files by name, for bundlers and copy scripts.
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const named = ['./kagger.js', './kagger.css', './kagger-khmer.css', './kagger.linked.css', './kagger.svg'];
+  check('the package exports the browser files by name', named.every((name) => typeof pkg.exports[name] === 'string' && existsSync(join(root, pkg.exports[name]))) && pkg.exports['./fonts/*'] === './dist/lib/fonts/*' && pkg.exports['./dist/lib/*'] === './dist/lib/*');
+}
+
 const startServer = (args) =>
   new Promise((resolve) => {
     const proc = spawn(process.execPath, [cli, ...args], { cwd: tmp });

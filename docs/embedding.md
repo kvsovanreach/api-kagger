@@ -6,8 +6,14 @@ headers, and you want its API reference inside it. Everything here is covered at
 
 ## 1. Get the files
 
-`npm install api-kagger` puts them in `node_modules/api-kagger/dist/lib/`; you can also build them
-(`npm install && npm run build`, then take `dist/lib/`). You need:
+`npm install api-kagger`, then copy them into a folder your application serves:
+
+```sh
+npx kagger assets public/kagger
+```
+
+(They are also exported by name, such as `api-kagger/kagger.js`, and a checkout builds them into
+`dist/lib/` with `npm install && npm run build`.) You need:
 
 | File | For |
 | --- | --- |
@@ -15,7 +21,8 @@ headers, and you want its API reference inside it. Everything here is covered at
 | `kagger.css` | styles, with the Latin typeface inside it |
 | `kagger-khmer.css` | the Khmer glyphs; fetched only by pages that show Khmer text |
 
-Keep them in one folder. Each file starts with a comment naming its version, `Kagger.version`
+Keep them in one folder: your page links the first two, and `kagger.js` adds the third itself, from
+the folder the others came from, when Khmer text appears. Each file starts with a comment naming its version, `Kagger.version`
 reports it at run time, and `SHA256SUMS` lists checksums, so an update script can tell what it has.
 
 On a Node backend the adapters serve all of this for you: `app.use('/docs', kagger({ … }))`.
@@ -102,6 +109,9 @@ your own. The policy must allow:
 | `font-src` | `data:` with `kagger.css`; or serve `kagger.linked.css` and the `fonts/` folder instead and `'self'` is enough |
 | `connect-src` | the spec, the API servers the console calls, and your identity provider if visitors sign in |
 | `img-src` | your logo; `blob:` if the console should preview image responses |
+
+`'unsafe-inline'` is not needed for styles. Signing requests with a key pair needs no directive
+either, only a page on `https://` or `localhost`.
 
 ## 6. What it keeps, and where
 
