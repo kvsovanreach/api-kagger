@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Kagger.AspNetCore</RootNamespace>
     <PackageId>Kagger.AspNetCore</PackageId>
-    <Version>0.1.2</Version>
+    <Version>0.2.0</Version>
     <Description>Serves the Kagger API reference (a Swagger UI alternative) from an ASP.NET Core application.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/kvsovanreach/api-kagger</RepositoryUrl>

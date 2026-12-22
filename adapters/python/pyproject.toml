@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "api-kagger"
-version = "0.1.2"
+version = "0.2.0"
 description = "Serve the Kagger API reference (a Swagger UI alternative) from FastAPI, Starlette, Flask or Django."
 readme = "README.md"
 license = { text = "MIT" }

@@ -12,6 +12,8 @@ export { runCollection, type RunReport, type StepResult } from './lib/runner';
 export { verifyServer, type VerifyReport, type VerifyResult } from './lib/verify';
 export { createLocator, locate, type Position } from './lib/locate';
 export { oauthTokenFor } from './lib/oauthCli';
+export { proveWithKeyPair } from './lib/keypairRequest';
+export { sendRequest } from './lib/request';
 export { clientAssertion, contentDigest, dpopHeaders, dpopProof, importSigningKey, signatureHeaders, type SigningKey } from './lib/keypair';
 export { mockResponse, type MockRequest, type MockResponse } from './lib/mock';
 export { buildModel, parseSpec, parseText, type ApiModel, type Operation } from './lib/openapi';

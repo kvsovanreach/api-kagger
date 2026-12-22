@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- **Key-pair credentials.** The console and the command line can prove a request with a private
+  key instead of a secret: by signing every request (HTTP Message Signatures, RFC 9421, with a
+  `Content-Digest`), or with a key-bound token and a proof per request (`private_key_jwt` and
+  DPoP). EC P-256, EC P-384, Ed25519 and RSA keys; the key is held in memory only.
+  `kagger run` and `kagger verify` take `--key <scheme>=<file>`.
+- Includes the security fixes of 0.1.2, which was not published to a registry.
+
 ## 0.1.2
 
 Security fixes. Upgrade if you use the spec filter, `verify`, or the standalone app with sign-in.

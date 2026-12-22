@@ -58,6 +58,9 @@ Verify options
       --oauth <scheme>   Sign in for an OAuth 2 or OpenID Connect scheme first; with
       --client-id <id>   --client-secret (or KAGGER_CLIENT_SECRET) as the client itself,
       --scope <name>     otherwise with a device code to approve in a browser
+      --key <scheme=file>   Prove every request with a key pair: the private key (PKCS#8 PEM or
+                         JWK) for a scheme that signs requests or uses DPoP. Give the client id
+                         with --auth <scheme>=<client id>
       --param <name=value>  A value for a parameter the spec gives no example for (repeatable)
       --operation <id>   Only this endpoint: an operationId or "GET /path" (repeatable)
       --unsafe           Also call endpoints that change data (POST, PUT, PATCH, DELETE)
@@ -70,6 +73,7 @@ Run options (the collection is a file exported from the page's Requests dialog)
       --server <url>     Base URL to send the requests to (default: the spec's first server)
       --auth <key=value> A credential for a security scheme, e.g. bearerAuth=TOKEN (repeatable)
       --oauth, --client-id, --client-secret, --scope   Sign in first; see Verify options
+      --key <scheme=file>   Prove every request with a key pair; see Verify options
       --var <name=value> A starting variable for {{name}} (repeatable)
       --bail             Stop at the first failing request
       --format <name>    text (default) or json
@@ -131,6 +135,7 @@ function parse(argv) {
         'show-internal': { type: 'boolean', default: false },
         oauth: { type: 'string' },
         'client-id': { type: 'string' },
+        key: { type: 'string', multiple: true },
         'client-secret': { type: 'string' },
         scope: { type: 'string', multiple: true },
         operation: { type: 'string', multiple: true },
@@ -538,6 +543,36 @@ async function credentials(core, model, values) {
   return auth;
 }
 
+/**
+ * For a key-pair scheme (--key scheme=private-key-file, with --auth scheme=client-id): how to
+ * send a request so that it is signed, or carries a key-bound token and a proof. Returns
+ * undefined when no key was given, and requests then go out as they are.
+ */
+async function keyPairSender(core, model, values, auth, serverUrl) {
+  const files = pairs(values.key, '--key');
+  const names = Object.keys(files);
+  if (!names.length) return undefined;
+  if (names.length > 1) throw new UsageError('Give one --key: every request is proved with the same key pair.');
+  const scheme = model.securitySchemes.find((s) => s.key === names[0]);
+  if (!scheme) throw new UsageError(`The spec has no security scheme named "${names[0]}". It has: ${model.securitySchemes.map((s) => s.key).join(', ') || 'none'}.`);
+  if (!scheme.keyPair) throw new UsageError(`"${names[0]}" is not a key-pair scheme. Kagger recognises an apiKey in the Signature header, an http scheme named DPoP, or x-kagger-key-pair.`);
+  const clientId = auth[names[0]];
+  if (!clientId) throw new UsageError(`--key ${names[0]}=… also needs the client id: --auth ${names[0]}=<client id>`);
+  let text;
+  try {
+    text = await readFile(resolve(files[names[0]]), 'utf8');
+  } catch {
+    throw new UsageError(`Could not read the private key file "${files[names[0]]}".`);
+  }
+  let key;
+  try {
+    key = await core.importSigningKey(text);
+  } catch (err) {
+    throw new UsageError(`${files[names[0]]}: ${err.message}`);
+  }
+  return async (request, signal) => core.sendRequest(await core.proveWithKeyPair(request, scheme, clientId, key, serverUrl), signal ? { signal } : {});
+}
+
 async function runSaved(specLocation, collectionLocation, values) {
   if (!['text', 'json'].includes(values.format)) throw new UsageError('--format must be text or json.');
   const core = await loadCore();
@@ -559,10 +594,12 @@ async function runSaved(specLocation, collectionLocation, values) {
   if (!/^https?:\/\//.test(serverUrl)) throw new UsageError('Say where to send the requests with --server https://…');
 
   const text_ = values.format === 'text';
+  const auth = await credentials(core, model, values);
   const report = await core.runCollection(imported.added, {
     model,
     serverUrl,
-    auth: await credentials(core, model, values),
+    auth,
+    send: await keyPairSender(core, model, values, auth, serverUrl),
     variables: pairs(values.var, '--var'),
     bail: values.bail,
     onStep: (step) => {
@@ -588,10 +625,12 @@ async function verify(specLocation, values) {
 
   const text = values.format === 'text';
   const mark = { ok: 'ok     ', drift: 'DRIFT  ', skipped: 'skipped', error: 'ERROR  ' };
+  const auth = await credentials(core, model, values);
   const report = await core.verifyServer({
     model,
     serverUrl,
-    auth: await credentials(core, model, values),
+    auth,
+    send: await keyPairSender(core, model, values, auth, serverUrl),
     params: pairs(values.param, '--param'),
     only: values.operation,
     unsafe: values.unsafe,

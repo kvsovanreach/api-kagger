@@ -105,7 +105,8 @@ Boot, Go, Laravel and ASP.NET Core.
 - Response validation: each live response is checked against the documented status, content type
   and schema, and the differences are listed.
 - Authorize with API keys (header, query or cookie), bearer, basic and
-  [digest](#other-schemes) auth, AWS Signature V4, OpenID Connect, or OAuth 2 (authorization code
+  [digest](#other-schemes) auth, [key pairs](#key-pair-credentials) (signed requests, or DPoP
+  tokens), AWS Signature V4, OpenID Connect, or OAuth 2 (authorization code
   with PKCE, device code, implicit, client credentials and password flows), with automatic token
   renewal and an `onRequest` hook for custom signing.
 - Environments: the spec's servers (with editable server variables) plus your own base URLs, each
@@ -309,6 +310,56 @@ Kagger.mount('#docs', {
 - `logoLayout: 'cobrand'` keeps the Kagger mark and name and adds yours after a "×".
 - `accentColor` recolours buttons, links, the active navigation marker and focus rings. Hover and
   tint shades are derived from it, so pick a colour with enough contrast against the page.
+
+### Key-pair credentials
+
+Some APIs take no secret at all: a system proves itself with a private key it never sends. Kagger
+supports the two usual forms, in the console and on the command line.
+
+| Scheme in the spec | What Kagger does |
+| --- | --- |
+| `type: apiKey`, `in: header`, `name: Signature` | **Signs every request** (HTTP Message Signatures, RFC 9421): `Signature-Input` and `Signature`, plus `Content-Digest` (RFC 9530) when there is a body. No token. |
+| `type: http`, `scheme: DPoP` | **A key-bound token with a proof per request**: asks the token endpoint for a short-lived token with a signed statement (`private_key_jwt`, RFC 7523), then sends `Authorization: DPoP <token>` with a fresh `DPoP` proof (RFC 9449) each time. |
+
+In the Authorize dialog, enter the client id (the key id) and paste or choose the private key:
+PKCS#8 PEM (`-----BEGIN PRIVATE KEY-----`) or a JWK. EC P-256, EC P-384, Ed25519 and RSA keys are
+recognised, and the algorithm follows the key (`ecdsa-p256-sha256`, `ecdsa-p384-sha384`, `ed25519`,
+`rsa-pss-sha512`; in tokens `ES256`, `ES384`, `EdDSA`, `PS256`).
+
+- **What is signed.** The method and the full address, query included; with a body, also its
+  content type and digest. A multipart upload is assembled by Kagger so that the bytes sent are
+  the bytes that were digested. Each signature has a new nonce and is valid for two minutes.
+- **Where the key lives.** It is imported as a key the page cannot read back and kept in memory
+  only. It is never written to storage, so it has to be added again after a reload.
+- **Which address is signed.** The server selected in the page, as the spec lists it. If the API
+  is reached under another name than the one it publishes, signatures will not verify.
+
+A scheme that does not look like either row can say so, and adjust the details:
+
+```yaml
+components:
+  securitySchemes:
+    clientKey:
+      type: apiKey
+      in: header
+      name: Signature
+      x-kagger-key-pair:
+        kind: signature            # or: dpop
+        validFor: 60               # signature: seconds it is valid for (default 120)
+        alsoSign: [x-tenant]       # signature: more headers to sign
+        # tokenUrl: /v1/oauth/token   # dpop: where tokens are asked for (default: the spec's …/token path)
+        # scope: submit read          # dpop: scopes to ask for
+```
+
+From the command line, give the client id and the key file:
+
+```sh
+kagger verify openapi.yaml --auth Signature=occ_client --key Signature=client.key
+kagger run openapi.yaml requests.json --auth Token=occ_client --key Token=client.key
+```
+
+Use a key made for testing here, with the scopes a test needs: a production system's private key
+belongs on that system's server, not in a browser tab.
 
 ### Other schemes
 
@@ -1072,7 +1123,7 @@ are about. It reads the same `.kagger-lint.yaml` as the command line.
 ```sh
 npm run build && npm run build:vscode
 cd editors/vscode && npx @vscode/vsce package   # writes kagger-vscode-<version>.vsix
-code --install-extension kagger-vscode-0.1.2.vsix
+code --install-extension kagger-vscode-0.2.0.vsix
 ```
 
 Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The
@@ -1098,6 +1149,9 @@ provider answers, as untrusted:
   not local files, so `kagger build https://…` cannot be made to copy files from your machine into
   the output. Only `http(s)` and `file` references are followed, and remote reads are limited to
   30 seconds and 50 MB.
+- **Private keys.** A key given for a [key-pair scheme](#key-pair-credentials) is imported so
+  that the page cannot read it back, is kept in memory only and is never stored or sent; it is
+  used to sign. A script running in the page could still ask it to sign while the tab is open.
 - **Patterns from a spec.** A schema `pattern` that could take exponential time on the wrong
   input is recognised and not run, so a spec cannot freeze the reader's tab with it.
 - **The docs sign-in.** A visitor's token is only sent with the spec request to the page's own

@@ -1,5 +1,6 @@
 // Tests the `kagger` command line. Usage: `npm run build:lib && npm run test:cli` (needs Chrome).
 import { execFile, spawn } from 'node:child_process';
+import { generateKeyPairSync, verify as cryptoVerify } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -307,6 +308,68 @@ const startServer = (args) =>
   res = await run('verify', 'oauth-device.json', '--oauth', 'sso', '--client-id', 'cli', '--strict');
   check('verify --oauth without a secret uses the device flow', res.code === 0 && res.stderr.includes('enter the code WDJB-MJHT') && res.stdout.includes('ok       GET /things  → 200') && polls === 2, res.stdout + res.stderr);
   idp.close();
+}
+
+// verify --key: every request proved with a key pair (signed, or a key-bound token with a proof)
+{
+  const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  writeFileSync(join(tmp, 'client.key'), pair.privateKey.export({ type: 'pkcs8', format: 'pem' }));
+  writeFileSync(join(tmp, 'client.pub'), pair.publicKey.export({ type: 'spki', format: 'pem' }));
+  const proofs = [];
+  const jwt = (token) => {
+    const [head, body, signature] = String(token).split('.');
+    try {
+      return cryptoVerify('sha256', Buffer.from(`${head}.${body}`), { key: pair.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')) ? JSON.parse(Buffer.from(body, 'base64url').toString()) : null;
+    } catch {
+      return null;
+    }
+  };
+  const api = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk) => (body += chunk));
+    request.on('end', () => {
+      const json = (status, value) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
+      const url = `http://127.0.0.1:${api.address().port}${request.url}`;
+      if (request.url === '/oauth/token') return jwt(new URLSearchParams(body).get('client_assertion'))?.iss === 'occ_cli' ? json(200, { access_token: 'oca_cli', token_type: 'DPoP', expires_in: 600 }) : json(401, { error: 'invalid_client' });
+      const input = request.headers['signature-input'];
+      if (input) {
+        const params = input.slice(input.indexOf('=') + 1);
+        const covered = [...params.slice(1, params.indexOf(')')).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+        const lines = [...covered.map((name) => `"${name}": ${name === '@method' ? request.method : name === '@target-uri' ? url : request.headers[name]}`), `"@signature-params": ${params}`];
+        const good = cryptoVerify('sha256', Buffer.from(lines.join('\n')), { key: pair.publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(/=:(.*):$/.exec(request.headers.signature)[1], 'base64')) && params.includes('keyid="occ_cli"');
+        proofs.push(good ? 'signature' : 'bad signature');
+        return good ? json(200, { ok: true }) : json(401, { error: 'bad signature' });
+      }
+      const proof = jwt(request.headers.dpop);
+      if (request.headers.authorization === 'DPoP oca_cli' && proof?.htm === request.method && proof.htu === url.split('?')[0]) {
+        proofs.push('dpop');
+        return json(200, { ok: true });
+      }
+      proofs.push('none');
+      json(401, { error: 'no credential' });
+    });
+  });
+  await new Promise((done) => api.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${api.address().port}`;
+  const answers = { 200: { description: 'ok', content: { 'application/json': { schema: { type: 'object' } } } }, 401: { description: 'no', content: { 'application/json': { schema: { type: 'object' } } } } };
+  writeFileSync(join(tmp, 'signed.json'), JSON.stringify({
+    openapi: '3.0.3', info: { title: 'Signed', version: '1' }, servers: [{ url: origin }], security: [{ Signature: [] }, { Token: [] }],
+    paths: { '/jobs': { get: { operationId: 'jobs', parameters: [{ name: 'status', in: 'query', schema: { type: 'string' }, example: 'done' }], responses: answers } }, '/oauth/token': { post: { operationId: 'token', security: [], responses: answers } } },
+    components: { securitySchemes: { Signature: { type: 'apiKey', in: 'header', name: 'Signature' }, Token: { type: 'http', scheme: 'DPoP' }, plain: { type: 'apiKey', in: 'header', name: 'X-Key' } } },
+  }));
+  res = await run('verify', 'signed.json', '--auth', 'Signature=occ_cli', '--key', 'Signature=client.key', '--strict');
+  check('verify --key signs every request (RFC 9421)', res.code === 0 && res.stdout.includes('ok       GET /jobs  → 200') && proofs.at(-1) === 'signature', res.stdout + res.stderr + proofs);
+  res = await run('verify', 'signed.json', '--auth', 'Token=occ_cli', '--key', 'Token=client.key', '--strict');
+  check('verify --key uses a key-bound token with a proof for a DPoP scheme', res.code === 0 && res.stdout.includes('ok       GET /jobs  → 200') && proofs.at(-1) === 'dpop', res.stdout + res.stderr + proofs);
+  res = await run('verify', 'signed.json', '--strict');
+  check('without a key the same request is refused, which --strict reports', res.code === 1 && res.stdout.includes('→ 401') && proofs.at(-1) === 'none', res.stdout);
+  res = await run('verify', 'signed.json', '--auth', 'Signature=occ_cli', '--key', 'Signature=client.pub');
+  check('--key explains a public key given by mistake', res.code === 2 && res.stderr.includes('public key'), res.stderr);
+  res = await run('verify', 'signed.json', '--key', 'Signature=client.key');
+  check('--key needs the client id too', res.code === 2 && res.stderr.includes('--auth Signature=<client id>'), res.stderr);
+  res = await run('verify', 'signed.json', '--auth', 'plain=x', '--key', 'plain=client.key');
+  check('--key rejects a scheme that is not a key-pair scheme', res.code === 2 && res.stderr.includes('not a key-pair scheme'), res.stderr);
+  api.close();
 }
 
 // mock

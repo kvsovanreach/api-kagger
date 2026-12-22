@@ -70,7 +70,7 @@ export async function importSigningKey(text: string): Promise<SigningKey> {
     if (!jwk || typeof jwk.d !== 'string') throw new Error('That JWK has no private part ("d"). The private key is needed to sign.');
   } else {
     const kind = /-----BEGIN ([A-Z0-9 ]+)-----/.exec(source)?.[1];
-    if (kind === 'PUBLIC KEY' || kind === 'CERTIFICATE') throw new Error('That is a public key. Signing needs the private key, which stays in this browser tab.');
+    if (kind === 'PUBLIC KEY' || kind === 'CERTIFICATE') throw new Error('That is a public key. Signing needs the private key; it is used here and never sent.');
     if (kind === 'ENCRYPTED PRIVATE KEY') throw new Error('That key is protected by a passphrase. Decrypt it first: openssl pkcs8 -in key.pem -out plain.pem');
     if (kind === 'EC PRIVATE KEY' || kind === 'RSA PRIVATE KEY') throw new Error(`That key is in the older "${kind}" form. Convert it first: openssl pkcs8 -topk8 -nocrypt -in key.pem -out pkcs8.pem`);
     if (kind === 'OPENSSH PRIVATE KEY') throw new Error('That is an OpenSSH key. A PKCS#8 key is needed: ssh-keygen -p -m PKCS8 -f key');
