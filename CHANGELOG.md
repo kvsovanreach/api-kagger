@@ -1,20 +1,35 @@
 # Changelog
 
-Versions on npm: 0.1.1 and 0.2.0, then 0.2.3 onwards. 0.1.0, 0.1.2, 0.2.1 and 0.2.2 exist as tags
-in the repository only; each entry below says so, and where its changes first reached a registry.
+**On npm: 0.1.1, 0.2.0, and 0.2.4 onwards.** A heading marked "tag only" is a version that was
+tagged in the repository but never published; its changes reached npm in the next published
+version. Versions before 0.2.0 on npm are deprecated: see the 0.1.2 entry. On PyPI: 0.1.1 only.
 
-## 0.2.3
+## 0.2.4
 
-The first release on a registry since 0.2.0; it carries everything in 0.2.1 and 0.2.2 as well.
+The first release on npm since 0.2.0. It carries everything from 0.2.1, 0.2.2 and 0.2.3 below.
+Nothing in `mount()` or its options changed incompatibly: a page written for 0.2.0 works as it is.
+
+- **`kagger copy-assets [dir]`** copies the browser files (`kagger.js`, `kagger.css`,
+  `kagger-khmer.css`, `kagger.svg`) and the licence into a folder you serve; `--linked` copies
+  `kagger.linked.css` and `fonts/` in place of the two stylesheets. Every file is checked against
+  `SHA256SUMS` and nothing is written if one is missing or altered. (`kagger assets`, the name it
+  had in 0.2.3, still works.)
+- **A Vite plugin**, `api-kagger/vite`: `kaggerAssets()` serves those files from the package in
+  development and copies them into the build.
+- `api-kagger/SHA256SUMS` is exported.
+- The phone audit now also runs at 390px and on a script-tag mount inside a host page, both
+  filling the page and embedded in a box.
+
+## 0.2.3 (tag only, not published)
 
 - **Long generated names no longer make the page scroll sideways.** A schema named like
   `Body_create_jobs_batch_v1_jobs_batch_post` (as FastAPI writes them), or a long default or enum
-  value, pushed the page wider than a phone screen. Names, types and values now wrap.
-- **`kagger assets [dir]`** copies the browser files (`kagger.js`, `kagger.css`,
-  `kagger-khmer.css`, `kagger.svg`) into a folder you serve; `--linked` copies `kagger.linked.css`
-  and `fonts/` instead. The package also exports them by name: `api-kagger/kagger.js`,
-  `api-kagger/kagger.linked.css`, `api-kagger/kagger.svg`, `api-kagger/fonts/*`
-  (`api-kagger/kagger.css` and `api-kagger/kagger-khmer.css` were exported already).
+  value, pushed the page wider than a phone screen (about 80px at 390px wide), in the standalone
+  page and in a host page alike, in every version up to 0.2.2. Names, types and values now wrap.
+- The package exports the built files by name: `api-kagger/kagger.js`,
+  `api-kagger/kagger.linked.css`, `api-kagger/kagger.svg`, `api-kagger/fonts/*`,
+  `api-kagger/dist/lib/*` (`api-kagger/kagger.css` and `api-kagger/kagger-khmer.css` were exported
+  already).
 - **Code samples for signed requests say they are not runnable.** Where the credentials are made
   per request (signed requests, DPoP, AWS Signature V4), the sample's headers are placeholders; it
   now opens with a comment saying so, in every language.
@@ -22,9 +37,7 @@ The first release on a registry since 0.2.0; it carries everything in 0.2.1 and 
   Content-Security-Policy, and what key-pair signing needs from it (nothing).
 - The changelog ships in the package.
 
-## 0.2.2
-
-Not published to a registry; first released in 0.2.3.
+## 0.2.2 (tag only, not published)
 
 - **Phones and tablets.** Below 1240px the secondary controls of the top bar (environment, saved
   requests, open spec, links, language, theme, sign-in) move into a "More" menu; before, the
@@ -32,9 +45,7 @@ Not published to a registry; first released in 0.2.3.
   their actions always in reach, search fills the screen with a Cancel button, console fields
   stack, tap targets are at least 32 to 44px, and form text is 16px so iOS does not zoom on focus.
 
-## 0.2.1
-
-Not published to a registry; first released in 0.2.3.
+## 0.2.1 (tag only, not published)
 
 - The page shows which version of Kagger is running, at the foot of the sidebar. It is written in
   at build time from the package, so it is always the version that was installed. Also on the
@@ -49,11 +60,11 @@ Not published to a registry; first released in 0.2.3.
   `kagger run` and `kagger verify` take `--key <scheme>=<file>`.
 - Includes the security fixes of 0.1.2, which was not published to a registry.
 
-## 0.1.2
+## 0.1.2 (tag only, not published)
 
 **Not published to a registry: these fixes first reached npm in 0.2.0.** On npm, upgrade from
 0.1.1 straight to 0.2.0 or later. (On PyPI the latest release is still 0.1.1 and does not have
-them yet.)
+them yet.) Advisory: [docs/advisories/2026-001-hidden-endpoints-and-token-audience.md](docs/advisories/2026-001-hidden-endpoints-and-token-audience.md).
 
 Security fixes. Upgrade if you use the spec filter, `verify`, or the standalone app with sign-in.
 
@@ -79,6 +90,6 @@ Security fixes. Upgrade if you use the spec filter, `verify`, or the standalone 
 
 - The package can be imported on a server (Next.js, Nuxt); 0.1.0 failed with "location is not defined".
 
-## 0.1.0
+## 0.1.0 (tag only, not published)
 
 - First release.

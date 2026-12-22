@@ -8,7 +8,7 @@ open `/docs`; it reads the OpenAPI document from `/v3/api-docs`, which is where
 <dependency>
   <groupId>io.github.kvsovanreach</groupId>
   <artifactId>kagger-spring-boot-starter</artifactId>
-  <version>0.2.3</version>
+  <version>0.2.4</version>
 </dependency>
 ```
 

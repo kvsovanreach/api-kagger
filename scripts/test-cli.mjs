@@ -1,7 +1,7 @@
 // Tests the `kagger` command line. Usage: `npm run build:lib && npm run test:cli` (needs Chrome).
 import { execFile, spawn } from 'node:child_process';
 import { generateKeyPairSync, verify as cryptoVerify } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -192,16 +192,31 @@ check('--help prints usage', res.code === 0 && res.stdout.includes('kagger build
 res = await run('--version');
 check('--version prints the version', /^\d+\.\d+\.\d+/.test(res.stdout));
 
-// assets → the files a page loads, in a folder of your own
-res = await run('assets', 'public/kagger');
-check('assets copies the three files a page needs, and says which version', res.code === 0 && ['kagger.js', 'kagger.css', 'kagger-khmer.css', 'kagger.svg'].every((f) => existsSync(join(tmp, 'public/kagger', f))) && !existsSync(join(tmp, 'public/kagger/fonts')) && /Copied Kagger \d+\.\d+\.\d+/.test(res.stdout), res.stdout + res.stderr);
+// copy-assets → the files a page loads, in a folder of your own
+res = await run('copy-assets', 'public/kagger');
+check('copy-assets copies the files a page needs with the licence, and says which version', res.code === 0 && ['kagger.js', 'kagger.css', 'kagger-khmer.css', 'kagger.svg', 'LICENSE'].every((f) => existsSync(join(tmp, 'public/kagger', f))) && !existsSync(join(tmp, 'public/kagger/fonts')) && /Copied Kagger \d+\.\d+\.\d+/.test(res.stdout), res.stdout + res.stderr);
 check('the copied script is the built one', readFileSync(join(tmp, 'public/kagger/kagger.js'), 'utf8') === readFileSync(join(root, 'dist/lib/kagger.js'), 'utf8'));
 res = await run('assets', '--linked');
-check('assets --linked copies the stylesheet with fonts as files, into ./kagger by default', res.code === 0 && existsSync(join(tmp, 'kagger/kagger.linked.css')) && existsSync(join(tmp, 'kagger/fonts/KhmerDigital-Regular.latin.woff2')) && !existsSync(join(tmp, 'kagger/kagger.css')), res.stdout + res.stderr);
+check('--linked copies the stylesheet with fonts as files, into ./kagger by default ("assets" is the same command)', res.code === 0 && existsSync(join(tmp, 'kagger/kagger.linked.css')) && existsSync(join(tmp, 'kagger/fonts/KhmerDigital-Regular.latin.woff2')) && existsSync(join(tmp, 'kagger/LICENSE')) && !existsSync(join(tmp, 'kagger/kagger.css')), res.stdout + res.stderr);
+{
+  // A package whose files are missing or altered must copy nothing. Tried on a copy of the package's own layout.
+  const fake = join(tmp, 'pkg');
+  for (const dir of ['bin', 'shared', 'adapters/node', 'dist/lib', 'dist/node']) cpSync(join(root, dir), join(fake, dir), { recursive: true });
+  for (const file of ['package.json', 'LICENSE']) cpSync(join(root, file), join(fake, file));
+  symlinkSync(join(root, 'node_modules'), join(fake, 'node_modules'));
+  const runFake = (...args) => new Promise((done) => execFile(process.execPath, [join(fake, 'bin/kagger.mjs'), ...args], { cwd: tmp }, (err, stdout, stderr) => done({ code: err?.code ?? 0, stdout, stderr })));
+  writeFileSync(join(fake, 'dist/lib/kagger.css'), `${readFileSync(join(fake, 'dist/lib/kagger.css'), 'utf8')}\n.kagger{}`);
+  res = await runFake('copy-assets', 'altered');
+  check('copy-assets refuses a file that does not match SHA256SUMS, and writes nothing', res.code === 1 && res.stderr.includes('kagger.css does not match its checksum') && !existsSync(join(tmp, 'altered')), res.stdout + res.stderr);
+  rmSync(join(fake, 'dist/lib/kagger-khmer.css'));
+  cpSync(join(root, 'dist/lib/kagger.css'), join(fake, 'dist/lib/kagger.css'));
+  res = await runFake('copy-assets', 'missing');
+  check('copy-assets refuses when a file is missing, and writes nothing', res.code === 1 && res.stderr.includes('no dist/lib/kagger-khmer.css') && !existsSync(join(tmp, 'missing')), res.stdout + res.stderr);
+}
 {
   // What the package promises to resolve: the browser files by name, for bundlers and copy scripts.
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const named = ['./kagger.js', './kagger.css', './kagger-khmer.css', './kagger.linked.css', './kagger.svg'];
+  const named = ['./kagger.js', './kagger.css', './kagger-khmer.css', './kagger.linked.css', './kagger.svg', './SHA256SUMS'];
   check('the package exports the browser files by name', named.every((name) => typeof pkg.exports[name] === 'string' && existsSync(join(root, pkg.exports[name]))) && pkg.exports['./fonts/*'] === './dist/lib/fonts/*' && pkg.exports['./dist/lib/*'] === './dist/lib/*');
 }
 

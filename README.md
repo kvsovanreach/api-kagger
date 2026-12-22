@@ -171,17 +171,31 @@ const { kagger } = require('api-kagger/express');
 app.use('/docs', kagger({ url: '/openapi.json' }));
 ```
 
-To serve the files yourself instead, copy them out of the package into a folder your application
+To place the files yourself instead, copy them out of the package into a folder your application
 serves:
 
 ```sh
-npx kagger assets public/kagger     # kagger.js, kagger.css, kagger-khmer.css, kagger.svg
+npx kagger copy-assets public/kagger   # kagger.js, kagger.css, kagger-khmer.css, kagger.svg, LICENSE
 ```
 
-Run it again after upgrading `api-kagger` (a `postinstall` or build script is a good place). The
-same files are exported by name, for a bundler or a copy step of your own: `api-kagger/kagger.js`,
-`api-kagger/kagger.css`, `api-kagger/kagger-khmer.css`, `api-kagger/kagger.linked.css`,
-`api-kagger/kagger.svg` and `api-kagger/fonts/*` (for example
+Every file is checked against the package's `SHA256SUMS` first, and nothing is written if one is
+missing or altered. Run it again after upgrading `api-kagger` (a build script is a good place).
+`--linked` copies `kagger.linked.css` and the `fonts/` folder in place of the two stylesheets.
+
+With Vite, a plugin does the same without a copy in your repository: it serves the files from the
+package while you develop and puts them in the build.
+
+```js
+// vite.config.js
+import { kaggerAssets } from 'api-kagger/vite';
+
+export default { plugins: [kaggerAssets()] };   // at /kagger; kaggerAssets({ path: '/static/kagger', linked: true })
+```
+
+The files are also exported by name, for a bundler or a copy step of your own:
+`api-kagger/kagger.js`, `api-kagger/kagger.css`, `api-kagger/kagger-khmer.css`,
+`api-kagger/kagger.linked.css`, `api-kagger/kagger.svg`, `api-kagger/fonts/*`,
+`api-kagger/SHA256SUMS`, and anything else in the folder as `api-kagger/dist/lib/*` (for example
 `require.resolve('api-kagger/kagger.js')`). From a checkout, `npm install && npm run build` writes
 them to `dist/lib/`.
 
@@ -815,7 +829,7 @@ kagger diff v1.yaml v2.yaml              # list what changed, breaking changes f
 kagger run openapi.yaml requests.json    # run saved requests and check the responses
 kagger verify openapi.yaml --server URL  # call a running server and report where it departs from the spec
 kagger filter openapi.yaml --roles partner  # print the spec without what an audience may not see
-kagger assets public/kagger              # copy kagger.js, kagger.css and kagger-khmer.css into a folder you serve
+kagger copy-assets public/kagger         # copy kagger.js, kagger.css and kagger-khmer.css into a folder you serve
 ```
 
 The spec is inlined into the page, together with any files it references, so the output also works
@@ -824,10 +838,11 @@ when opened straight from disk. `--title`, `--page-title`, `--logo`, `--cobrand`
 [audience](#hiding-endpoints). `serve` and `mock` take `--port`; `kagger --help` lists everything and
 `kagger --version` prints the version. From a checkout, run it as `node bin/kagger.mjs`.
 
-`kagger assets [dir]` (default `./kagger`) is for applications that serve the browser files
-themselves rather than through an adapter. With `--linked` it copies `kagger.linked.css` and the
-`fonts/` folder in place of `kagger.css` and `kagger-khmer.css`, for a
-[policy without `font-src data:`](#content-security-policy).
+`kagger copy-assets [dir]` (default `./kagger`) is for applications that serve the browser files
+themselves rather than through an adapter. It copies the licence too, checks every file against
+`SHA256SUMS`, and exits with status 1, having written nothing, if one is missing or does not match.
+With `--linked` it copies `kagger.linked.css` and the `fonts/` folder in place of `kagger.css` and
+`kagger-khmer.css`, for a [policy without `font-src data:`](#content-security-policy).
 
 ### Running a collection
 
@@ -1151,7 +1166,7 @@ are about. It reads the same `.kagger-lint.yaml` as the command line.
 ```sh
 npm run build && npm run build:vscode
 cd editors/vscode && npx @vscode/vsce package   # writes kagger-vscode-<version>.vsix
-code --install-extension kagger-vscode-0.2.3.vsix
+code --install-extension kagger-vscode-0.2.4.vsix
 ```
 
 Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The

@@ -1,6 +1,6 @@
 {
   "name": "api-kagger",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "A well-designed OpenAPI reference and API console. A drop-in alternative to Swagger UI.",
   "license": "MIT",
   "repository": {
@@ -23,6 +23,7 @@
     "./kagger.linked.css": "./dist/lib/kagger.linked.css",
     "./kagger.svg": "./dist/lib/kagger.svg",
     "./fonts/*": "./dist/lib/fonts/*",
+    "./SHA256SUMS": "./dist/lib/SHA256SUMS",
     "./dist/lib/*": "./dist/lib/*",
     "./package.json": "./package.json",
     "./react": {
@@ -32,6 +33,10 @@
     "./vue": {
       "types": "./wrappers/vue.d.ts",
       "default": "./wrappers/vue.mjs"
+    },
+    "./vite": {
+      "types": "./wrappers/vite.d.ts",
+      "default": "./wrappers/vite.mjs"
     },
     "./express": {
       "types": "./adapters/node/index.d.ts",

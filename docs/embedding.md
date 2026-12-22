@@ -9,8 +9,11 @@ headers, and you want its API reference inside it. Everything here is covered at
 `npm install api-kagger`, then copy them into a folder your application serves:
 
 ```sh
-npx kagger assets public/kagger
+npx kagger copy-assets public/kagger
 ```
+
+With Vite, `import { kaggerAssets } from 'api-kagger/vite'` and add `kaggerAssets()` to `plugins`
+instead: it serves the files at `/kagger` while you develop and copies them into the build.
 
 (They are also exported by name, such as `api-kagger/kagger.js`, and a checkout builds them into
 `dist/lib/` with `npm install && npm run build`.) You need:
