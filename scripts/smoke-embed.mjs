@@ -1,5 +1,6 @@
 // Checks the embeddable bundle (dist/lib) through examples/embed.html.
 // Usage: `npm run build:lib`, then `npm run smoke:embed`.
+import { readFileSync } from 'node:fs';
 import { createHash, generateKeyPairSync, verify as cryptoVerify } from 'node:crypto';
 import { createServer as createHttpServer } from 'node:http';
 import { engine, isChrome, launch } from './browser.mjs';
@@ -246,7 +247,14 @@ check('navLabels: "path" labels endpoints by path', true);
 await page.click('button[aria-label^="Switch to"]');
 await page.waitForFunction(() => true);
 check('changing the theme is reported', events.some((e) => e.name === 'theme' && ['light', 'dark'].includes(e.theme)), JSON.stringify(events.slice(-2)));
-check('the bundle says which version it is', /^\d+\.\d+\.\d+/.test(await page.evaluate(() => window.Kagger.version)));
+{
+  const packaged = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  const shown = await page.evaluate(() => ({ api: window.Kagger.version, sidebar: document.querySelector('[data-testid="kagger-version"] span')?.textContent, root: document.querySelector('.kagger').dataset.kaggerVersion }));
+  check('the page shows the version of the package it was built from', shown.api === packaged && shown.sidebar === packaged && shown.root === packaged, JSON.stringify({ packaged, ...shown }));
+  await page.evaluate(() => window.instance.update({ persist: false, showVersion: false, spec: { openapi: '3.0.3', info: { title: 'Generated', version: '1' }, paths: {} } }));
+  await page.waitForFunction(() => !document.querySelector('[data-testid="kagger-version"]'));
+  check('showVersion: false hides it from the page but not from scripts', (await page.evaluate(() => document.querySelector('.kagger').dataset.kaggerVersion)) === packaged);
+}
 
 // Specs behind the host application's own sign-in.
 {

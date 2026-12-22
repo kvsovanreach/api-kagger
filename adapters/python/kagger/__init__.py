@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 __all__ = ["setup_kagger", "render_html", "page_headers", "__version__"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 _STATIC = Path(__file__).parent / "static"
 _ASSETS = {
@@ -63,6 +63,7 @@ _OPTION_NAMES = {
     "lint": "lint",
     "login": "login",
     "nav_labels": "navLabels",
+    "show_version": "showVersion",
     "embedded": "embedded",
     "section": "section",
     "request": "request",

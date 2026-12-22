@@ -2,7 +2,7 @@
   "name": "kagger-vscode",
   "displayName": "Kagger: OpenAPI preview and lint",
   "description": "Preview an OpenAPI, Swagger 2.0 or AsyncAPI file as a Kagger reference while you edit it, with documentation-quality findings underlined in the editor.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "kagger",
   "license": "MIT",
   "repository": {

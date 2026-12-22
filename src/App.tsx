@@ -1,3 +1,4 @@
+import { VERSION } from './lib/version';
 import { keyFor } from './lib/keypair';
 import { keyPairSchemeFor, proveWithKeyPair } from './lib/keypairRequest';
 import { usablePlugins } from './lib/plugins';
@@ -862,6 +863,7 @@ export default function App({ options }: { options: KaggerOptions }) {
       ref={rootRef}
       className={`kagger app ${embedded ? 'is-embedded' : ''} ${navOpen ? 'nav-open' : ''} ${accent ? 'custom-accent' : ''} ${options.density === 'compact' ? 'density-compact' : ''}`}
       data-theme={theme}
+      data-kagger-version={VERSION}
       lang={activeLocale}
       style={themeVars}
       onClickCapture={embedded ? followInPlace : undefined}
@@ -1017,7 +1019,7 @@ export default function App({ options }: { options: KaggerOptions }) {
         </div>
       </header>
 
-      {model && <Sidebar model={model} pages={pages} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} labels={options.navLabels ?? 'summary'} />}
+      {model && <Sidebar model={model} pages={pages} activeId={activeId} onNavigate={navigate} showSchemas={showSchemas} labels={options.navLabels ?? 'summary'} showVersion={options.showVersion !== false} />}
       {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
 
       <HostContext.Provider value={host}>

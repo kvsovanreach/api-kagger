@@ -173,8 +173,8 @@ To place the files yourself instead, they are in `node_modules/api-kagger/dist/l
 from this repository with `npm install && npm run build`): `kagger.js`, `kagger.css` and
 `kagger-khmer.css`. Serve them
 from one folder (the third holds the Khmer glyphs and is only fetched by pages that show Khmer
-text; without it, Khmer falls back to a system font). Each file starts with the version it is, and
-`Kagger.version` reports it at run time; `dist/lib/SHA256SUMS` lists checksums. Then mount Kagger
+text; without it, Khmer falls back to a system font). Each file starts with the version it is,
+`Kagger.version` reports it at run time, and the page shows it at the foot of the sidebar; `dist/lib/SHA256SUMS` lists checksums. Then mount Kagger
 on a page:
 
 ```html
@@ -237,6 +237,7 @@ behind it, so the console works straight away.
 | `request`       | `{ credentials?, headers? }`  |          | Sent with the request for `url`: `credentials: 'include'` for a cookie session, or headers of your own. |
 | `loadSpec`      | `(url) => spec`               |          | Fetch the spec yourself and return it (object or text); for a spec inside another response. |
 | `onError`       | `({ message, status, url }) => string \| void` | | Called when the spec cannot be loaded. Return a string to show instead. |
+| `showVersion`   | `boolean`                     | `true`   | Show which version of Kagger is running, at the foot of the sidebar. |
 | `navLabels`     | `'summary' \| 'path' \| 'both'` | `'summary'` | What endpoints are called in the sidebar. `'both'` puts the path under the summary, which helps with specs generated from code (FastAPI, Spring), whose summaries come from function names. |
 | `khmerFontUrl`  | `string \| false`             |          | Where `kagger-khmer.css` is fetched from when Khmer text appears. Default: beside `kagger.css`. `false` never fetches it. |
 | `feedback`      | `string \| function`          |          | Ask "Was this helpful?" on each endpoint; a URL to POST to, or a handler. |
@@ -1123,7 +1124,7 @@ are about. It reads the same `.kagger-lint.yaml` as the command line.
 ```sh
 npm run build && npm run build:vscode
 cd editors/vscode && npx @vscode/vsce package   # writes kagger-vscode-<version>.vsix
-code --install-extension kagger-vscode-0.2.0.vsix
+code --install-extension kagger-vscode-0.2.1.vsix
 ```
 
 Then open a spec and run **Kagger: Open Preview to the Side** (<kbd>⌘K</kbd> <kbd>P</kbd>). The

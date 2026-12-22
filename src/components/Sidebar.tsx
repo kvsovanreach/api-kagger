@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../lib/i18n';
+import { VERSION } from '../lib/version';
 import type { ApiModel } from '../lib/openapi';
 import type { GuidePage } from '../lib/search';
 
@@ -12,9 +13,11 @@ interface Props {
   showSchemas: boolean;
   /** What an endpoint is called in the list: its summary, its path, or the summary with the path beneath. */
   labels: 'summary' | 'path' | 'both';
+  /** Show which version of Kagger is running, at the foot of the list. */
+  showVersion: boolean;
 }
 
-export function Sidebar({ model, pages, activeId, onNavigate, showSchemas, labels }: Props) {
+export function Sidebar({ model, pages, activeId, onNavigate, showSchemas, labels, showVersion }: Props) {
   const t = useT();
   const [filter, setFilter] = useState('');
   const navRef = useRef<HTMLElement>(null);
@@ -134,6 +137,12 @@ export function Sidebar({ model, pages, activeId, onNavigate, showSchemas, label
       )}
 
       {!groups.length && !schemas.length && !visiblePages.length && <p className="nav-empty">{t('Nothing matches “{q}”.', { q: filter })}</p>}
+
+      {showVersion && (
+        <p className="nav-version" data-testid="kagger-version">
+          Kagger <span>{VERSION}</span>
+        </p>
+      )}
     </nav>
   );
 }

@@ -200,6 +200,11 @@ export interface KaggerOptions {
    */
   onError?: (error: { message: string; status?: number; url?: string }) => string | void;
   /**
+   * Show which version of Kagger is running, at the foot of the sidebar. Default `true`. The
+   * version is always on the root element as `data-kagger-version` and in `Kagger.version`.
+   */
+  showVersion?: boolean;
+  /**
    * What endpoints are called in the sidebar: `'summary'` (the default), `'path'`, or `'both'`
    * (the summary with the path beneath). Specs generated from code often have summaries made
    * from function names ("Me", "Put Document"), where the path says more.

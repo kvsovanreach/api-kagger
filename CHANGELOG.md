@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- The page shows which version of Kagger is running, at the foot of the sidebar. It is written in
+  at build time from the package, so it is always the version that was installed. Also on the
+  root element as `data-kagger-version`; `showVersion: false` hides it from the page.
+
 ## 0.2.0
 
 - **Key-pair credentials.** The console and the command line can prove a request with a private

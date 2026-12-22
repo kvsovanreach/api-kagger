@@ -1,3 +1,4 @@
+import { VERSION } from './lib/version';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -48,7 +49,7 @@ export function mount(target: string | Element, options: KaggerOptions = {}): Ka
   };
 }
 
-export const version = __KAGGER_VERSION__;
+export const version = VERSION;
 
 /** Instances mounted from `data-kagger` attributes, in document order. */
 export const mounted: KaggerInstance[] = [];

@@ -783,6 +783,17 @@ html.kagger-page body {
 .nav-intro {
   font-weight: 550;
 }
+.nav-version {
+  margin: 28px 20px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-3);
+  letter-spacing: 0.01em;
+}
+.nav-version span {
+  font-family: var(--mono);
+}
 .nav-empty {
   padding: 16px 20px;
   color: var(--text-3);
