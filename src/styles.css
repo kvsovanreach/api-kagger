@@ -1282,6 +1282,32 @@ html.kagger-page body {
 .schema-toggle:hover {
   background: var(--bg-subtle);
 }
+/* Names made by a code generator ("Body_create_jobs_batch_v1_jobs_batch_post") have nowhere to
+   break. They may break anywhere rather than push the page wider than the screen. */
+.schema-toggle code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.schema-toggle .field-type {
+  flex: none;
+}
+.field-name,
+.field-type,
+.op-title,
+.op-path,
+.type-link,
+.intro h1,
+.chip,
+.md :where(code, a),
+.field-desc :where(code, a) {
+  overflow-wrap: anywhere;
+}
+.chip {
+  max-width: 100%;
+}
+.constraint {
+  min-width: 0;
+}
 .schema-toggle svg {
   flex: none;
   color: var(--text-3);

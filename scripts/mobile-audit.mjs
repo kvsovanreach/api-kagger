@@ -115,6 +115,57 @@ for (const width of WIDTHS) {
   await report(page, width, 'schemas');
   await page.close();
 }
+// A spec as a code generator writes it: names with nowhere to break, long paths, long literals.
+// (Found by the Khmer ASR project: one schema name made the whole page scroll sideways.)
+const GENERATED = {
+  openapi: '3.1.0',
+  info: { title: 'Transcription_Service_Internal_Platform_API', version: '2026.12.22-rc.1+build.5d41402abc4b2a76', description: 'Signed with `ecdsa-p256-sha256,ecdsa-p384-sha384,ed25519,rsa-pss-sha512`. See https://example.gov.kh/a/very/long/address/without/any/space/in/it/whatsoever/for/the/whole/line.\n\n| Header | Meaning |\n| --- | --- |\n| `X-Organisation-Transcription-Request-Identifier` | A_value_that_never_breaks_anywhere_at_all |' },
+  paths: {
+    '/v1/organisations/{organisation_id}/transcription_jobs/{transcription_job_id}/subtitles': {
+      post: {
+        operationId: 'create_transcription_job_subtitles_v1_organisations__organisation_id__transcription_jobs__transcription_job_id__subtitles_post',
+        summary: 'Create_Transcription_Job_Subtitles_For_Organisation',
+        parameters: [
+          { name: 'organisation_id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'transcription_job_id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'include_word_level_timestamps_and_confidence', in: 'query', schema: { type: 'string', enum: ['word_level_timestamps_with_confidence_scores', 'segment_level_only'] } },
+        ],
+        requestBody: { content: { 'multipart/form-data': { schema: { $ref: '#/components/schemas/Body_create_transcription_job_subtitles_v1_organisations_post' } } } },
+        responses: { 200: { description: 'ok', content: { 'application/json': { schema: { $ref: '#/components/schemas/TranscriptionJobSubtitlesResponseEnvelope_SubtitleTrack_' } } } }, 422: { description: 'no', content: { 'application/json': { schema: { $ref: '#/components/schemas/HTTPValidationError' } } } } },
+      },
+    },
+  },
+  components: { schemas: {
+    Body_create_transcription_job_subtitles_v1_organisations_post: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' }, subtitle_output_format_and_encoding: { anyOf: [{ type: 'string' }, { type: 'integer' }, { type: 'null' }], default: 'application/x-subrip;charset=utf-8;line-endings=crlf' } } },
+    TranscriptionJobSubtitlesResponseEnvelope_SubtitleTrack_: { type: 'object', properties: { tracks: { type: 'array', items: { $ref: '#/components/schemas/Body_create_transcription_job_subtitles_v1_organisations_post' } }, checksum_sha256_hex: { type: 'string', pattern: '^[0-9a-f]{64}$', example: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08' } } },
+    HTTPValidationError: { type: 'object', properties: { detail: { type: 'array', items: { type: 'object', properties: { loc: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'integer' }] } }, msg: { type: 'string' } } } } } },
+  } },
+};
+for (const width of [320, 390]) {
+  const page = await browser.newPage({ viewport: { width, height: 740 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  // By path, not by pattern: the page's own address ends with the same file name (?spec=…).
+  await page.route((url) => url.pathname === '/generated-names.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(GENERATED) }));
+  await page.goto(`${base}?spec=/generated-names.json`);
+  await page.waitForSelector('.intro h1, .state-error');
+  if (await page.locator('.state-error').count()) {
+    failed++;
+    console.log(`FAIL  ${width}px  generated names\n        the spec did not load: ${(await page.textContent('.state-error')).trim().slice(0, 200)}`);
+    await page.close();
+    continue;
+  }
+  await report(page, width, 'generated names: introduction');
+  await page.evaluate(() => document.querySelector('.op')?.scrollIntoView());
+  await page.waitForTimeout(500);
+  await report(page, width, 'generated names: an endpoint');
+  for (const expander of await page.locator('.op .expander').all()) await expander.click().catch(() => {});
+  await page.evaluate(() => document.querySelector('#schemas')?.scrollIntoView());
+  await page.waitForTimeout(400);
+  for (const toggle of await page.locator('.schema-toggle[aria-expanded="false"]').all()) await toggle.click().catch(() => {});
+  await page.waitForTimeout(300);
+  await report(page, width, 'generated names: schemas, opened');
+  await page.close();
+}
+
 await browser.close();
 console.log(failed ? `\n${failed} screens have problems` : '\nNo layout problems at phone widths');
 process.exit(failed ? 1 : 0);
