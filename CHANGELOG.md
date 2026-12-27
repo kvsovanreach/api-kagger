@@ -2,7 +2,14 @@
 
 **On npm: 0.1.1, 0.2.0, and 0.2.4 onwards.** A heading marked "tag only" is a version that was
 tagged in the repository but never published; its changes reached npm in the next published
-version. Versions before 0.2.0 on npm are deprecated: see the 0.1.2 entry. On PyPI: 0.1.1 only.
+version. Versions before 0.2.0 on npm are deprecated: see the 0.1.2 entry. On PyPI: 0.1.1, 0.2.0, and 0.2.4 onwards.
+
+## 0.2.5
+
+- **The sidebar no longer shows above the top bar when the page is pulled past its top.** The
+  sidebar is fixed to the window and the top bar travels with the page, so the elastic scroll of
+  a trackpad brought the bar down and left the sidebar above it. On screens wide enough to show
+  the sidebar, the page no longer over-scrolls; on a phone, pulling down still works.
 
 ## 0.2.4
 
