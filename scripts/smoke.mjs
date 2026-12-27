@@ -654,7 +654,11 @@ check('an AsyncAPI document renders its channels', (await page.textContent('.int
 await page.goto(`${base}?theme=dark`);
 await page.waitForSelector('.intro h1');
 await shot(page, '5-dark');
+// The sidebar is fixed and the top bar is not: a page pulled past its top would part them.
+const pull = () => page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY);
+const pullWide = await pull();
 await page.setViewportSize({ width: 390, height: 844 });
+check('the page cannot be pulled past its top beside the sidebar, and still can on a phone', pullWide === 'none' && (await pull()) === 'auto', `${pullWide}`);
 await page.goto(`${base}?theme=light#op-createreservation`);
 await page.waitForSelector('.intro h1');
 await page.waitForTimeout(300);

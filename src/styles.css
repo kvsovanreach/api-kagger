@@ -165,6 +165,15 @@ html.kagger-page {
 html.kagger-page body {
   margin: 0;
 }
+/* The sidebar is fixed to the window and the top bar travels with the page. Where the browser lets
+   a page be pulled past its top (the elastic scroll of a trackpad), the bar came down with the page
+   and the sidebar showed above it. Only where the sidebar stands beside the page: on a phone it is
+   a drawer, and pulling down to refresh should keep working. */
+@media (min-width: 861px) {
+  html.kagger-page {
+    overscroll-behavior-y: none;
+  }
+}
 
 .kagger {
   min-height: 100vh;
